@@ -416,6 +416,20 @@ unsafe extern "system" {
 	pub fn CreateCompatibleBitmap(dc: Handle, w: i32, h: i32) -> Handle;
 	pub fn DeleteDC(dc: Handle) -> i32;
 	pub fn BitBlt(dst: Handle, x: i32, y: i32, w: i32, h: i32, src: Handle, sx: i32, sy: i32, rop: u32) -> i32;
+	pub fn SetDIBitsToDevice(
+		dc: Handle,
+		x: i32,
+		y: i32,
+		w: u32,
+		h: u32,
+		sx: i32,
+		sy: i32,
+		start: u32,
+		lines: u32,
+		bits: *const u8,
+		info: *const u8,
+		usage: u32,
+	) -> i32;
 	pub fn GetDIBits(
 		dc: Handle,
 		bitmap: Handle,

@@ -16,12 +16,15 @@ use crate::Error;
 pub const COLS: usize = 80;
 /// The rows of the text screen.
 pub const ROWS: usize = 25;
-/// The version of the compiled format the compiler writes: 6 with the `shell-extras` feature (the
-/// host and the Windows 95 runtime), else 5. Version 6 added [`Op::Link`] and [`Op::PreUninstall`].
-pub const FORMAT: u16 = if cfg!(feature = "shell-extras") { 6 } else { 5 };
-/// The version a project that uses nothing from format 6 is written as, so the DOS and Windows 3.1
-/// runtimes still read it.
+/// The version of the compiled format the compiler writes: 7 with the `shell-extras` feature (the
+/// host and the Windows 95 runtime), else 5. Version 6 added [`Op::Link`] and [`Op::PreUninstall`];
+/// version 7 added [`Project::side`].
+pub const FORMAT: u16 = if cfg!(feature = "shell-extras") { 7 } else { 5 };
+/// The version a project that uses nothing from format 6 or 7 is written as, so the DOS and Windows
+/// 3.1 runtimes still read it.
 pub const FORMAT_BASE: u16 = 5;
+/// The version of a project that uses [`Op::Link`] or [`Op::PreUninstall`] and has no side image.
+pub const FORMAT_LINKS: u16 = 6;
 /// The oldest version the runtime still reads. Version 3 added [`Op::FileType`]; a version 2 project has
 /// no such operation, and a runtime that predates version 3 refuses a version 3 project. Version 4 added
 /// [`Component::default`] and [`Project::owners`]; a project older than 4 has every component ticked and
@@ -29,7 +32,8 @@ pub const FORMAT_BASE: u16 = 5;
 /// [`SYSTEM_TOKEN`], a file placed directly in the Windows or the system folder; a project older than 5
 /// has none. Version 6 added [`Op::Link`] and [`Op::PreUninstall`], which only the Windows 95 runtime
 /// performs; the compiler writes 6 only for a project that uses one, and a runtime that predates it
-/// refuses the project as newer.
+/// refuses the project as newer. Version 7 added [`Project::side`], the Win32 wizard's side image; the
+/// compiler writes 7 only for a project that carries one, and a project older than 7 has none.
 pub const FORMAT_MIN: u16 = 2;
 /// The start of a destination in the machine's Windows folder: `%WINDIR%\NAME` (format 5).
 pub const WINDOWS_TOKEN: &str = "%WINDIR%";
@@ -378,6 +382,15 @@ pub enum Op {
 	},
 }
 
+/// serde's reading of `Project::side`, which a project older than format 7 does not write: nothing
+/// left to read means no picture. The runtimes' own decoder (`crate::decode`) is the one that matters;
+/// this one is for the host and its tests.
+#[cfg(feature = "std")]
+fn side_or_none<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<u8>, D::Error> {
+	use serde::Deserialize;
+	Ok(Vec::<u8>::deserialize(d).unwrap_or_default())
+}
+
 #[cfg(feature = "shell-extras")]
 impl Op {
 	/// Whether this operation needs format 6.
@@ -408,6 +421,17 @@ pub struct Project {
 	/// The component each operation of `ops` belongs to, by index, or [`NO_OWNER`]: the operation runs
 	/// only when that component is installed. Empty (format 3 and older) means every operation runs.
 	pub owners: Vec<u16>,
+	/// The Win32 wizard's side image: the bytes of a bitmap file ([`crate::side::Side`] checks it), or
+	/// nothing for the plain banner. Written only by format 7, which has one; an empty one is left
+	/// unwritten, and a project older than 7 ends after `owners`.
+	#[cfg_attr(
+		feature = "std",
+		serde(
+			skip_serializing_if = "Vec::is_empty",
+			deserialize_with = "side_or_none"
+		)
+	)]
+	pub side: Vec<u8>,
 }
 
 impl Project {
@@ -451,6 +475,11 @@ impl Project {
 			&& self.components.iter().all(|c| c.default || !c.required);
 		if !owners_ok {
 			return bad("the components or their operations are wrong");
+		}
+		if !self.side.is_empty()
+			&& (self.format < 7 || crate::side::Side::parse(&self.side).is_err())
+		{
+			return bad("the side image is not a bitmap this runtime draws");
 		}
 		for s in &self.screens {
 			let mut n = 0usize;

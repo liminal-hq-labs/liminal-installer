@@ -42,7 +42,7 @@ const DIR: &str = "C:\\Program Files\\Helper Sample";
 #[test]
 fn the_compiler_writes_format_6_for_the_helper_and_5_for_the_others() {
 	let c = li_retro_build::compile_win32(&helper(), "windows-x86", "1.0.0").unwrap();
-	assert_eq!(c.project.format, model::FORMAT);
+	assert_eq!(c.project.format, model::FORMAT_LINKS);
 	assert!(
 		c.project.ops.contains(&Op::Shortcut {
 			name: "Helper Sample".into(),

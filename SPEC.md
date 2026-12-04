@@ -158,7 +158,12 @@ intro = { layout = "intro", before = "welcome", skippable = true }
 
 [audio]
 music = "assets/theme.mod"  # the engine always adds a mute control
+
+[win32]                     # the win32-classic renderer's own touches
+side_image = "side.bmp"     # a picture for the left of the wizard, below the theme's folder
 ```
+
+`side_image` is an uncompressed, bottom-up Windows bitmap of 8 or 24 bits, at most 320 by 600 pixels and 256 KiB. `liminst build` for a `win32-classic` target checks it and carries it in `SETUP.LPK`; `check` reports `bad-side-image` for a missing or unusable file. The wizard is as tall as the picture (plus the button row) and as wide as the picture plus a 336-pixel page, so a 164 by 328 picture gives a 500 by 380 window, and the picture's own pixels are what the person sees (the product's name is part of the art; the step, `Step N of M`, is drawn over its foot in white, so the foot must stay dark). A page fuller than the window shortens its licence box, which scrolls, before the window grows. A theme with no `[win32]` section keeps the teal banner, the 520-pixel window and the page area of 450 pixels (340 on a screen under 600 pixels high). Other renderers ignore the key.
 
 A theme may also carry a **stage**, `themes/<name>/layouts/stage.layout.json`: the screen around every page, with a `slot` node where the page's own layout is drawn. The stage holds what every page of the theme shares (the `backdrop` and its wordmark, the status meters, the taskbar label) and a page's layout is only its `dialog` or `window`. A screen is composed when a step is shown: the stage of the target's theme (or of the nearest theme on its `fallback` chain) with the page in its slot, or appended to the stage's root when it has no slot. A page whose root is a `backdrop` draws itself and the stage does not apply to it, which is how one page gets its own copy of the stage. A stage node with `show_on` or `hide_on`, each a list of step ids or step types (`page`, `action`, `branch`, `commit`, `finish`), is drawn only on the steps it names, or on every step but those. Every renderer, `liminst preview` and the Studio see the composed screen.
 

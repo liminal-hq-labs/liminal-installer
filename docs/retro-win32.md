@@ -97,11 +97,13 @@ A page is a plain window with `IsDialogMessage` handling the keys, so Tab, Shift
 
 Figure 3. The copying page: the billboard, the current file and overall progress bars. The window keeps answering messages while files are copied, and Cancel stops and rolls back as in the DOS runtime.
 
+A theme may replace the teal banner with a picture (D130): `[win32] side_image = "side.bmp"` in its `theme.toml`, an uncompressed 8-bit or 24-bit bitmap. `liminst build` carries the file in the compiled project, so the uninstaller shows it too, and `SETUP.EXE` draws it at the top left with `SetDIBitsToDevice`, reading the header, palette and pixels out of the file. The wizard then takes its size from the picture: as tall as the picture plus the 52-pixel button row, and as wide as the picture plus a 336-pixel page, so a 164 by 328 picture gives a 500 by 380 client area, a classic wizard's. The step (`Step 2 of 6`) is drawn in white over the picture's foot, which therefore has to stay dark. A taller page area (a theme's later pages) is filled with the picture's bottom-edge colour. A picture that is not a bitmap this runtime reads is refused at build time; a project compiled before format 7 has none. On a display of 256 colours or fewer Windows maps the picture to the system colours, which is legible and not pretty; the pages are unaffected.
+
 The banner colour and the controls are the system's, not the theme's: `win32-classic` is the classic look and the theme only supplies the pages, their text and their order (`fizz-win95` for Lt. Fizz). The pixel art of the DOS and Studio looks is not drawn.
 
 A page keeps all of its layout's text: each paragraph, with the values it names filled in when the page is shown, is a control in the window, in reading order, as on Windows 3.1.
 
-Every page has the same window: the page area is 450 pixels tall (340 on a screen under 600 pixels high), so the sidebar, the page and the button row stay where they are from Welcome to Done, and a page that needs more grows the window. Tab and Shift+Tab move the focus, Space presses the focused button, check box or radio button, and Return presses the default button. `wine-e2e.sh` reads the `geometry:` lines the `/DUMP` log carries and fails when the window's rectangle changes.
+Every page has the same window: the page area is 450 pixels tall (340 on a screen under 600 pixels high; with a side image, the picture's height), so the sidebar, the page and the button row stay where they are from Welcome to Done. A page fuller than that shortens its licence box (which scrolls) down to 72 pixels first, and only a page that still needs more grows the window. Tab and Shift+Tab move the focus, Space presses the focused button, check box or radio button, and Return presses the default button. `wine-e2e.sh` reads the `geometry:` lines the `/DUMP` log carries and fails when the window's rectangle changes.
 
 ## Shortcuts, Add/Remove Programs and the uninstaller
 
@@ -135,7 +137,7 @@ Four features for a product that leaves a program running (D125 to D129; SPEC se
 
 ## The compiled project
 
-The compiled project is `li-retro`'s `Project`, format version 5 (4, 3 and 2 are still read; the host and this runtime also read 6, see above). Version 6 adds `Op::Link` and `Op::PreUninstall`. Version 5 lets a file's destination start with `%WINDIR%` or `%SYSDIR%`. Version 4 adds `Component.default` and `Project.owners` (see [retro-dos.md](retro-dos.md)). Version 3 adds `Op::FileType`. Version 2 added `Screen.title` (the dialog title, which the text runtime has in the border cells) and `FileEntry.stored`. The Win32 flavour differs from DOS in what `compile_win32` does:
+The compiled project is `li-retro`'s `Project`, format version 5 (4, 3 and 2 are still read; the host and this runtime also read 6 and 7). Version 7 adds `Project.side`, the bytes of the side image bitmap (empty for the plain banner; the compiler writes 7 only for a project that has one). Version 6 adds `Op::Link` and `Op::PreUninstall`. Version 5 lets a file's destination start with `%WINDIR%` or `%SYSDIR%`. Version 4 adds `Component.default` and `Project.owners` (see [retro-dos.md](retro-dos.md)). Version 3 adds `Op::FileType`. Version 2 added `Screen.title` (the dialog title, which the text runtime has in the border cells) and `FileEntry.stored`. The Win32 flavour differs from DOS in what `compile_win32` does:
 
 - A target must use the `win32-classic` renderer and the id `windows-x86` for `liminst build`.
 - Destinations keep their case and length and may have spaces. The pack stores each file under a generated 8.3 name (`F0000001` and on) with the real path as its long name (D64); `liminst lpk list` shows both.

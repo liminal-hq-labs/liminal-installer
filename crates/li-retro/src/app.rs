@@ -657,6 +657,7 @@ impl<P: Platform> Session<'_, P> {
 					title,
 					number,
 					total,
+					side: &project.side,
 					fresh,
 				};
 				g.page(&mut gp)
@@ -783,6 +784,7 @@ impl Live<'_> {
 				title,
 				number: 0,
 				total: 0,
+				side: &self.project.side,
 				fresh,
 			};
 			let cont = p.gui().is_some_and(|g| g.working(&mut gp, pr));

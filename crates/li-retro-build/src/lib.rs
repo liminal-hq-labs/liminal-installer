@@ -183,6 +183,48 @@ pub fn compile_win16(
 	compile_for(project, target_id, version, Flavour::Win16)
 }
 
+/// The bytes of the side image the target's theme names (`[win32] side_image`), checked, or nothing
+/// when the theme names none.
+pub fn side_image(project: &Project, target: &li_model::Target) -> Result<Vec<u8>, CompileError> {
+	let Some(theme) = project
+		.theme_id_for(target)
+		.and_then(|id| project.themes.get(id))
+	else {
+		return Ok(Vec::new());
+	};
+	theme_side_image(theme)
+		.map(Option::unwrap_or_default)
+		.map_err(CompileError::Message)
+}
+
+/// The side image a theme names, read and checked: a path below the theme's folder to an
+/// uncompressed 8-bit or 24-bit bitmap. `Ok(None)` when the theme names none.
+pub fn theme_side_image(theme: &li_engine::project::ThemeData) -> Result<Option<Vec<u8>>, String> {
+	let Some(name) = theme
+		.file
+		.win32
+		.as_ref()
+		.and_then(|w| w.side_image.as_deref())
+	else {
+		return Ok(None);
+	};
+	let relative = std::path::Path::new(name);
+	if relative.is_absolute()
+		|| relative
+			.components()
+			.any(|c| matches!(c, std::path::Component::ParentDir))
+	{
+		return Err(format!(
+			"the side image `{name}` must be a path below the theme's folder"
+		));
+	}
+	let path = theme.dir.join(relative);
+	let bytes = std::fs::read(&path)
+		.map_err(|e| format!("cannot read the side image {}: {e}", path.display()))?;
+	li_retro::side::Side::parse(&bytes).map_err(|m| format!("{}: {m}", path.display()))?;
+	Ok(Some(bytes))
+}
+
 /// Compiles for any of the runtimes.
 pub fn compile_for(
 	project: &Project,
@@ -307,10 +349,17 @@ pub fn compile_for(
 	if slug.is_empty() {
 		slug = "APP".into();
 	}
+	let side = if flavour == Flavour::Win32 {
+		side_image(project, target)?
+	} else {
+		Vec::new()
+	};
 	let out = model::Project {
-		// Format 6 only for a project that needs it, so the others stay readable by the DOS and Windows 3.1 runtimes.
-		format: if ops.iter().any(model::Op::needs_format_6) {
+		// The newest format only for a project that needs it, so the others stay readable by the DOS and Windows 3.1 runtimes.
+		format: if !side.is_empty() {
 			model::FORMAT
+		} else if ops.iter().any(model::Op::needs_format_6) {
+			model::FORMAT_LINKS
 		} else {
 			model::FORMAT_BASE
 		},
@@ -341,6 +390,7 @@ pub fn compile_for(
 		files,
 		ops,
 		owners,
+		side,
 	};
 	out.validate()
 		.map_err(|e| CompileError::Message(e.to_string()))?;
