@@ -402,6 +402,12 @@ pub(crate) fn project(bytes: &[u8]) -> Result<Project, Error> {
 		} else {
 			Vec::new()
 		},
+		// Format 7 writes the picture's bytes, and nothing at all when there is none.
+		side: if cfg!(feature = "shell-extras") && format >= 7 && r.at < bytes.len() {
+			r.bytes()
+		} else {
+			Vec::new()
+		},
 	};
 	if r.unknown {
 		return Err(Error::Format(String::from(

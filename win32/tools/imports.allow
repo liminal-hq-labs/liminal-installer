@@ -22,6 +22,7 @@ gdi32.dll!GetDIBits
 gdi32.dll!GetStockObject
 gdi32.dll!SelectObject
 gdi32.dll!SetBkMode
+gdi32.dll!SetDIBitsToDevice
 gdi32.dll!SetTextColor
 gdi32.dll!TextOutA
 kernel32.dll!CloseHandle

@@ -175,6 +175,46 @@ run_screensaver() {
 	echo "wine-e2e: screensaver: uninstalled: the seeded file is back, and BACKUP and the install folder are gone"
 }
 
+# A theme with a side image: Lt. Fizz in a copy whose Windows 95 theme names a generated 164 by 340 bitmap. The window is the picture's size plus the page (500 pixels
+# wide) on every page, the install works as before, and the uninstaller, which has only the compiled project, opens a window of the same width.
+run_side_image() {
+	local project=lt-fizz name="Lieutenant Fizz — Episode One"
+	local copy="$WORK/$project-side" out="$WORK/$project-side-out" play="$WORK/$project-side.play"
+	rm -rf "$copy"
+	cp -r "$ROOT/examples/$project" "$copy"
+	python3 -I - "$copy/installer/themes/fizz-win95/side.bmp" << 'PY'
+import struct, sys
+width, height = 164, 340
+palette = b"".join(bytes((40 + i // 2, 30 + i // 3, 90 + i // 2, 0)) for i in range(256))
+rows = b"".join(bytes(min(255, (y * 255) // height) for _ in range(width)) for y in range(height - 1, -1, -1))
+offset = 14 + 40 + len(palette)
+header = struct.pack("<2sIHHI", b"BM", offset + len(rows), 0, 0, offset)
+info = struct.pack("<IiiHHIIiiII", 40, width, height, 1, 8, 0, len(rows), 2835, 2835, 256, 0)
+open(sys.argv[1], "wb").write(header + info + palette + rows)
+PY
+	printf '\n[win32]\nside_image = "side.bmp"\n' >> "$copy/installer/themes/fizz-win95/theme.toml"
+	"$LIMINST" build -C "$copy" -t windows-x86 --version 1.0.0 -o "$out" --win32-runtime "$HERE/dist/SETUP.EXE" > /dev/null
+	printf 'licence choose licence.accepted yes\n' > "$play"
+	win "$out/win32" SETUP.EXE /PLAY "$play" /DUMP "$WORK/side.dump" || fail "side image: SETUP.EXE did not finish ok"
+	diff <(norm "$WORK/side.dump") <(norm "$ROOT/crates/li-retro-build/tests/golden/win32/$project.pages.txt" | grep -v '^$') > "$WORK/side.diff" || { cat "$WORK/side.diff"; fail "side image: the pages differ from the golden"; }
+	[ "$(grep -c '^geometry:' "$WORK/side.dump")" -ge 5 ] || fail "side image: the run logged no window geometry"
+	[ "$(grep '^geometry:' "$WORK/side.dump" | sed 's/ need .*//' | sort -u | wc -l)" = 1 ] || { grep '^geometry:' "$WORK/side.dump"; fail "side image: the window changed size between pages"; }
+	local size
+	size="$(grep -m1 '^geometry:' "$WORK/side.dump" | sed -e 's/^geometry: [-0-9]*,[-0-9]* //' -e 's/ need.*//')"
+	[ "${size%x*}" = 506 ] || fail "side image: the window is $size wide, not 506 (a 500 pixel client area)"
+	[ "${size#*x}" -ge 392 ] && [ "${size#*x}" -le 460 ] || fail "side image: the window is $size, its height is not the picture's 340 plus the button row and the frame"
+	local dir="$WINEPREFIX/drive_c/Program Files (x86)/$name"
+	[ -d "$dir" ] || dir="$WINEPREFIX/drive_c/Program Files/$name"
+	[ -f "$dir/FIZZ.EXE" ] || fail "side image: nothing was installed in $dir"
+	local wdir="C:\\Program Files (x86)\\$name"
+	[ -d "$WINEPREFIX/drive_c/Program Files (x86)/$name" ] || wdir="C:\\Program Files\\$name"
+	printf '' > "$WORK/empty.play"
+	win "$WORK" "$wdir\\UNINST.EXE" /U "$wdir" /PLAY "$WORK/empty.play" /DUMP "$WORK/side.undump" || true
+	[ ! -d "$dir" ] || fail "side image: the uninstall left the install folder"
+	grep -q "^geometry: [-0-9]*,[-0-9]* 506x" "$WORK/side.undump" || { grep '^geometry:' "$WORK/side.undump" || true; fail "side image: the uninstaller's window is not the picture's width"; }
+	echo "wine-e2e: side image: one $size window on every page, installed, and the uninstaller shows the same picture"
+}
+
 # examples/startup-helper: a shortcut in the Startup folder, a shortcut with a command line, `[[uninstall.pre]]` and a file still in use at the uninstall.
 # STOP.BAT stands in for `HELPER.EXE /quit`; it writes `%TEMP%\li-pre-uninstall-ran.txt` with its argument and whether HELPER.EXE was still there.
 # A second process (a batch file that pings, redirecting into HELPER.LOG) holds HELPER.LOG open without sharing for delete, so Wine refuses to
@@ -251,10 +291,11 @@ PY
 	echo "wine-e2e: $project: the uninstall told the person: 1 file is still in use, removed the next time Windows starts"
 }
 
-# LI_WINE_ONLY=helper runs only that part (lt-fizz, planboard, screensaver or helper); the default runs all of them.
+# LI_WINE_ONLY=helper runs only that part (lt-fizz, planboard, screensaver, helper or side-image); the default runs all of them.
 want() { [ -z "${LI_WINE_ONLY:-}" ] || [ "$LI_WINE_ONLY" = "$1" ]; }
 want lt-fizz && run_project lt-fizz hq.liminal.lt-fizz "Lieutenant Fizz — Episode One" "FIZZ.EXE INSTALL.LIR LEVELS/EP1.LVL LEVELS/EP1.PAL UNINST.DAT UNINST.EXE"
 want planboard && run_project planboard hq.liminal.planboard "Planboard" "INSTALL.LIR UNINST.DAT UNINST.EXE bin/pbcli.exe docs/GETTING-STARTED.md docs/SHORTCUTS.md planboard.exe" planboard hq.liminal.planboard.planboard
 want screensaver && run_screensaver
 want helper && run_helper
+want side-image && run_side_image
 echo "wine-e2e: ok"

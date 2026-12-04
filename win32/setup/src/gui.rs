@@ -24,6 +24,7 @@ use core::sync::atomic::{AtomicPtr, Ordering};
 use li_retro::gui::{Gui, GuiEvent, GuiPage, meter_caption};
 use li_retro::install::Progress;
 use li_retro::model::{Kind, Source, Widget};
+use li_retro::side::Side;
 
 use crate::shell;
 use crate::sys::*;
@@ -31,6 +32,11 @@ use crate::text::{ansi, utf8};
 
 const WIN_W: i32 = 520;
 const BANNER_W: i32 = 150;
+/// The width of the page beside a side image, so the client area is 500 pixels wide for the 164-pixel picture a
+/// classic wizard has.
+const SIDE_PAGE_W: i32 = 336;
+/// The shortest a licence box is made when the page is fuller than the window.
+const DOC_MIN_H: i32 = 72;
 const PAD: i32 = 14;
 const BAR_H: i32 = 52;
 const BTN_W: i32 = 78;
@@ -121,6 +127,11 @@ pub struct Wizard {
 	kind: Kind,
 	banner: String,
 	step_caption: String,
+	/// The side image's bitmap file and where its parts are; empty and `None` for the plain banner.
+	side: Vec<u8>,
+	side_info: Option<Side>,
+	/// Every control of the page with its place, so a licence box can be shortened to keep the window's size.
+	rects: Vec<(Handle, i32, i32, i32, i32)>,
 	client_h: i32,
 	/// The height the page's own controls asked for, for the geometry log.
 	need_h: i32,
@@ -153,6 +164,9 @@ impl Wizard {
 			kind: Kind::Page,
 			banner: String::new(),
 			step_caption: String::new(),
+			side: Vec::new(),
+			side_info: None,
+			rects: Vec::new(),
 			client_h: 0,
 			need_h: 0,
 			cancelled: false,
@@ -302,7 +316,32 @@ impl Wizard {
 			SendMessageA(h, WM_SETFONT, self.font as usize, 1);
 			h
 		};
+		self.rects.push((hwnd, r.0, r.1, r.2, r.3));
 		(hwnd, id)
+	}
+
+	/// The width of the picture or the plain banner on the left.
+	fn banner_w(&self) -> i32 {
+		self.side_info.map_or(BANNER_W, |s| s.width)
+	}
+
+	/// The width of the window's client area.
+	fn client_w(&self) -> i32 {
+		self.side_info.map_or(WIN_W - 6, |s| s.width + SIDE_PAGE_W)
+	}
+
+	/// The height of the page area, the same on every page so the window keeps its size: the picture's
+	/// height beside a side image, otherwise tall enough for the fullest page or the most the screen holds.
+	fn content_floor(&self) -> i32 {
+		if let Some(s) = self.side_info {
+			return s.height;
+		}
+		// SAFETY: reads the screen's height.
+		if unsafe { GetSystemMetrics(SM_CYSCREEN) } >= 600 {
+			CONTENT_H
+		} else {
+			CONTENT_H_SMALL
+		}
 	}
 
 	/// A captioned progress bar with its percentage.
@@ -326,6 +365,7 @@ impl Wizard {
 
 	fn clear(&mut self) {
 		self.quiet = true;
+		self.rects.clear();
 		for c in self.ctls.drain(..) {
 			// SAFETY: destroys a child this wizard made.
 			unsafe { DestroyWindow(c.hwnd) };
@@ -382,8 +422,17 @@ impl Wizard {
 		};
 		self.cancelled = false;
 		self.guard = 0;
-		let x0 = BANNER_W + PAD;
-		let w = WIN_W - 2 * 3 - x0 - PAD;
+		if self.side.is_empty() && !page.side.is_empty() {
+			self.side = page.side.to_vec();
+			self.side_info = Side::parse(&self.side).ok();
+			if self.side_info.is_none() {
+				self.side = Vec::new();
+			}
+		}
+		let client_w = self.client_w();
+		let x0 = self.banner_w() + PAD;
+		let w = client_w - x0 - PAD;
+		let mut doc_at: Option<(usize, i32)> = None;
 		let mut y = PAD;
 		// The heading.
 		if !page.title.is_empty() {
@@ -415,6 +464,7 @@ impl Wizard {
 						(x0, y, w, 140),
 					);
 					self.push(hw, id, Role::Doc, wi, &crlf);
+					doc_at = Some((self.rects.len() - 1, y));
 					y += 148;
 				}
 				Widget::Field { label, bind, .. } => {
@@ -536,19 +586,33 @@ impl Wizard {
 		}
 		let _ = tab_first;
 		self.need_h = y + PAD;
-		// SAFETY: reads the screen's height.
-		let floor = if unsafe { GetSystemMetrics(SM_CYSCREEN) } >= 600 {
-			CONTENT_H
-		} else {
-			CONTENT_H_SMALL
-		};
+		let floor = self.content_floor();
+		// A page fuller than the window shortens its licence box, which scrolls, before the window grows.
+		if let Some((at, top)) = doc_at
+			&& y + PAD > floor
+		{
+			let (hwnd, x, doc_y, doc_w, doc_h) = self.rects[at];
+			let cut = (y + PAD - floor).min(doc_h - DOC_MIN_H).max(0);
+			if cut > 0 {
+				// SAFETY: moves controls this page made; the ones below the box rise by what it lost.
+				unsafe {
+					SetWindowPos(hwnd, NULL, x, doc_y, doc_w, doc_h - cut, SWP_NOZORDER);
+					for &(other, ox, oy, ow, oh) in &self.rects[at + 1..] {
+						if oy >= top + doc_h {
+							SetWindowPos(other, NULL, ox, oy - cut, ow, oh, SWP_NOZORDER);
+						}
+					}
+				}
+				y -= cut;
+			}
+		}
 		let content_h = floor.max(y + PAD);
 		self.client_h = content_h + BAR_H;
 		// The separator above the bar and the bar's buttons: Back and Next together, Cancel after a gap.
-		let (sep, sid) = self.make("STATIC", "", SS_ETCHEDHORZ, 0, (0, content_h, WIN_W - 6, 2));
+		let (sep, sid) = self.make("STATIC", "", SS_ETCHEDHORZ, 0, (0, content_h, client_w, 2));
 		self.push(sep, sid, Role::Heading, usize::MAX, "");
 		let total: i32 = bar_actions.len() as i32 * (BTN_W + 6) + 10;
-		let mut bx = WIN_W - 6 - PAD - total.max(0) + 6;
+		let mut bx = client_w - PAD - total.max(0) + 6;
 		let by = content_h + 14;
 		let default_action = page
 			.screen
@@ -584,7 +648,7 @@ impl Wizard {
 			let mut r = Rect {
 				left: 0,
 				top: 0,
-				right: WIN_W - 6,
+				right: client_w,
 				bottom: self.client_h,
 			};
 			AdjustWindowRect(&mut r, WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, 0);
@@ -1307,37 +1371,77 @@ unsafe extern "system" fn wnd_proc(hwnd: Handle, msg: u32, wparam: usize, lparam
 }
 
 impl Wizard {
-	/// The teal banner on the left: the product's name and the step.
+	/// The banner on the left: the side image when the project has one, with the step on it, otherwise the
+	/// teal banner with the product's name and the step.
 	fn paint(&self, hwnd: Handle) {
 		let mut ps = core::mem::MaybeUninit::<PaintStruct>::uninit();
+		let page_h = self.client_h - BAR_H;
 		// SAFETY: standard paint sequence; the brush is deleted and the DC given back.
 		unsafe {
 			let dc = BeginPaint(hwnd, ps.as_mut_ptr());
-			let brush = CreateSolidBrush(TEAL);
-			let r = Rect {
-				left: 0,
-				top: 0,
-				right: BANNER_W,
-				bottom: self.client_h - BAR_H,
-			};
-			FillRect(dc, &r, brush);
-			DeleteObject(brush);
+			let old = SelectObject(dc, self.big);
 			SetBkMode(dc, TRANSPARENT);
 			SetTextColor(dc, 0x00FF_FFFF);
-			let old = SelectObject(dc, self.big);
-			let mut t = Rect {
-				left: 12,
-				top: 18,
-				right: BANNER_W - 10,
-				bottom: self.client_h - BAR_H - 40,
-			};
-			let name = ansi(&self.banner);
-			DrawTextA(dc, name.as_ptr(), -1, &mut t, DT_WORDBREAK | DT_NOPREFIX | DT_LEFT);
+			if let Some(side) = self.side_info {
+				self.paint_side(dc, &side, page_h);
+			} else {
+				let brush = CreateSolidBrush(TEAL);
+				let r = Rect {
+					left: 0,
+					top: 0,
+					right: BANNER_W,
+					bottom: page_h,
+				};
+				FillRect(dc, &r, brush);
+				DeleteObject(brush);
+				let mut t = Rect {
+					left: 12,
+					top: 18,
+					right: BANNER_W - 10,
+					bottom: page_h - 40,
+				};
+				let name = ansi(&self.banner);
+				DrawTextA(dc, name.as_ptr(), -1, &mut t, DT_WORDBREAK | DT_NOPREFIX | DT_LEFT);
+			}
 			SelectObject(dc, self.bold);
 			let step = ansi(&self.step_caption);
-			TextOutA(dc, 12, self.client_h - BAR_H - 28, step.as_ptr(), (step.len() - 1) as i32);
+			TextOutA(dc, 12, page_h - 28, step.as_ptr(), (step.len() - 1) as i32);
 			SelectObject(dc, old);
 			EndPaint(hwnd, ps.as_ptr());
 		}
+	}
+
+	/// Draws the side image at the top left, and the colour of its bottom edge below it when the page is taller.
+	///
+	/// # Safety
+	/// `dc` is the device context of the window being painted.
+	unsafe fn paint_side(&self, dc: Handle, side: &Side, page_h: i32) {
+		if page_h > side.height {
+			let (r, g, b) = side.base_colour(&self.side);
+			let brush = CreateSolidBrush(u32::from(r) | (u32::from(g) << 8) | (u32::from(b) << 16));
+			let rest = Rect {
+				left: 0,
+				top: side.height,
+				right: side.width,
+				bottom: page_h,
+			};
+			FillRect(dc, &rest, brush);
+			DeleteObject(brush);
+		}
+		// The file's own header and palette are the bitmap's description; its pixels follow at `bits`.
+		SetDIBitsToDevice(
+			dc,
+			0,
+			0,
+			side.width as u32,
+			side.height as u32,
+			0,
+			0,
+			0,
+			side.height as u32,
+			self.side.as_ptr().add(side.bits),
+			self.side.as_ptr().add(side.info),
+			DIB_RGB_COLORS,
+		);
 	}
 }

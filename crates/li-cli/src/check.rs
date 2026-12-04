@@ -363,6 +363,9 @@ fn check_themes(project: &Project, targets: &[&Target], d: &mut Vec<Diagnostic>)
 				.in_file(&f),
 			);
 		}
+		if let Err(message) = li_retro_build::theme_side_image(theme) {
+			d.push(Diagnostic::error("bad-side-image", message).in_file(&f));
+		}
 		for (page, insert) in &theme.file.pages {
 			if !theme.layouts.contains_key(&insert.layout)
 				&& !project.layouts.contains_key(&insert.layout)

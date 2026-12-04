@@ -80,6 +80,7 @@ fn fixture(ignore_failure: bool) -> (Project, Vec<u8>) {
 		flows: vec![],
 		screens: vec![],
 		owners: vec![NO_OWNER; ops.len()],
+		side: vec![],
 		ops,
 		files: entries.clone(),
 	};

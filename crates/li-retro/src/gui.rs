@@ -58,6 +58,8 @@ pub struct GuiPage<'a> {
 	/// page there can be.
 	pub number: usize,
 	pub total: usize,
+	/// The bytes of the side image bitmap, or nothing (`Project::side`).
+	pub side: &'a [u8],
 	/// True the first time a page is shown (create the controls); false when the values have
 	/// been refreshed after a change (update the text and enabled states in place).
 	pub fresh: bool,

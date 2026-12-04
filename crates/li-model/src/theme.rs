@@ -16,6 +16,19 @@ pub struct ThemeFile {
 	pub pages: BTreeMap<String, PageInsert>,
 	#[serde(default)]
 	pub audio: Option<Audio>,
+	/// How the Win32 wizard looks with this theme.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub win32: Option<Win32Look>,
+}
+
+/// `[win32]` in `theme.toml`: the `win32-classic` renderer's own touches.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Win32Look {
+	/// A bitmap (`.bmp`, uncompressed, 8 or 24 bits) for the left of the wizard in place of the plain
+	/// banner, as a path below the theme's folder. The wizard is as tall as the picture and as wide
+	/// as it plus the page.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub side_image: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
