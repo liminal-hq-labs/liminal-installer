@@ -133,6 +133,11 @@ pub struct Wizard {
 	/// Every control of the page with its place, so a licence box can be shortened to keep the window's size.
 	rects: Vec<(Handle, i32, i32, i32, i32)>,
 	client_h: i32,
+	/// True on the second pass over a page that did not fit the window: closer rows and gaps.
+	tight: bool,
+	/// The tallest page area the window has had; a window never gets shorter, so a page too full even when
+	/// laid out closely grows it once and it stays that size.
+	grown: i32,
 	/// The height the page's own controls asked for, for the geometry log.
 	need_h: i32,
 	/// The person (or the script) cancelled while the work ran.
@@ -168,6 +173,8 @@ impl Wizard {
 			side_info: None,
 			rects: Vec::new(),
 			client_h: 0,
+			tight: false,
+			grown: 0,
 			need_h: 0,
 			cancelled: false,
 			started: 0,
@@ -434,6 +441,7 @@ impl Wizard {
 		let w = client_w - x0 - PAD;
 		let mut doc_at: Option<(usize, i32)> = None;
 		let mut y = PAD;
+		let (gap, pitch) = if self.tight { (4, 18) } else { (8, 21) };
 		// The heading.
 		if !page.title.is_empty() {
 			let (h, id) = self.make("STATIC", &page.title, SS_LEFT | SS_NOPREFIX, 0, (x0, y, w, 20));
@@ -452,7 +460,7 @@ impl Wizard {
 					let h = self.measure(&body, w, self.font) + slack;
 					let (hw, id) = self.make("STATIC", &body, SS_LEFT | SS_NOPREFIX, 0, (x0, y, w, h));
 					self.push(hw, id, Role::Text(template.clone()), wi, &body);
-					y += h + 8;
+					y += h + gap;
 				}
 				Widget::Doc { text, .. } => {
 					let crlf = text.replace('\n', "\r\n");
@@ -542,10 +550,10 @@ impl Wizard {
 							}
 						};
 						self.push(hw, id, role, wi, &text);
-						y += 21;
+						y += pitch;
 						tab_first = false;
 					}
-					y += 6;
+					y += gap - 2;
 				}
 				Widget::Meter { label, source, .. } => {
 					let cap = meter_caption(label, *source).to_string();
@@ -606,13 +614,22 @@ impl Wizard {
 				y -= cut;
 			}
 		}
-		let content_h = floor.max(y + PAD);
+		// A page still fuller than the window is laid out again with closer rows before the window may grow.
+		if y + PAD > floor && !self.tight {
+			self.tight = true;
+			self.build(page);
+			self.tight = false;
+			return;
+		}
+		let content_h = floor.max(self.grown).max(y + PAD);
+		self.grown = content_h;
 		self.client_h = content_h + BAR_H;
 		// The separator above the bar and the bar's buttons: Back and Next together, Cancel after a gap.
 		let (sep, sid) = self.make("STATIC", "", SS_ETCHEDHORZ, 0, (0, content_h, client_w, 2));
 		self.push(sep, sid, Role::Heading, usize::MAX, "");
-		let total: i32 = bar_actions.len() as i32 * (BTN_W + 6) + 10;
-		let mut bx = client_w - PAD - total.max(0) + 6;
+		// Back, Next and Cancel keep their own places on every page: a page without one leaves a gap.
+		let total: i32 = 3 * (BTN_W + 6) + 10;
+		let bx0 = client_w - PAD - total + 6;
 		let by = content_h + 14;
 		let default_action = page
 			.screen
@@ -626,9 +643,12 @@ impl Wizard {
 			})
 			.unwrap_or_default();
 		for (n, (wi, action, label, hotkey)) in bar_actions.iter().enumerate() {
-			if action == "cancel" && n > 0 {
-				bx += 10;
-			}
+			let slot = match action.as_str() {
+				"back" => 0,
+				"cancel" => 2,
+				_ => 1,
+			};
+			let bx = bx0 + slot * (BTN_W + 6) + if slot == 2 { 10 } else { 0 };
 			let is_default = *action == default_action;
 			let style = WS_TABSTOP | if is_default { BS_DEFPUSHBUTTON } else { BS_PUSHBUTTON };
 			let (hw, _) = self.make("BUTTON", &with_hotkey(label, *hotkey), style, 0, (bx, by, BTN_W, BTN_H));
@@ -640,7 +660,6 @@ impl Wizard {
 				action: action.clone(),
 				widget: *wi,
 			});
-			bx += BTN_W + 6;
 		}
 		self.update_states(page);
 		// SAFETY: sizes and shows the window; focus goes to the default button or the first control.
