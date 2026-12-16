@@ -149,7 +149,11 @@ fn a_shortcut_carries_its_app_user_model_id() {
 		.unwrap();
 	assert!(made);
 	let link = real_windows::read_link(&file).unwrap();
-	assert!(link.target.eq_ignore_ascii_case(&target.to_string_lossy()));
+	// The shell reports the long form of a path a runner's temporary folder gives in its 8.3 form.
+	assert_eq!(
+		std::fs::canonicalize(&link.target).unwrap(),
+		std::fs::canonicalize(&target).unwrap()
+	);
 	assert_eq!(link.args, "--background");
 	assert_eq!(link.app_id.as_deref(), Some("ca.liminalhq.plumenotes"));
 
