@@ -374,6 +374,26 @@ fn scope_of(project: &Project) -> Scope {
 	}
 }
 
+/// The machine for an install `scope`. A machine scope on Windows needs an elevated process: when
+/// this one is not, the runner starts itself again with the `runas` verb (the elevation prompt),
+/// waits, and exits with the elevated run's exit code, so nothing here runs twice.
+fn machine_for(scope: Scope) -> RunnerResult<RealMachine> {
+	let m = RealMachine::from_environment_scoped(scope);
+	if scope == Scope::Machine && !m.is_elevated() {
+		eprintln!("this install is machine-wide; asking Windows for administrator rights");
+		let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+		let relaunched = m.relaunch_elevated(&args).map_err(|e| {
+			RunnerError::new(format!(
+				"a machine-wide install needs administrator rights: {e}"
+			))
+		})?;
+		if let Some(code) = relaunched {
+			std::process::exit(code);
+		}
+	}
+	Ok(m)
+}
+
 fn install(cli: &Cli, a: &InstallArgs, ui: &mut dyn UiProvider) -> RunnerResult<()> {
 	let from = a.from.clone().map(|p| absolute(&p)).or_else(default_from);
 	let lip_path = a
@@ -385,7 +405,7 @@ fn install(cli: &Cli, a: &InstallArgs, ui: &mut dyn UiProvider) -> RunnerResult<
 		.map_err(|e| RunnerError::new(format!("{}: {e}", lip_path.display())))?;
 	let lip = Lip::parse(&bytes)?;
 	let (_tmp, project) = load_project(&lip, bundled_target(&lip).as_deref())?;
-	let mut m = RealMachine::from_environment();
+	let mut m = machine_for(scope_of(&project))?;
 	let target_id = bundled_target(&lip)
 		.map(|t| plain_target(&t).to_owned())
 		.or_else(|| detect_target(&project, &m))
@@ -543,8 +563,8 @@ fn feed_key(inst: &Installed, file: Option<&Path>) -> RunnerResult<li_pack::Veri
 }
 
 fn update(cli: &Cli, a: &UpdateArgs, ui: &mut dyn UiProvider) -> RunnerResult<()> {
-	let mut m = RealMachine::from_environment();
-	let inst = open(cli, &m)?;
+	let inst = open(cli, &RealMachine::from_environment())?;
+	let mut m = machine_for(inst.receipt.scope)?;
 	if !li_engine::tauri::updates::installer_owns(&inst.receipt) {
 		println!(
 			"{} is updated by the app itself (updates mode `{}`); the installer has nothing to do",
@@ -619,8 +639,8 @@ fn update(cli: &Cli, a: &UpdateArgs, ui: &mut dyn UiProvider) -> RunnerResult<()
 }
 
 fn modify(cli: &Cli, a: &ModifyArgs, ui: &mut dyn UiProvider) -> RunnerResult<()> {
-	let mut m = RealMachine::from_environment();
-	let inst = open(cli, &m)?;
+	let inst = open(cli, &RealMachine::from_environment())?;
+	let mut m = machine_for(inst.receipt.scope)?;
 	let env = script_env(&m, &inst.target.id, &inst.dir, &inst.receipt.installed);
 	let scripts = ProjectScripts::load(&inst.project, env, m.script_fs())?;
 	let drive = Drive::new(&inst.project, &inst.target, &scripts, &m, &inst.dir);
@@ -655,8 +675,8 @@ fn modify(cli: &Cli, a: &ModifyArgs, ui: &mut dyn UiProvider) -> RunnerResult<()
 }
 
 fn repair(cli: &Cli, ui: &mut dyn UiProvider) -> RunnerResult<()> {
-	let mut m = RealMachine::from_environment();
-	let inst = open(cli, &m)?;
+	let inst = open(cli, &RealMachine::from_environment())?;
+	let mut m = machine_for(inst.receipt.scope)?;
 	let payload = LipPayload(inst.lip.clone());
 	let mut ui = ui.status_ui(&inst.context(Mode::Repair, Some(&payload), &m, cli))?;
 	let mut report = |p: &Progress| ui.progress(p);
@@ -673,8 +693,8 @@ fn repair(cli: &Cli, ui: &mut dyn UiProvider) -> RunnerResult<()> {
 }
 
 fn uninstall(cli: &Cli, ui: &mut dyn UiProvider) -> RunnerResult<()> {
-	let mut m = RealMachine::from_environment();
-	let inst = open(cli, &m)?;
+	let inst = open(cli, &RealMachine::from_environment())?;
+	let mut m = machine_for(inst.receipt.scope)?;
 	let env = script_env(&m, &inst.target.id, &inst.dir, &inst.receipt.installed);
 	let scripts = ProjectScripts::load(&inst.project, env, m.script_fs())?;
 	let drive = Drive::new(&inst.project, &inst.target, &scripts, &m, &inst.dir);

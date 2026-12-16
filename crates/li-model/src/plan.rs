@@ -46,6 +46,10 @@ pub enum Operation {
 		/// The command line after the target.
 		#[serde(default, skip_serializing_if = "Option::is_none")]
 		args: Option<String>,
+		/// The AppUserModelID Windows groups the product's windows and notifications under; a
+		/// Windows shortcut carries it. A Tauri app's is its bundle identifier.
+		#[serde(default, skip_serializing_if = "Option::is_none")]
+		app_id: Option<String>,
 	},
 	FileType {
 		extension: String,

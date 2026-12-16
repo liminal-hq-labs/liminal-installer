@@ -9,6 +9,7 @@
 //! ```text
 //! _project/installer/installer.toml      the manifest
 //! _project/installer/components.toml
+//! _project/installer/tauri.json          the Tauri snapshot, for a project that imports one
 //! _project/installer/flows/…             flows
 //! _project/installer/layouts/…           layouts shared by every theme
 //! _project/installer/themes/…            theme files, their layouts and their assets
@@ -39,7 +40,7 @@ pub const VERSION_FILE: &str = "_project/version";
 /// Where the target id (`linux-x86_64`) sits in a bundled `.lip`.
 pub const TARGET_FILE: &str = "_project/target";
 
-const PROJECT_FILES: &[&str] = &["installer.toml", "components.toml"];
+const PROJECT_FILES: &[&str] = &["installer.toml", "components.toml", "tauri.json"];
 const PROJECT_TREES: &[&str] = &["flows/", "layouts/", "themes/", "scripts/"];
 
 /// Adds the project's own files (manifest, components, flows, themes and scripts), the build's

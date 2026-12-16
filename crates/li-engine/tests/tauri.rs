@@ -310,6 +310,37 @@ fn a_missing_config_or_snapshot_is_an_error() {
 // Plans.
 
 #[test]
+fn a_windows_shortcut_carries_the_bundle_identifier_as_its_app_id() {
+	let s = Scratch::new();
+	let windows = plan(&s.load(), Scope::User, &windows_machine());
+	let ids: Vec<_> = windows
+		.iter()
+		.filter_map(|o| match o {
+			Operation::Shortcut { app_id, .. } => Some(app_id.as_deref()),
+			_ => None,
+		})
+		.collect();
+	assert_eq!(ids.len(), 2);
+	assert!(ids.iter().all(|id| *id == Some("ca.liminalhq.plumenotes")));
+
+	// Only a Windows Tauri target has one; the Linux target's shortcut is a plain desktop entry.
+	let payload = DirPayload::new(&s.load().dir).unwrap();
+	let mut linux = request(Scope::User);
+	linux.target = "linux-x86_64".into();
+	let ops = preview(&s.load(), &payload, &linux, &SimMachine::new())
+		.unwrap()
+		.ops;
+	assert!(ops.iter().any(|o| matches!(o, Operation::Shortcut { .. })));
+	assert!(ops.iter().all(|o| !matches!(
+		o,
+		Operation::Shortcut {
+			app_id: Some(_),
+			..
+		}
+	)));
+}
+
+#[test]
 fn the_native_plan_runs_webview2_then_copies_and_writes_what_the_installer_would() {
 	let s = Scratch::new();
 	let ops = plan(&s.load(), Scope::User, &windows_machine());

@@ -154,6 +154,7 @@ pub fn build_plan_scoped(
 				target: s.target.clone(),
 				place: s.place.clone(),
 				args: s.args.clone().filter(|a| !a.is_empty()),
+				app_id: tauri.as_ref().map(|t| t.snapshot.identifier.clone()),
 			});
 		}
 		for ft in c.file_types.iter().filter(|_| skip == Skip::Nothing) {

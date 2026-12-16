@@ -144,6 +144,7 @@ fn build_plan(project: &Project, target_id: &str) -> Plan {
 				target: s.target.clone(),
 				place: s.place.clone(),
 				args: s.args.clone(),
+				app_id: None,
 			});
 		}
 		for f in &c.file_types {

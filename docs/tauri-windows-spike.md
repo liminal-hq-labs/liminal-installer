@@ -17,6 +17,7 @@ What a Tauri 2 NSIS setup does on Windows, read from the bundler's template and 
 - [MSI](#msi)
 - [Implications for Liminal Installer](#implications-for-liminal-installer)
 - [Unconfirmed](#unconfirmed)
+- [The engine's real machine](#the-engines-real-machine)
 - [Scripts](#scripts)
 - [Setup notes](#setup-notes)
 
@@ -304,6 +305,34 @@ Not observed, so not claimed: whether the setup calls `SHChangeNotify` after wri
 - **MSI** in every respect.
 - Offline, embedded and downloaded WebView2 runs started on a machine with no WebView2 at all. The runtime was hidden from the setup rather than absent, so its Edge Update service and system-level copy were still present.
 - Other **languages**, ARM64 and 32-bit x86 (the 32-bit registry view).
+
+## The engine's real machine
+
+The spike above read what Tauri's setup does. This section is the engine doing it: `li-engine`'s `RealMachine` on Windows (`crates/li-engine/src/real_windows.rs`, the `windows` crate) against the real registry, the shell and the elevation prompt, with the `tauri-notes` example as the product. Decisions D132 and D133; behaviour in `SPEC.md` §15.
+
+**Method.** Binaries were built on the Linux host with `cargo xwin` (`liminal-engine.exe`, the `li-engine` tests) and a real Tauri 2 NSIS setup for "Plume Notes" (`installMode: both`, 0.4.2 and 0.4.3, `cargo tauri build --runner cargo-xwin`, Debian's NSIS 3.11 in a container); `liminst build --output lip` made the payloads and a signed feed. The files were copied into `WinDev2407Eval` (restored from "Password never expires", link off, nothing built in the guest) and run through Guest Additions, in a medium-integrity session, so a machine scope had to ask for elevation (UAC approved silently in this VM). The registry, files and shortcuts were read back after each step with `reg query`, PowerShell and the shell's `System.AppUserModel.ID` property. The VM was powered off and restored afterwards. Logs: `~/Documents/Liminal HQ/Liminal Installer/windows-real-machine-evidence/`.
+
+| Run | Native | Wrap |
+| --- | --- | --- |
+| User scope, install, update (0.4.2 to 0.4.3, signed feed), repair (a file, a shortcut and a value removed), uninstall | passes; values read back as `REG_SZ` and `REG_DWORD`; both shortcuts carry `ca.liminalhq.plumenotes` | passes; the setup runs `/S /currentuser` (it asks for elevation, so the engine starts it with `runas`); `external` records the key, the uninstaller and the version |
+| Machine scope (started unelevated, so the runner relaunches itself), the same four steps | passes in `HKLM`, `C:\Program Files`, the shared Start menu and `C:\Users\Public\Desktop` | passes with `/allusers`; repair after an administrator deleted the main binary re-runs the setup and restores it |
+| WebView2 present (the VM's own runtime, `155.0.4283.45`) | the step finds it and runs nothing | the step finds it and runs nothing |
+| WebView2 absent (the `HKLM` Evergreen key saved, deleted, restored afterwards) | the step finds nothing, runs the staged bootstrapper and the next detection reads its version | the same, then the setup runs |
+
+The absent runs used a stand-in bootstrapper (a small executable that writes the per-user `pv` value), because the VM has no network and Microsoft's bootstrapper cannot be fetched. They show the engine's detection, its run of whatever it staged, and the detection afterwards; they do not show Microsoft's bootstrapper installing a runtime.
+
+**What the host and the VM tests cover.** `crates/li-engine/tests/windows_real.rs` (and the unit tests in `real_windows.rs`) ran on the VM unelevated and elevated: a value round trip under `HKCU` including `dword:` and the default value; the previous value reading back in the form that restores it; empty parent keys pruned; a sandboxed machine leaving the registry alone; `HKLM32\SOFTWARE\X` and `HKLM\SOFTWARE\WOW6432Node\X` naming the same data while `HKLM\SOFTWARE\X` does not (elevated only); `is_elevated` agreeing with the session; and a `.lnk` read back with its target, arguments and AppUserModelID.
+
+**What running it found** (each fixed in the same change unless noted):
+
+- **The `.lip` did not carry `tauri.json`.** The runner loaded the project without its snapshot, so a Tauri product installed its files and shortcuts but none of the registry values. `bundle.rs` now carries it.
+- **A feed on a Windows path never found its artefact.** `artefact_location` split the feed's location at `/` only. It now keeps whichever separator the location has.
+- **A `both` or `perMachine` setup cannot start with `CreateProcess`.** It fails with error 740 rather than exiting 740. The real machine now starts such a program with the `runas` verb and waits for it.
+- **`/D=` takes no quotes.** A directory with a space (`Plume Notes`) was quoted by the standard command line; the real machine passes `/D=` as the rest of the line, as NSIS reads it.
+- **Shortcut names.** The engine named a shortcut as a lowercase slug (`plume-notes.desktop`). On Windows it is `Plume Notes.lnk`, as Tauri's own setup names it, so the Start menu shows the product's name and an install over a Tauri setup replaces the same shortcut.
+- **The Add or Remove Programs key disappears about 0.3 seconds after the NSIS uninstaller exits.** The engine's wait returns first. Nothing in the engine reads the key straight after an uninstall, so it is noted, not worked around.
+- **Not fixed: the runner cannot remove itself.** An uninstall run from `{install}\.liminal\runner` leaves `liminal-engine.exe` and `payload.lip` there, because Windows will not delete a running program. NSIS copies its uninstaller to `%TEMP%` for this reason. The fix (run the uninstall from a copy in `{temp}`) belongs with the one-file Windows setup.
+- **Not fixed: a component's own file types, URL schemes and `PATH` entries stay in the JSON stand-in on Windows.** The Tauri product's own registrations are `registry.set` operations and are real.
 
 ## Scripts
 

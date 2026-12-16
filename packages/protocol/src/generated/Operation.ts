@@ -10,7 +10,12 @@ export type Operation = { "op": "mkdir", path: string, } | { "op": "copy", from:
 /**
  * The command line after the target.
  */
-args?: string | null, } | { "op": "file_type", extension: string, name: string, open_with: string | null, } | { "op": "url_scheme", scheme: string, open_with: string, } | { "op": "registry.set", key: string, name: string, value: string, } | { "op": "path.add", entry: string, } | { "op": "service.install", name: string, command: string, } | { "op": "os.register", product: string, version: string, } | { "op": "prereq.webview2", mode: Webview2Mode, silent: boolean, 
+args?: string | null, 
+/**
+ * The AppUserModelID Windows groups the product's windows and notifications under; a
+ * Windows shortcut carries it. A Tauri app's is its bundle identifier.
+ */
+app_id?: string | null, } | { "op": "file_type", extension: string, name: string, open_with: string | null, } | { "op": "url_scheme", scheme: string, open_with: string, } | { "op": "registry.set", key: string, name: string, value: string, } | { "op": "path.add", entry: string, } | { "op": "service.install", name: string, command: string, } | { "op": "os.register", product: string, version: string, } | { "op": "prereq.webview2", mode: Webview2Mode, silent: boolean, 
 /**
  * The runtime folder, for `fixedRuntime`.
  */

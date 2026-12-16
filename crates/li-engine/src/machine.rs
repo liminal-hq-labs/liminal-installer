@@ -110,6 +110,25 @@ pub trait Machine {
 		Ok(false)
 	}
 
+	/// The extension of a shortcut file on this machine: `desktop` for a freedesktop entry,
+	/// `lnk` for a Windows shell link.
+	fn shortcut_extension(&self) -> &str {
+		"desktop"
+	}
+
+	/// Writes `file` as a native shortcut to `target` and returns `Ok(true)`, or returns
+	/// `Ok(false)` when this machine has none and the engine writes a freedesktop entry instead.
+	/// `app_id` is the AppUserModelID a Windows shortcut carries. The parent must exist.
+	fn write_shortcut(
+		&mut self,
+		_file: &Path,
+		_target: &Path,
+		_args: Option<&str>,
+		_app_id: Option<&str>,
+	) -> io::Result<bool> {
+		Ok(false)
+	}
+
 	/// One registry value: `name` under `key` (`HKLM\SOFTWARE\...`); `""` is the default value.
 	/// Values the engine wrote itself (`registry.set` operations) read back the same way.
 	fn registry_value(&self, key: &str, name: &str) -> Option<String> {
@@ -142,7 +161,7 @@ pub fn registry_entry_key(key: &str, name: &str) -> String {
 
 /// A stored value is either the raw text a test or a platform put there, or the JSON of the
 /// `registry.set` operation the engine wrote.
-fn decode_registry_value(stored: &str) -> String {
+pub(crate) fn decode_registry_value(stored: &str) -> String {
 	match serde_json::from_str::<li_model::Operation>(stored) {
 		Ok(li_model::Operation::RegistrySet { value, .. }) => value,
 		_ => stored.to_owned(),
