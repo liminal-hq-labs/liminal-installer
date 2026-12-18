@@ -12,6 +12,8 @@ templates/
 		files/                  copied below installer/
 	page/<id>/                  applied by the Studio to an open project
 	theme/<id>/
+		template.toml
+		files/                  copied to themes/<theme id>/
 ```
 
 The bundled set is `templates/` at the repository root, embedded in the binary by `crates/li-template/build.rs`. A person's own folder has the same layout and is read with `liminst --templates-dir DIR`; it is listed after the bundled templates, and an id that is already taken is skipped. A template that cannot be read is left out and reported, so one bad folder does not hide the rest. A symbolic link anywhere in a template folder is refused.
@@ -115,6 +117,19 @@ theme/<id>/
 	template.toml
 	files/                          copied to themes/<theme id>/; must hold theme.toml
 ```
+
+### The bundled themes
+
+Decision D168. Four, each the theme folder of a project template made generic. The project templates stay the place a look is edited; `scripts/sync-theme-templates.sh` writes `templates/theme/<id>/files/` from them (`--check` only compares), and `theme_templates_match_their_project_templates` in `crates/li-examples-test/tests/templates.rs` fails when a theme template and its project template disagree. `li-template` cannot share a folder between two templates (a symbolic link is refused), so one is generated from the other.
+
+| Theme template | Made from | Renderers | Notes |
+|---|---|---|---|
+| `neutral` | `neutral` | `tui`, `tui-retro`, `canvas`, `web` | Four layouts; the product's name is a `{product.name}` bind |
+| `classic-wizard` | `windows-wizard` | `win16`, `win32-classic` | Eight layouts and the 164 by 328 `side.bmp` drawn from `side.svg` by `scripts/render-template-art.sh` (which runs the sync) |
+| `dos-blue` | `dos` | `tui-retro` | Nine layouts, on a blue backdrop |
+| `modern` | `game` | `web`, `canvas` | Nine layouts; the game's sound-card page and three phrases about "the game" are left out |
+
+In each, `theme.toml` reads `id = "{{theme.id}}"` and `name = "{{theme.name}}"`, and `{{product.name}}` in a layout is `{product.name}`, because a theme template knows no product. A theme template has no `preview.json`: only a project template has a first page to draw. No project template carries a Windows 3.1 theme of its own, so there is no `win31` theme template; `classic-wizard` serves `win16`. The Studio's test `every_bundled_theme_template_makes_a_theme_a_neutral_project_checks_and_previews` makes a project from `neutral`, adds a target for each look, applies the theme with `new_theme` and checks that `check` shows no new error and that the target's first page is drawn from the new theme.
 
 A theme template always has two more parameters, with no default: `theme.id` (the folder and the theme's id, one safe name that the project does not have) and `theme.name`. `files/theme.toml` normally reads `id = "{{theme.id}}"`. The Studio writes the folder as one document, and with `use_for` sets the project's default theme (`project`) or one target's (`os-arch:renderer`) in `installer.toml`, keeping the rest of the file as it is.
 

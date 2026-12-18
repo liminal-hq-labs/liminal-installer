@@ -1710,4 +1710,92 @@ mod tests {
 		let neutral = project_request("neutral", &[]);
 		assert_eq!(s.preview_template(&neutral).unwrap().preview.steps.len(), 1);
 	}
+
+	#[test]
+	fn every_bundled_theme_template_makes_a_theme_a_neutral_project_checks_and_previews() {
+		let s = Studio::new(Box::new(crate::EngineBackend));
+		let ids: Vec<String> = s
+			.list_templates(Some(TemplateKind::Theme))
+			.into_iter()
+			.map(|t| t.id)
+			.collect();
+		assert_eq!(ids, ["classic-wizard", "dos-blue", "modern", "neutral"]);
+		// The target each look is made for; a theme is refused by a renderer it does not list.
+		let target_for = |id: &str| match id {
+			"classic-wizard" => ("windows-x86", "win32-classic"),
+			"dos-blue" => ("dos-x86", "tui-retro"),
+			"modern" => ("windows-x86_64", "web"),
+			_ => ("linux-x86_64", "tui"),
+		};
+		for id in ids {
+			let tmp = tempfile::tempdir().unwrap();
+			let dest = tmp.path().join("made");
+			let mut request = project_request(
+				"neutral",
+				&[
+					("product.id", "hq.test.looks"),
+					("product.name", "Looks Test"),
+					("product.publisher", "Test"),
+				],
+			);
+			request.dest = Some(dest.display().to_string());
+			s.apply_template(&request, None, Source::Ui).unwrap();
+			let (target_id, renderer) = target_for(&id);
+			if target_id != "linux-x86_64" {
+				let manifest = dest.join("installer/installer.toml");
+				let mut text = fs::read_to_string(&manifest).unwrap();
+				text.push_str(&format!(
+					"\n[[target]]\nid       = \"{target_id}\"\nrenderer = \"{renderer}\"\noutputs  = [\"zip\"]\n"
+				));
+				fs::write(&manifest, text).unwrap();
+			}
+			s.open(&dest).unwrap();
+			let errors = |s: &Studio| -> Vec<String> {
+				s.check_project()
+					.unwrap()
+					.into_iter()
+					.filter(|p| p.severity == crate::Severity::Error)
+					.map(|p| format!("{}: {}", p.scope, p.message))
+					.collect()
+			};
+			let before = errors(&s);
+			let target = format!("{target_id}:{renderer}");
+			let new = NewTheme {
+				template: id.clone(),
+				id: "fresh-look".into(),
+				name: Some("Fresh look".into()),
+				params: BTreeMap::new(),
+				use_for: Some(target.clone()),
+			};
+			s.new_theme(&new, None, Source::Ui)
+				.unwrap_or_else(|e| panic!("{id}: {e}"));
+			let after = errors(&s);
+			// The new theme may clear an error (the added target had none that fit); it adds none.
+			let added: Vec<_> = after.iter().filter(|e| !before.contains(e)).collect();
+			assert!(added.is_empty(), "{id}: new errors {added:?}");
+			let theme =
+				fs::read_to_string(dest.join("installer/themes/fresh-look/theme.toml")).unwrap();
+			assert!(
+				theme.contains("id        = \"fresh-look\""),
+				"{id}: {theme}"
+			);
+			assert!(
+				theme.contains("name      = \"Fresh look\""),
+				"{id}: {theme}"
+			);
+			let preview = s.run_preview(&target).unwrap();
+			assert_eq!(preview.theme.as_deref(), Some("fresh-look"), "{id}");
+			let first = preview
+				.steps
+				.iter()
+				.find(|st| !st.skipped && st.layout.is_some())
+				.unwrap_or_else(|| panic!("{id}: no page"));
+			assert!(first.layout_tree.is_some(), "{id}: {}", first.id);
+			// The page is the new theme's own layout, with the product's name bound at run time.
+			let choice = s
+				.get_layout_choice(&target, first.layout.as_deref().unwrap())
+				.unwrap();
+			assert_eq!(choice.theme.as_deref(), Some("fresh-look"), "{id}");
+		}
+	}
 }

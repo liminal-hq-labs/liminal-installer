@@ -1,0 +1,13 @@
+# Theme template: DOS blue.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+[template]
+format      = 1
+kind        = "theme"
+id          = "dos-blue"
+version     = 1
+name        = "DOS blue"
+description = "Text mode on a blue backdrop, for DOS"
+renderers   = ["tui-retro"]

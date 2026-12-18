@@ -1,0 +1,6 @@
+# A plain theme that works with every renderer.
+
+[theme]
+id        = "{{theme.id}}"
+name      = "{{theme.name}}"
+renderers = ["tui", "tui-retro", "canvas", "web"]

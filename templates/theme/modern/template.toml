@@ -1,0 +1,13 @@
+# Theme template: Modern.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+[template]
+format      = 1
+kind        = "theme"
+id          = "modern"
+version     = 1
+name        = "Modern"
+description = "A Fluent window, light and dark, for the web and canvas renderers"
+renderers   = ["web", "canvas"]

@@ -474,3 +474,54 @@ fn a_page_template_can_use_values_from_the_project() {
 	assert_eq!(files[0].bytes.as_slice(), b"{\"title\": \"Demo\"}");
 	assert!(fill_files(&t, &Params::resolve_text(&t, &[]).unwrap(), "").is_err());
 }
+
+#[test]
+fn the_bundled_theme_templates_are_listed_and_each_fills_to_a_theme_with_the_given_id_and_name() {
+	let catalog = Catalog::bundled();
+	assert!(catalog.problems().is_empty(), "{:?}", catalog.problems());
+	let themes: Vec<_> = catalog
+		.list()
+		.iter()
+		.filter(|t| t.kind == Kind::Theme)
+		.collect();
+	let ids: Vec<_> = themes.iter().map(|t| t.id.as_str()).collect();
+	assert_eq!(ids, ["classic-wizard", "dos-blue", "modern", "neutral"]);
+	for theme in themes {
+		assert!(
+			!theme.name.is_empty() && !theme.description.is_empty(),
+			"{}",
+			theme.id
+		);
+		let params = Params::resolve_text(
+			theme,
+			&[
+				("theme.id".into(), "my-look".into()),
+				("theme.name".into(), "My look".into()),
+			],
+		)
+		.unwrap();
+		let files = fill_files(theme, &params, "files/").unwrap();
+		let manifest = files.iter().find(|f| f.path == "theme.toml").unwrap();
+		let text = String::from_utf8(manifest.bytes.clone()).unwrap();
+		assert!(
+			text.contains("id        = \"my-look\""),
+			"{}: {text}",
+			theme.id
+		);
+		assert!(
+			text.contains("name      = \"My look\""),
+			"{}: {text}",
+			theme.id
+		);
+		assert!(
+			files.iter().any(|f| f.path.starts_with("layouts/")),
+			"{}",
+			theme.id
+		);
+		assert!(
+			Params::resolve_text(theme, &[]).is_err(),
+			"{} needs an id and a name",
+			theme.id
+		);
+	}
+}

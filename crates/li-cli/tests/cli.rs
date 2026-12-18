@@ -938,11 +938,21 @@ fn template_list_and_show_describe_the_bundled_templates() {
 		.stdout(predicate::str::contains("project"))
 		.stdout(predicate::str::contains("neutral"));
 	liminst(dir.path())
-		.args(["template", "show", "neutral"])
+		.args(["template", "show", "project/neutral"])
 		.assert()
 		.success()
 		.stdout(predicate::str::contains("product.id  id  required"))
 		.stdout(predicate::str::contains("files/installer.toml"));
+	liminst(dir.path())
+		.args(["template", "show", "neutral"])
+		.assert()
+		.code(2)
+		.stderr(predicate::str::contains("project/neutral"));
+	liminst(dir.path())
+		.args(["template", "show", "theme/neutral"])
+		.assert()
+		.success()
+		.stdout(predicate::str::contains("theme.id  text  required"));
 	liminst(dir.path())
 		.args(["template", "show", "missing"])
 		.assert()
