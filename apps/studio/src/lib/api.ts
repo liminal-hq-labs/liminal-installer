@@ -759,7 +759,8 @@ export async function createApi(): Promise<Api> {
 	if ('__TAURI_INTERNALS__' in window) return tauriApi();
 	if (import.meta.env.DEV) {
 		const { demoApi } = await import('./demoApi');
-		return demoApi();
+		// `?demo=fresh` opens the demo as a new project, with some files still to stage.
+		return demoApi({ fresh: new URLSearchParams(location.search).get('demo') === 'fresh' });
 	}
 	throw new Error(t('api.needsShell'));
 }

@@ -1986,6 +1986,34 @@ export const enMessages = {
 	'staging.chooseFor': '{what} for {rule}',
 	'staging.pickFilesTitle': 'Choose the files to copy into the project',
 	'staging.pickFolderTitle': 'Choose the folder to copy into the project',
+	// translator: The guided card on the Overview that asks for the files a new project needs.
+	'guided.title': 'Point these at your files',
+	'guided.help':
+		'Each line is a file the installer needs and cannot find yet. Choose it, or drop the files anywhere on this card and they are matched by name.',
+	// translator: One row of the guided card. {component} is a component's name; {target} is a target id; {source} is the file or folder the rule needs.
+	'guided.needs': '{component} for {target} needs {source}.',
+	// translator: Names the card's drop area for a screen reader.
+	'guided.dropLabel': 'Drop the files for this project here',
+	'guided.dropHint': 'or drop files here',
+	'guided.copying': 'Copying {path}…',
+	// translator: What a drop did. {count} is how many dropped files were staged; {sources} lists what they were for.
+	'guided.drop.staged.one': 'Staged {count} file for {sources}.',
+	'guided.drop.staged.other': 'Staged {count} files for {sources}.',
+	// translator: A drop that left rows unfilled. {sources} lists what the rows still need.
+	'guided.drop.asks': 'Still needs {sources}. Choose it on its line.',
+	// translator: Dropped files that no row asks for. {names} lists the files.
+	'guided.drop.unmatched': 'No line asks for {names}.',
+	// translator: Dropped files that more than one row could take. {names} lists the files.
+	'guided.drop.ambiguous':
+		'{names} could go to more than one line. Choose it on the line it is for.',
+	'guided.drop.failed': 'The copy did not finish.',
+	// translator: A rule's source followed the picked file's name. {before} and {after} are sources.
+	'guided.ruleChanged': 'The source {before} is now {after}.',
+	'guided.done.title': 'All files are in',
+	'guided.done.help':
+		'Every file the installer needs is in the project. Build it, or try it first with a dry run.',
+	'guided.build': 'Build',
+	'guided.dryRun': 'Dry run',
 	'history.componentAdd': 'Add component {name}',
 	'history.componentName': 'Rename component {name}',
 	'history.componentRename': 'Change the id of component {id} to {new}',

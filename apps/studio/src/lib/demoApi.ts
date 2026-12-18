@@ -129,7 +129,11 @@ function demoDetectFields(source: string): Record<string, unknown> {
 	return fields;
 }
 
-export function demoApi(): Api {
+/**
+ * The browser demo's backend. `fresh` starts it as a new project is: everything is staged but the game's program for two
+ * targets, so the Overview's guided card has two files to ask for.
+ */
+export function demoApi(options: { fresh?: boolean } = {}): Api {
 	const flows = new Map<string, Flow>(
 		byName('/flows/').map(([k, v]) => [stem(k), JSON.parse(v) as Flow]),
 	);
@@ -330,6 +334,7 @@ export function demoApi(): Api {
 		defaultTheme: 'fizz-win95',
 	});
 	componentsDemo = demoAuthoring({
+		fresh: options.fresh,
 		componentsToml: components,
 		targets,
 		references: (id) =>
@@ -619,8 +624,11 @@ export function demoApi(): Api {
 			revision: () => String(entries.length * 1000 + cursor),
 			rendererOf: (target) => target.split(':')[1] ?? '',
 		}),
-		checkProject: async () =>
-			[...flows.values()].flatMap((f) => demoFlowProblems(f, componentIds())),
+		checkProject: async () => [
+			...[...flows.values()].flatMap((f) => demoFlowProblems(f, componentIds())),
+			// The usual demo project has files not staged and reports flow problems only, as it always has; a fresh one reports what is missing too.
+			...(options.fresh ? (await componentsDemo.getComponents()).flatMap((v) => v.problems) : []),
+		],
 		history: async () => view(),
 		undo: async () => step(-1),
 		redo: async () => step(1),

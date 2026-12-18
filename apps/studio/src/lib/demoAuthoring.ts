@@ -146,6 +146,14 @@ const SIZES: Record<string, number> = {
 	'dist/art/FIZZ.PNG': 6_144,
 };
 
+/** What a fresh demo project has besides the usual files, and the two programs it lacks. */
+const FRESH_ADDED: Record<string, number> = {
+	'dist/windows-x86_64/FIZZ.EXE': 1_380_352,
+	'dist/bonus/B1.LVL': 41_984,
+	'dist/screensaver/FIZZ.SCR': 73_728,
+};
+const FRESH_LACKING = ['dist/dos-x86/FIZZ.EXE', 'dist/win16-x86/FIZZ.EXE'];
+
 const FIZZ_ART =
 	"data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23222244'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23a78bfa'/%3E%3Ccircle cx='13' cy='14' r='2' fill='%23fff'/%3E%3C/svg%3E";
 
@@ -227,6 +235,8 @@ function patternRegExp(pattern: string): RegExp {
 }
 
 export interface DemoAuthoringOptions {
+	/** Start as a new project: the game's program for two targets is not staged, and every other file is. */
+	fresh?: boolean;
 	/** The project's components as `components.toml` has them. */
 	componentsToml: string;
 	targets(): TargetInfo[];
@@ -249,6 +259,10 @@ export interface DemoAuthoring extends AuthoringApi {
 export function demoAuthoring(options: DemoAuthoringOptions): DemoAuthoring {
 	let components: ComponentData[] = [...readComponentsToml(options.componentsToml), GENERATED];
 	const files = new Map<string, number>(Object.entries(SIZES));
+	if (options.fresh) {
+		for (const [path, bytes] of Object.entries(FRESH_ADDED)) files.set(path, bytes);
+		for (const path of FRESH_LACKING) files.delete(path);
+	}
 	const origins = new Map<string, string>([
 		['dist/dos-x86/FIZZ.EXE', '/home/you/fizz/build/dos/FIZZ.EXE'],
 		['dist/windows-x86/FIZZ.EXE', '/home/you/fizz/build/win32/FIZZ.EXE'],
