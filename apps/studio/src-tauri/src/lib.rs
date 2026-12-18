@@ -653,6 +653,263 @@ fn reveal(app: tauri::AppHandle, what: String) -> Res<()> {
 	tools::reveal(&path).map_err(|e| StudioError::new(ErrorKind::Io, e))
 }
 
+// ---- components, targets and staged files (WP-STU-20) -------------------------------------
+
+#[tauri::command]
+fn target_catalogue(state: State<AppState>) -> Vec<li_studio::TargetKind> {
+	state.studio.target_catalogue()
+}
+
+#[tauri::command]
+fn outputs_for(
+	state: State<AppState>,
+	target: String,
+	renderer: Option<String>,
+) -> Res<Vec<li_studio::OutputSpec>> {
+	state.studio.outputs_for(&target, renderer.as_deref())
+}
+
+#[tauri::command]
+fn list_dest_placeholders(
+	state: State<AppState>,
+	target: String,
+) -> Res<Vec<li_studio::sources::Placeholder>> {
+	state.studio.list_dest_placeholders(&target)
+}
+
+#[tauri::command]
+fn list_shortcut_places(
+	state: State<AppState>,
+	target: String,
+) -> Res<Vec<li_studio::sources::ShortcutPlace>> {
+	state.studio.list_shortcut_places(&target)
+}
+
+#[tauri::command]
+fn get_components(state: State<AppState>) -> Res<Vec<li_studio::components_edit::ComponentView>> {
+	state.studio.get_components()
+}
+
+#[tauri::command]
+fn add_component(
+	state: State<AppState>,
+	component: li_studio::components_edit::ComponentData,
+	label: String,
+) -> Res<li_studio::components_edit::ComponentView> {
+	state.studio.add_component(component, &label, Source::Ui)
+}
+
+#[tauri::command]
+fn update_component(
+	state: State<AppState>,
+	id: String,
+	patch: li_studio::components_edit::ComponentPatch,
+	label: String,
+) -> Res<li_studio::components_edit::ComponentView> {
+	state
+		.studio
+		.update_component(&id, &patch, &label, Source::Ui)
+}
+
+#[tauri::command]
+fn move_component(
+	state: State<AppState>,
+	id: String,
+	index: usize,
+	label: String,
+) -> Res<Vec<li_studio::components_edit::ComponentView>> {
+	state.studio.move_component(&id, index, &label, Source::Ui)
+}
+
+#[tauri::command]
+fn rename_component(
+	state: State<AppState>,
+	id: String,
+	new_id: String,
+	label: String,
+) -> Res<li_studio::components_edit::RenameReport> {
+	state
+		.studio
+		.rename_component(&id, &new_id, &label, Source::Ui)
+}
+
+#[tauri::command]
+fn remove_component(
+	state: State<AppState>,
+	id: String,
+	label: String,
+) -> Res<li_studio::components_edit::RenameReport> {
+	state.studio.remove_component(&id, &label, Source::Ui)
+}
+
+#[tauri::command]
+fn get_targets(state: State<AppState>) -> Res<Vec<li_studio::targets_edit::TargetView>> {
+	state.studio.get_targets()
+}
+
+#[tauri::command]
+fn add_target(
+	state: State<AppState>,
+	target: li_studio::targets_edit::TargetData,
+	label: String,
+) -> Res<li_studio::targets_edit::TargetView> {
+	state.studio.add_target(target, &label, Source::Ui)
+}
+
+#[tauri::command]
+fn update_target(
+	state: State<AppState>,
+	target: String,
+	patch: li_studio::targets_edit::TargetPatch,
+	label: String,
+) -> Res<li_studio::targets_edit::TargetView> {
+	state
+		.studio
+		.update_target(&target, &patch, &label, Source::Ui)
+}
+
+#[tauri::command]
+fn move_target(
+	state: State<AppState>,
+	target: String,
+	index: usize,
+	label: String,
+) -> Res<Vec<li_studio::targets_edit::TargetView>> {
+	state.studio.move_target(&target, index, &label, Source::Ui)
+}
+
+#[tauri::command]
+fn rename_target(
+	state: State<AppState>,
+	target: String,
+	new_id: String,
+	label: String,
+) -> Res<li_studio::components_edit::RenameReport> {
+	state
+		.studio
+		.rename_target(&target, &new_id, &label, Source::Ui)
+}
+
+#[tauri::command]
+fn remove_target(
+	state: State<AppState>,
+	target: String,
+	label: String,
+) -> Res<li_studio::components_edit::RenameReport> {
+	state.studio.remove_target(&target, &label, Source::Ui)
+}
+
+#[tauri::command]
+fn set_target_components(
+	state: State<AppState>,
+	target: String,
+	components: Vec<String>,
+	label: String,
+) -> Res<li_studio::targets_edit::TargetView> {
+	state
+		.studio
+		.set_target_components(&target, &components, &label, Source::Ui)
+}
+
+#[tauri::command]
+fn match_sources(
+	state: State<AppState>,
+	from: String,
+	target: String,
+) -> Res<li_studio::sources::SourceMatches> {
+	state.studio.match_sources(&from, &target)
+}
+
+#[tauri::command]
+fn expand_component(
+	state: State<AppState>,
+	component: String,
+	target: String,
+) -> Res<li_studio::sources::ComponentLanding> {
+	state.studio.expand_component(&component, &target)
+}
+
+#[tauri::command]
+fn expand_target(state: State<AppState>, target: String) -> Res<li_studio::sources::TargetLanding> {
+	state.studio.expand_target(&target)
+}
+
+#[tauri::command]
+fn list_unstaged(state: State<AppState>) -> Res<Vec<li_studio::staging::UnstagedRow>> {
+	state.studio.list_unstaged()
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+fn stage_files(
+	state: State<AppState>,
+	component: String,
+	rule: usize,
+	target: String,
+	paths: Vec<String>,
+	mode: Option<li_studio::staging::StageMode>,
+	replace: Option<bool>,
+	label: String,
+) -> Res<li_studio::staging::StageStarted> {
+	let request = li_studio::staging::StageRequest {
+		component,
+		rule,
+		target,
+		paths,
+		mode: mode.unwrap_or_default(),
+		replace: replace.unwrap_or(false),
+	};
+	state.studio.stage_files(&request, &label, Source::Ui)
+}
+
+#[tauri::command]
+fn stage_status(state: State<AppState>, job: String) -> Res<li_studio::JobProgress> {
+	state.studio.stage_status(&job)
+}
+
+#[tauri::command]
+fn stage_cancel(state: State<AppState>, job: String) -> Res<bool> {
+	state.studio.stage_cancel(&job)
+}
+
+#[tauri::command]
+fn list_staged(state: State<AppState>) -> Res<li_studio::staging::StagedList> {
+	state.studio.list_staged()
+}
+
+#[tauri::command]
+fn unstage_files(
+	state: State<AppState>,
+	paths: Vec<String>,
+	force: Option<bool>,
+) -> Res<li_studio::staging::UnstageResult> {
+	state.studio.unstage_files(&paths, force.unwrap_or(false))
+}
+
+#[tauri::command]
+fn refresh_staged(
+	state: State<AppState>,
+	paths: Option<Vec<String>>,
+) -> Res<li_studio::staging::StageStarted> {
+	state.studio.refresh_staged(paths.as_deref())
+}
+
+/// Lets the web view load one staged file through the asset protocol, and no other: a thumbnail of
+/// a bitmap or an icon. Only a path `list_staged` names is allowed; the answer is its absolute path.
+#[tauri::command]
+fn grant_staged_asset(app: tauri::AppHandle, state: State<AppState>, path: String) -> Res<String> {
+	let staged = state.studio.list_staged()?;
+	let file = staged
+		.files
+		.iter()
+		.find(|f| f.path == path)
+		.ok_or_else(|| StudioError::NotFound(format!("staged file `{path}`")))?;
+	app.asset_protocol_scope()
+		.allow_file(&file.absolute)
+		.map_err(internal)?;
+	Ok(file.absolute.clone())
+}
+
 pub fn run() {
 	let studio = Arc::new(Studio::new(Box::new(EngineBackend)));
 	let agent = Agent::new(studio.clone());
@@ -710,6 +967,10 @@ pub fn run() {
 			studio.on_build_runtimes(move |runtimes| {
 				settings::keep_build_runtimes(&keep_handle, runtimes);
 			});
+			// Where staged files came from is remembered on this machine, beside the settings.
+			if let Ok(dir) = app.path().app_config_dir() {
+				studio.set_origins_file(Some(dir.join("staging-origins.json")));
+			}
 			studio.on_change(move |event| {
 				let _ = handle.emit(CHANGE_EVENT, event);
 			});
@@ -789,6 +1050,34 @@ pub fn run() {
 			update_theme,
 			import_asset,
 			remove_asset,
+			target_catalogue,
+			outputs_for,
+			list_dest_placeholders,
+			list_shortcut_places,
+			get_components,
+			add_component,
+			update_component,
+			move_component,
+			rename_component,
+			remove_component,
+			get_targets,
+			add_target,
+			update_target,
+			move_target,
+			rename_target,
+			remove_target,
+			set_target_components,
+			match_sources,
+			expand_component,
+			expand_target,
+			list_unstaged,
+			stage_files,
+			stage_status,
+			stage_cancel,
+			list_staged,
+			unstage_files,
+			refresh_staged,
+			grant_staged_asset,
 			history,
 			undo,
 			redo,

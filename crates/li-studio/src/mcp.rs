@@ -101,10 +101,12 @@ pub fn tool_list() -> Value {
 		{"name": "move_step", "description": "Move a step of a flow just before or after another (`after` true for after), rewiring the `next` links of the run it leaves and the run it joins. Refused with a reason across a branch or the commit step, for a step with several ways in, and for a branch, commit or finish step. Returns the flow, its problems and its steps in walk order.", "inputSchema": schema(json!({"flow": id, "step": id, "anchor": id, "after": {"type": "boolean"}, "label": label}), &["flow", "step", "anchor"])},
 		{"name": "walk_flow", "description": "Walk a flow for a scenario with the engine's own walker, the one the Dry run uses: for each step reached, whether it was taken, its place on the path, the `when` that skipped it, the condition that decided a branch, and the layout it draws (or `screen_missing` when the target has no page for it). `scenario` is `target` (os-arch:renderer), optional `components` (default: the target's), `state` (values for `state.*`, as text; JSON such as `true` is read as JSON) and `system` (values for `system.os`, `system.arch`, `system.free_space`, `system.installed`). Nothing is saved.", "inputSchema": schema(json!({"flow": {"type": "string"}, "scenario": {"type": "object", "properties": {"target": {"type": "string"}, "components": {"type": "array", "items": {"type": "string"}}, "state": {"type": "object", "additionalProperties": {"type": "string"}}, "system": {"type": "object", "additionalProperties": {"type": "string"}}}, "required": ["target"]}}), &["flow", "scenario"])},
 		{"name": "compare_flow_targets", "description": "Walk a flow for every target with its default scenario and line the results up by step: for each target and step, `shown`, `skipped` (with the `when`), `missing_layout` or `not_reached`.", "inputSchema": schema(json!({"flow": {"type": "string"}}), &["flow"])},
-		{"name": "check_project", "description": "The same checks as `liminst check`.", "inputSchema": schema(json!({}), &[])}
+		{"name": "check_project", "description": "The same checks as `liminst check`: the CLI's own checks and the engine's, worded as `liminst check` words them, with the component, rule, target, step or layout at fault in `at`.", "inputSchema": schema(json!({}), &[])}
 	]);
 	if let Value::Array(list) = &mut tools {
 		list.extend(inspector_tools());
+		// Components, targets and staged files.
+		list.extend(crate::mcp_authoring::tools());
 	}
 	tools
 }
@@ -649,7 +651,8 @@ pub fn call_tool(studio: &Studio, name: &str, args: &Value) -> Result<Value, Stu
 			crate::build_jobs::RuntimeKind::parse(str_arg(args, "runtime")?)?,
 			args.get("path").and_then(Value::as_str),
 		)?),
-		other => Err(StudioError::NotFound(format!("tool `{other}`"))),
+		other => crate::mcp_authoring::call(studio, other, args)
+			.unwrap_or_else(|| Err(StudioError::NotFound(format!("tool `{other}`")))),
 	}
 }
 
@@ -1022,6 +1025,33 @@ mod tests {
 				"list_swatches",
 				"list_placeholders",
 				"check_prop",
+				"target_catalogue",
+				"outputs_for",
+				"list_dest_placeholders",
+				"list_shortcut_places",
+				"get_components",
+				"add_component",
+				"update_component",
+				"move_component",
+				"rename_component",
+				"remove_component",
+				"get_targets",
+				"add_target",
+				"update_target",
+				"move_target",
+				"rename_target",
+				"remove_target",
+				"set_target_components",
+				"match_sources",
+				"expand_component",
+				"expand_target",
+				"list_unstaged",
+				"stage_files",
+				"stage_status",
+				"stage_cancel",
+				"list_staged",
+				"unstage_files",
+				"refresh_staged"
 			]
 		);
 	}

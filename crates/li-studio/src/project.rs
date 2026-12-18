@@ -27,6 +27,11 @@ pub enum DocKey {
 	/// The project's `[[media]]` entries: the document is `installer.toml`, which a Tauri change
 	/// also writes, so the history keeps each one's whole text.
 	Media,
+	/// `components.toml` as text, so an edit keeps its comments and order.
+	Components,
+	/// `installer.toml` as text, for the targets and everything else that is not a medium or a
+	/// Tauri setting, so an edit keeps its comments and order.
+	Installer,
 	/// A theme's whole folder, `themes/<id>/`: `theme.toml`, its layouts and its assets. Added or
 	/// removed as one document, so a new theme is one undo.
 	Theme(String),
@@ -55,6 +60,10 @@ pub enum Doc {
 	Tauri(TauriFiles),
 	/// The text of `installer.toml`.
 	Media(String),
+	/// The text of `components.toml`.
+	Components(String),
+	/// The text of `installer.toml`.
+	Installer(String),
 	Theme(ThemeFiles),
 	/// The text of a theme's `theme.toml`.
 	ThemeToml(String),
@@ -74,7 +83,11 @@ impl Doc {
 		match self {
 			Doc::Flow(f) => serde_json::to_vec(f).map_or(0, |v| v.len()),
 			Doc::Layout(l) => serde_json::to_vec(l).map_or(0, |v| v.len()),
-			Doc::Script(s) | Doc::Media(s) | Doc::ThemeToml(s) => s.len(),
+			Doc::Script(s)
+			| Doc::Media(s)
+			| Doc::Components(s)
+			| Doc::Installer(s)
+			| Doc::ThemeToml(s) => s.len(),
 			Doc::Asset(bytes) => bytes.len(),
 			Doc::Tauri(t) => {
 				t.installer_toml.len()
@@ -141,7 +154,7 @@ impl DocKey {
 			DocKey::Script(path) => safe_script(path),
 			DocKey::Theme(id) | DocKey::ThemeToml(id) => safe_segment(id),
 			DocKey::Asset(path) => asset_theme(path).is_some(),
-			DocKey::Tauri | DocKey::Media => true,
+			DocKey::Tauri | DocKey::Media | DocKey::Components | DocKey::Installer => true,
 		};
 		if ok {
 			Ok(())
@@ -161,7 +174,8 @@ impl DocKey {
 			DocKey::Theme(id) => format!("themes/{id}"),
 			DocKey::ThemeToml(id) => format!("themes/{id}/theme.toml"),
 			DocKey::Asset(path) => path.clone(),
-			DocKey::Tauri | DocKey::Media => "installer.toml".to_owned(),
+			DocKey::Tauri | DocKey::Media | DocKey::Installer => "installer.toml".to_owned(),
+			DocKey::Components => "components.toml".to_owned(),
 		}
 	}
 }
@@ -332,6 +346,13 @@ impl Project {
 			DocKey::Media => fs::read_to_string(self.root.join("installer.toml"))
 				.ok()
 				.map(Doc::Media),
+			DocKey::Installer => fs::read_to_string(self.root.join("installer.toml"))
+				.ok()
+				.map(Doc::Installer),
+			// A project with no `components.toml` has the empty document.
+			DocKey::Components => Some(Doc::Components(
+				fs::read_to_string(self.root.join("components.toml")).unwrap_or_default(),
+			)),
 			DocKey::Tauri => Some(Doc::Tauri(TauriFiles {
 				installer_toml: fs::read_to_string(self.root.join("installer.toml")).ok()?,
 				components_toml: fs::read_to_string(self.root.join("components.toml"))
@@ -348,8 +369,11 @@ impl Project {
 		if *key == DocKey::Tauri {
 			return self.put_tauri(doc);
 		}
-		if *key == DocKey::Media {
-			return self.put_media(doc);
+		if *key == DocKey::Media || *key == DocKey::Installer {
+			return self.put_installer(doc);
+		}
+		if *key == DocKey::Components {
+			return self.put_components(doc);
 		}
 		if let DocKey::Theme(id) = key {
 			return self.put_theme(id, doc);
@@ -397,6 +421,8 @@ impl Project {
 					}
 					Doc::Tauri(_)
 					| Doc::Media(_)
+					| Doc::Components(_)
+					| Doc::Installer(_)
 					| Doc::Theme(_)
 					| Doc::ThemeToml(_)
 					| Doc::Asset(_) => None,
@@ -412,6 +438,8 @@ impl Project {
 					DocKey::Script(p) => self.scripts.remove(p).map(drop),
 					DocKey::Tauri
 					| DocKey::Media
+					| DocKey::Components
+					| DocKey::Installer
 					| DocKey::Theme(_)
 					| DocKey::ThemeToml(_)
 					| DocKey::Asset(_) => None,
@@ -542,8 +570,9 @@ impl Project {
 		}
 	}
 
-	fn put_media(&mut self, doc: Option<Doc>) -> Result<(), StudioError> {
-		let Some(Doc::Media(text)) = doc else {
+	/// Writes `installer.toml`, for the media document and the installer document alike.
+	fn put_installer(&mut self, doc: Option<Doc>) -> Result<(), StudioError> {
+		let (Some(Doc::Media(text)) | Some(Doc::Installer(text))) = doc else {
 			return Err(StudioError::invalid(
 				"document",
 				"installer.toml cannot be removed",
@@ -555,6 +584,25 @@ impl Project {
 		let path = self.root.join("installer.toml");
 		fs::write(&path, &text).map_err(|e| StudioError::io(&path, e))?;
 		self.installer = installer;
+		Ok(())
+	}
+
+	fn put_components(&mut self, doc: Option<Doc>) -> Result<(), StudioError> {
+		let Some(Doc::Components(text)) = doc else {
+			return Err(StudioError::invalid(
+				"document",
+				"components.toml cannot be removed",
+			));
+		};
+		// Parse first, so a refused change leaves the file as it was.
+		let components: ComponentsFile = if text.trim().is_empty() {
+			ComponentsFile::default()
+		} else {
+			toml::from_str(&text).map_err(|e| StudioError::invalid("components.toml", e))?
+		};
+		let path = self.root.join("components.toml");
+		fs::write(&path, &text).map_err(|e| StudioError::io(&path, e))?;
+		self.components = components;
 		Ok(())
 	}
 
@@ -596,31 +644,6 @@ impl Project {
 		Ok(())
 	}
 
-	/// The files a `from` rule matches for a target; `*` is the only wildcard, in the file name.
-	pub fn expand_source(&self, from: &str, target_id: &str) -> Vec<PathBuf> {
-		let pattern = from.replace("{target}", target_id);
-		let path = self.root.join(&pattern);
-		let (Some(parent), Some(file)) = (path.parent(), path.file_name().and_then(|n| n.to_str()))
-		else {
-			return Vec::new();
-		};
-		let Ok(rd) = fs::read_dir(parent) else {
-			return Vec::new();
-		};
-		let mut out: Vec<PathBuf> = rd
-			.filter_map(Result::ok)
-			.map(|e| e.path())
-			.filter(|p| {
-				p.is_file()
-					&& p.file_name()
-						.and_then(|n| n.to_str())
-						.is_some_and(|n| wildcard(file, n))
-			})
-			.collect();
-		out.sort();
-		out
-	}
-
 	/// The theme a target uses: its own, else the project default.
 	pub fn theme_for(&self, target: &li_model::Target) -> Option<String> {
 		target
@@ -628,26 +651,6 @@ impl Project {
 			.clone()
 			.or_else(|| self.installer.defaults.theme.clone())
 	}
-}
-
-/// Matches `name` against a pattern whose only metacharacter is `*`.
-pub fn wildcard(pattern: &str, name: &str) -> bool {
-	let parts: Vec<&str> = pattern.split('*').collect();
-	if parts.len() == 1 {
-		return pattern == name;
-	}
-	let (first, last) = (parts[0], parts[parts.len() - 1]);
-	if name.len() < first.len() + last.len() || !name.starts_with(first) || !name.ends_with(last) {
-		return false;
-	}
-	let mut rest = &name[first.len()..name.len() - last.len()];
-	for mid in &parts[1..parts.len() - 1] {
-		match rest.find(mid) {
-			Some(i) => rest = &rest[i + mid.len()..],
-			None => return false,
-		}
-	}
-	true
 }
 
 #[cfg(test)]

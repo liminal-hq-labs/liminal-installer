@@ -794,9 +794,11 @@ fn writes_of(
 					replaces,
 				));
 			}
-			Some(Doc::Media(t)) | Some(Doc::Script(t)) | Some(Doc::ThemeToml(t)) => {
-				out.push(text_write(key.relative_path(), t.clone(), replaces))
-			}
+			Some(Doc::Media(t))
+			| Some(Doc::Components(t))
+			| Some(Doc::Installer(t))
+			| Some(Doc::Script(t))
+			| Some(Doc::ThemeToml(t)) => out.push(text_write(key.relative_path(), t.clone(), replaces)),
 			Some(Doc::Theme(t)) => {
 				for (path, bytes) in &t.files {
 					out.push(TemplateWrite {

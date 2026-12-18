@@ -334,6 +334,9 @@ export const enMessages = {
 	// ---- the compiled look and the real render (D146, D147)
 	'look.unavailable':
 		'The compiled look is not available in this build. The browser demo shows sample pictures.',
+	// ---- components, targets and staged files
+	'authoring.unavailable':
+		'Editing components, targets and staged files is not available in this build. The browser demo only reads sample ones.',
 	// translator: The runtime that draws a retro target's pages: its own setup program.
 	'runtime.win32': 'Windows 95',
 	'runtime.win16': 'Windows 3.1',

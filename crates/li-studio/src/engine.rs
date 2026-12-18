@@ -66,6 +66,15 @@ fn scope_of(location: &str) -> (String, Option<String>) {
 	(location.to_owned(), None)
 }
 
+/// The engine's findings as the Studio worded them before the checks were unified, for the
+/// before-and-after listing in the tests.
+#[cfg(test)]
+pub(crate) fn engine_problems_for(project: &Project) -> Vec<Problem> {
+	engine_project(project)
+		.map(|e| engine_problems(&e))
+		.unwrap_or_default()
+}
+
 fn engine_problems(eng: &li_engine::Project) -> Vec<Problem> {
 	li_engine::check(eng)
 		.into_iter()
@@ -305,11 +314,56 @@ fn walk_install(
 	steps
 }
 
+/// `li-build`'s findings with its `missing-layout` for a flow step swapped for the engine's own
+/// `unknown-layout`. The CLI's check treats the built-in `plain` as a theme the project lacks and
+/// errors, where the engine knows a chain that leaves the project cannot be judged and says
+/// nothing; a build that refuses on the first would refuse a theme the runtime draws.
+fn layout_findings(
+	eng: &li_engine::Project,
+	built: Vec<li_build::Diagnostic>,
+) -> Vec<li_build::Diagnostic> {
+	let mut out: Vec<li_build::Diagnostic> = built
+		.into_iter()
+		.filter(|d| {
+			!(d.code == "missing-layout" && d.at.as_ref().is_some_and(|a| a.step.is_some()))
+		})
+		.collect();
+	out.extend(
+		li_engine::check(eng)
+			.into_iter()
+			.filter(|d| d.code == "unknown-layout" && d.location.starts_with("flow "))
+			.map(|d| {
+				li_build::Diagnostic::error(d.code, format!("{} ({})", d.message, d.location))
+			}),
+	);
+	out
+}
+
 impl StudioBackend for EngineBackend {
+	/// One set of checks (D161): the engine's rule for a source that matches nothing, then the CLI's
+	/// own checks and the engine's, worded as `liminst check` words them, then the Studio's
+	/// findings the CLI does not make, with the narrower place where the Studio knows one.
 	fn check(&self, project: &Project) -> Result<Vec<Problem>, BackendError> {
-		let mut out = check_project(project);
-		out.extend(engine_problems(&engine_project(project)?));
-		Ok(out)
+		let eng = engine_project(project)?;
+		let report = li_build::check_project(
+			&eng,
+			&[],
+			&[&li_build::DefaultChecker, &li_build::EngineChecker],
+		);
+		let mut findings: Vec<Problem> = check_project(project)
+			.into_iter()
+			.filter(|p| {
+				p.code
+					.as_deref()
+					.is_some_and(|c| crate::checks::STUDIO_ONLY.contains(&c))
+			})
+			.collect();
+		findings.extend(
+			layout_findings(&eng, report.diagnostics)
+				.iter()
+				.map(|d| crate::checks::problem_of(project, d)),
+		);
+		Ok(crate::checks::merge(findings))
 	}
 
 	fn run_preview(&self, project: &Project, target: &str) -> Result<Preview, BackendError> {

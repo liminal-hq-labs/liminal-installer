@@ -35,6 +35,89 @@ pub struct Problem {
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	#[ts(optional)]
 	pub step: Option<String>,
+	/// The check's stable code, such as `missing-source`, when it has one.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	#[ts(optional)]
+	pub code: Option<String>,
+	/// The part of the project at fault, so an editor can mark the row.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	#[ts(optional)]
+	pub at: Option<ProblemAt>,
+}
+
+/// Where in the project a problem is. Every field is optional and a problem names only what it
+/// knows (D161): a missing source names the component, the rule and the target; a flow error the
+/// flow and the step.
+#[derive(ts_rs::TS)]
+#[ts(export)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProblemAt {
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	#[ts(optional)]
+	pub component: Option<String>,
+	/// The file rule, named by its `from` pattern as written.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	#[ts(optional)]
+	pub rule: Option<String>,
+	/// The shortcut, named by its `name`.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	#[ts(optional)]
+	pub shortcut: Option<String>,
+	/// The file type, named by its extension.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	#[ts(optional)]
+	pub file_type: Option<String>,
+	/// The target's `os-arch` id.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	#[ts(optional)]
+	pub target: Option<String>,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	#[ts(optional)]
+	pub flow: Option<String>,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	#[ts(optional)]
+	pub step: Option<String>,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	#[ts(optional)]
+	pub layout: Option<String>,
+	/// An output name of a target, such as `floppy-1440`.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	#[ts(optional)]
+	pub output: Option<String>,
+}
+
+impl ProblemAt {
+	/// Whether every field `self` names is named the same by `other`, so `other` is at least as
+	/// specific a place.
+	pub fn is_covered_by(&self, other: &ProblemAt) -> bool {
+		fn within(a: &Option<String>, b: &Option<String>) -> bool {
+			a.is_none() || a == b
+		}
+		within(&self.component, &other.component)
+			&& within(&self.rule, &other.rule)
+			&& within(&self.shortcut, &other.shortcut)
+			&& within(&self.file_type, &other.file_type)
+			&& within(&self.target, &other.target)
+			&& within(&self.flow, &other.flow)
+			&& within(&self.step, &other.step)
+			&& within(&self.layout, &other.layout)
+			&& within(&self.output, &other.output)
+	}
+}
+
+impl From<&li_build::DiagnosticAt> for ProblemAt {
+	fn from(at: &li_build::DiagnosticAt) -> Self {
+		ProblemAt {
+			component: at.component.clone(),
+			rule: at.rule.clone(),
+			target: at.target.clone(),
+			flow: at.flow.clone(),
+			step: at.step.clone(),
+			layout: at.layout.clone(),
+			output: at.output.clone(),
+			..Default::default()
+		}
+	}
 }
 
 impl Problem {
@@ -44,6 +127,8 @@ impl Problem {
 			scope: scope.into(),
 			message: message.into(),
 			step: None,
+			code: None,
+			at: None,
 		}
 	}
 
@@ -55,7 +140,24 @@ impl Problem {
 	}
 
 	pub fn at_step(mut self, step: impl Into<String>) -> Self {
-		self.step = Some(step.into());
+		let step = step.into();
+		self.at.get_or_insert_with(ProblemAt::default).step = Some(step.clone());
+		self.step = Some(step);
+		self
+	}
+
+	/// Gives the problem its stable code.
+	pub fn with_code(mut self, code: impl Into<String>) -> Self {
+		self.code = Some(code.into());
+		self
+	}
+
+	/// Gives the problem its place in the project. `step` follows the place's step.
+	pub fn with_at(mut self, at: ProblemAt) -> Self {
+		if at.step.is_some() {
+			self.step = at.step.clone();
+		}
+		self.at = Some(at);
 		self
 	}
 }
