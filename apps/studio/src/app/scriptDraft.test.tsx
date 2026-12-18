@@ -13,6 +13,7 @@ import { SCREEN_ACTIONS } from '../chrome/menuModel';
 import { noTerminal, type Api } from '../lib/api';
 import { browserSettings } from '../lib/settings';
 import type { ProjectSummary, ScriptReport } from '../lib/types';
+import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
 
 // React reports state changes outside `act` when this is set; each test settles the app inside `act`.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -73,6 +74,7 @@ function fakeApi() {
 		listTargets: async () => summary().targets,
 		listLayouts: async () => [],
 		listBinds: async () => [],
+		getNodeSchema: async () => NODE_SCHEMA,
 		getFlow: async () => {
 			throw new Error('no flow');
 		},

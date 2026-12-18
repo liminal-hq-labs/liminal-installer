@@ -12,6 +12,7 @@ pub mod checks;
 pub mod engine;
 pub mod error;
 pub mod history;
+pub mod layout_checks;
 pub mod layouts;
 pub mod mcp;
 pub mod media;

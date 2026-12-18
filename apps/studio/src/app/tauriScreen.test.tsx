@@ -11,6 +11,7 @@ import { SCREEN_ACTIONS, shortcutTable } from '../chrome/menuModel';
 import { noTerminal, type Api } from '../lib/api';
 import { browserSettings } from '../lib/settings';
 import { tauriViewFixture } from '../lib/tauriFixture';
+import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
 import type { ChangeEvent, ProjectSummary, TauriView } from '../lib/types';
 import { startApp, type App } from './startApp';
 
@@ -55,6 +56,7 @@ function boot(initial: TauriView) {
 		getFlow: async () => ({ flow: { id: 'x', steps: [] }, errors: [] }),
 		getLayout: async () => ({ id: 'x' }),
 		getPreview: async () => null,
+		getNodeSchema: async () => NODE_SCHEMA,
 		...noTerminal,
 		checkProject: async () => [],
 		history: async () => ({ entries: [], can_undo: false, can_redo: false }),

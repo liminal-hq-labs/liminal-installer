@@ -5,7 +5,15 @@
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Scope } from '@liminal-hq/installer-renderer';
-import type { FlowView, HistoryView, Layout, McpInfo, Problem, ProjectSummary } from '../lib/types';
+import type {
+	NodeSchema,
+	FlowView,
+	HistoryView,
+	Layout,
+	McpInfo,
+	Problem,
+	ProjectSummary,
+} from '../lib/types';
 
 export interface ProjectState {
 	summary: ProjectSummary | null;
@@ -28,6 +36,10 @@ export interface ProjectState {
 	overrideRenderer: string | null;
 	/** The renderer the Layouts screen previews with. */
 	layoutRenderer: string;
+	/** The layout node schema from the backend, read once at start. */
+	nodeSchema: NodeSchema | null;
+	/** Why the schema could not be read. */
+	nodeSchemaError: string | null;
 	showHistory: boolean;
 	/** Counts requests to bring the Overview's checks list into view. */
 	checksRequest: number;
@@ -50,6 +62,8 @@ export const initialProjectState: ProjectState = {
 	layoutPath: [],
 	overrideRenderer: null,
 	layoutRenderer: 'canvas',
+	nodeSchema: null,
+	nodeSchemaError: null,
 	showHistory: false,
 	checksRequest: 0,
 };

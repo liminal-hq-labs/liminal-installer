@@ -8,6 +8,7 @@
 
 pub mod feed;
 pub mod flow;
+pub mod node_schema;
 pub mod plan;
 pub mod project;
 pub mod receipt;
@@ -16,6 +17,7 @@ pub mod theme;
 
 pub use feed::{Artefact, Feed, FeedProduct, Release};
 pub use flow::{Branch, Flow, FlowError, Step, StepType};
+pub use node_schema::{NodeKindSpec, NodeSchema, PropSpec, PropType, node_schema};
 pub use plan::{Operation, Plan};
 pub use project::{
 	CAPABILITIES, Component, ComponentsFile, InstallerFile, PreCommand, Product, Scope, Target,

@@ -13,6 +13,7 @@ import { browserSettings } from '../lib/settings';
 import { tauriViewFixture } from '../lib/tauriFixture';
 import type { Flow, Layout, Preview, ProjectSummary } from '../lib/types';
 import { startApp, type App } from './startApp';
+import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -108,6 +109,7 @@ function fake() {
 			},
 		],
 		listBinds: async () => [],
+		getNodeSchema: async () => NODE_SCHEMA,
 		getFlow: async () => ({ flow, errors: [] }),
 		setFlow: async (_id: string, next: Flow, label: string) => {
 			saved.flow.push(label);

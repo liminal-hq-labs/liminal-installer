@@ -21,6 +21,10 @@ export type { HistoryView } from '@liminal-hq/installer-protocol/generated/Histo
 export type { HookInfo } from '@liminal-hq/installer-protocol/generated/HookInfo';
 export type { HookRun } from '@liminal-hq/installer-protocol/generated/HookRun';
 export type { BindOrigin } from '@liminal-hq/installer-protocol/generated/BindOrigin';
+export type { NodeSchema } from '@liminal-hq/installer-protocol/generated/NodeSchema';
+export type { NodeKindSpec } from '@liminal-hq/installer-protocol/generated/NodeKindSpec';
+export type { PropSpec } from '@liminal-hq/installer-protocol/generated/PropSpec';
+export type { PropType } from '@liminal-hq/installer-protocol/generated/PropType';
 export type { BindSuggestion } from '@liminal-hq/installer-protocol/generated/BindSuggestion';
 export type { LayoutEntry } from '@liminal-hq/installer-protocol/generated/LayoutEntry';
 export type { Layout } from '@liminal-hq/installer-protocol/generated/Layout';

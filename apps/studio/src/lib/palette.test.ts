@@ -6,7 +6,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { NODE_KINDS, insertNodes } from './layoutEdit';
-import { GROUPS, PALETTE, meterNode, paletteItem } from './palette';
+import {
+	GROUPS,
+	PALETTE,
+	acceptsChild,
+	isContainer,
+	kindSpec,
+	meterNode,
+	paletteFits,
+	paletteItem,
+} from './palette';
+import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
 import type { Layout } from './types';
 
 describe('the palette', () => {
@@ -106,5 +116,36 @@ describe('insertNodes', () => {
 			'stack',
 		]);
 		expect(layout.root.children).toHaveLength(2);
+	});
+});
+
+describe('the node schema in the palette', () => {
+	it('names the same kinds as the editor and the same containers as insertion', () => {
+		expect(NODE_SCHEMA.kinds.map((k) => k.kind).sort()).toEqual([...NODE_KINDS].sort());
+		const layout: Layout = { version: 1, id: 'x', root: { kind: 'dialog' } };
+		for (const kind of NODE_KINDS) {
+			const withKid: Layout = { ...layout, root: { kind: 'dialog', children: [{ kind }] } };
+			const result = insertNodes(withKid, [0], [{ kind: 'text' }]);
+			const insideIt = (result.layout.root.children?.[0]?.children?.length ?? 0) === 1;
+			expect(insideIt, kind).toBe(isContainer(NODE_SCHEMA, kind));
+		}
+	});
+
+	it('accepts what the spec lets a container hold', () => {
+		expect(acceptsChild(NODE_SCHEMA, 'backdrop', 'dialog')).toBe(true);
+		expect(acceptsChild(NODE_SCHEMA, 'dialog', 'backdrop')).toBe(false);
+		expect(acceptsChild(NODE_SCHEMA, 'button', 'text')).toBe(false);
+		expect(kindSpec(NODE_SCHEMA, 'nope')).toBeUndefined();
+	});
+
+	it('lets every palette item but the backdrop sit in a dialog, or on a backdrop for the screen-level pieces', () => {
+		for (const p of PALETTE.filter((x) => x.id !== 'backdrop'))
+			expect(
+				paletteFits(NODE_SCHEMA, p.id, 'dialog') || paletteFits(NODE_SCHEMA, p.id, 'backdrop'),
+				p.id,
+			).toBe(true);
+		expect(paletteFits(NODE_SCHEMA, 'button', 'dialog')).toBe(true);
+		expect(paletteFits(NODE_SCHEMA, 'dialog', 'dialog')).toBe(false);
+		expect(paletteFits(NODE_SCHEMA, 'missing', 'dialog')).toBe(false);
 	});
 });

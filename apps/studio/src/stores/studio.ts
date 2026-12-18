@@ -541,6 +541,12 @@ export function createStudio(options: StudioOptions): Studio {
 			}),
 		);
 
+		// The schema does not depend on the project, so it is read once and kept.
+		void api.getNodeSchema().then(
+			(nodeSchema) => project.setState({ nodeSchema, nodeSchemaError: null }),
+			(e) => project.setState({ nodeSchemaError: errorMessage(e) }),
+		);
+
 		syncChrome();
 		await run(async () => {
 			try {
