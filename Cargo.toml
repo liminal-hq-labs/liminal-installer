@@ -40,6 +40,7 @@ li-render-web = { path = "crates/li-render-web" }
 li-runner = { path = "crates/li-runner" }
 li-package = { path = "crates/li-package" }
 li-studio = { path = "crates/li-studio" }
+li-template = { path = "crates/li-template" }
 li-retro = { path = "crates/li-retro" }
 li-retro-build = { path = "crates/li-retro-build" }
 li-lpk = { path = "crates/li-lpk", default-features = false }

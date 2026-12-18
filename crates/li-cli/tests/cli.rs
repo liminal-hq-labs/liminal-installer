@@ -849,3 +849,147 @@ fn preview_names_a_windows_folder_file_by_its_placeholder() {
 			"payload/FIZZ.SCR -> {windows}/FIZZ.SCR",
 		));
 }
+
+#[test]
+fn init_with_a_template_writes_what_plain_init_writes_and_checks_clean() {
+	let plain = tempfile::tempdir().unwrap();
+	let named = tempfile::tempdir().unwrap();
+	for (dir, extra) in [(&plain, vec![]), (&named, vec!["--template", "neutral"])] {
+		let mut args = vec![
+			"init",
+			"--id",
+			"hq.test.demo",
+			"--name",
+			"Demo App",
+			"--publisher",
+			"Test Co",
+		];
+		args.extend(extra);
+		liminst(dir.path()).args(args).assert().success();
+	}
+	for f in [
+		"installer.toml",
+		"components.toml",
+		"flows/install.flow.json",
+		"themes/neutral/theme.toml",
+		"themes/neutral/layouts/done.layout.json",
+	] {
+		assert_eq!(
+			std::fs::read(plain.path().join("installer").join(f)).unwrap(),
+			std::fs::read(named.path().join("installer").join(f)).unwrap(),
+			"{f}"
+		);
+	}
+	let installer = std::fs::read_to_string(named.path().join("installer/installer.toml")).unwrap();
+	assert!(
+		installer.starts_with("# The product, its targets and signing."),
+		"{installer}"
+	);
+	let out = liminst(named.path())
+		.args(["check", "--json"])
+		.assert()
+		.success()
+		.get_output()
+		.stdout
+		.clone();
+	assert_eq!(json_of(&out)["errors"], 0);
+}
+
+#[test]
+fn init_dry_run_lists_the_files_and_writes_nothing() {
+	let dir = tempfile::tempdir().unwrap();
+	liminst(dir.path())
+		.args(["init", "--id", "hq.test.demo", "--dry-run"])
+		.assert()
+		.success()
+		.stdout(predicate::str::contains("Dry run"))
+		.stdout(predicate::str::contains("installer.toml"))
+		.stdout(predicate::str::contains("flows/install.flow.json"));
+	assert!(!dir.path().join("installer").exists());
+}
+
+#[test]
+fn init_refuses_a_bad_parameter_a_bad_template_and_a_bad_id() {
+	let dir = tempfile::tempdir().unwrap();
+	let cases: [(&[&str], &str); 4] = [
+		(&["--param", "colour=red"], "unknown_param"),
+		(&["--param", "novalue"], "name=value"),
+		(&["--template", "no-such"], "unknown_template"),
+		(&["--id", "nodots"], "invalid_param"),
+	];
+	for (args, expected) in cases {
+		liminst(dir.path())
+			.arg("init")
+			.args(args)
+			.assert()
+			.code(2)
+			.stderr(predicate::str::contains(expected));
+	}
+	assert!(!dir.path().join("installer").exists());
+}
+
+#[test]
+fn template_list_and_show_describe_the_bundled_templates() {
+	let dir = tempfile::tempdir().unwrap();
+	liminst(dir.path())
+		.args(["template", "list"])
+		.assert()
+		.success()
+		.stdout(predicate::str::contains("project"))
+		.stdout(predicate::str::contains("neutral"));
+	liminst(dir.path())
+		.args(["template", "show", "neutral"])
+		.assert()
+		.success()
+		.stdout(predicate::str::contains("product.id  id  required"))
+		.stdout(predicate::str::contains("files/installer.toml"));
+	liminst(dir.path())
+		.args(["template", "show", "missing"])
+		.assert()
+		.code(2)
+		.stderr(predicate::str::contains("unknown_template"));
+}
+
+#[test]
+fn a_folder_of_your_own_templates_is_listed_and_used() {
+	let dir = tempfile::tempdir().unwrap();
+	let mine = dir.path().join("mine/project/tiny");
+	std::fs::create_dir_all(mine.join("files")).unwrap();
+	std::fs::write(
+		mine.join("template.toml"),
+		"[template]\nformat = 1\nkind = \"project\"\nid = \"tiny\"\nversion = 2\nname = \"Tiny\"\n\n[[param]]\nid = \"tag\"\nkind = \"text\"\ndefault = \"hi\"\n",
+	)
+	.unwrap();
+	std::fs::write(
+		mine.join("files/notes.txt"),
+		"{{product.name}} says {{tag}}\n",
+	)
+	.unwrap();
+	let work = dir.path().join("work");
+	std::fs::create_dir(&work).unwrap();
+	liminst(&work)
+		.args(["--templates-dir", "../mine", "template", "list"])
+		.assert()
+		.success()
+		.stdout(predicate::str::contains("tiny"));
+	liminst(&work)
+		.args([
+			"--templates-dir",
+			"../mine",
+			"init",
+			"--template",
+			"tiny",
+			"--name",
+			"Demo",
+			"--id",
+			"hq.test.demo",
+			"--param",
+			"tag=yo",
+		])
+		.assert()
+		.success();
+	assert_eq!(
+		std::fs::read_to_string(work.join("installer/notes.txt")).unwrap(),
+		"Demo says yo\n"
+	);
+}

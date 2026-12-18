@@ -41,6 +41,8 @@ installer/
 	feed/channels.toml    where releases are announced
 ```
 
+A new project starts from a **template**: a folder with a `template.toml` (kind `project`, `page` or `theme`, id, `format`, `version`, typed parameters) and the files it writes, with `{{param}}` filled in text files and `# template: when` blocks for choices. The bundled `neutral` project template is the scaffold above with one Linux target, the `neutral` theme and an install flow, and `liminst init` with no template writes it. The format is in [docs/templates.md](docs/templates.md) (D138, D139).
+
 ## 3 · installer.toml
 
 ```toml
@@ -321,7 +323,8 @@ A feed is published with a detached signature at `feed.json.sig`: the Ed25519 si
 
 | Command | Purpose |
 |---|---|
-| `init` | Create `installer/` in a product repository |
+| `init` | Create `installer/` in a product repository from a project template (`--template ID`, default `neutral`; `--param name=value`, repeatable; `--dry-run` lists the files and writes none; `--force` overwrites) |
+| `template list`, `template show ID` | List the bundled templates (and those in `--templates-dir DIR`, a folder of `project/<id>/`, `page/<id>/` and `theme/<id>/`), or show one: its parameters, defaults and files |
 | `check` | Validate the project for every target |
 | `preview --target t` | Dry run; prints the plan the engine would build, and draws each step |
 | `build --target t` | Write the themed and native outputs for a target |

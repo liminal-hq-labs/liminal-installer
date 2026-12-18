@@ -15,7 +15,7 @@ use crate::lpk::LpkCommand;
 use crate::plan::EnginePlanner;
 use crate::preview::{Only, PreviewOptions, preview};
 use crate::project::{self, Project};
-use crate::scaffold::{InitOptions, init};
+use crate::scaffold::{self, InitOptions};
 use crate::util::to_json_tabs;
 use crate::{CliError, CliResult, feed, keygen, lpk, theme_pack};
 
@@ -36,14 +36,20 @@ pub struct Cli {
 		default_value = "."
 	)]
 	pub project: PathBuf,
+	/// A folder of your own templates (`project/<id>/`, `page/<id>/`, `theme/<id>/`), listed after the bundled ones
+	#[arg(long, global = true, value_name = "DIR")]
+	pub templates_dir: Option<PathBuf>,
 	#[command(subcommand)]
 	pub command: Command,
 }
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
-	/// Create installer/ in a product repository, with a neutral theme
+	/// Create installer/ in a product repository, from a template (default: neutral)
 	Init(InitArgs),
+	/// List and describe the templates `init` can use
+	#[command(subcommand)]
+	Template(TemplateCommand),
 	/// Validate the project for every target
 	Check(CheckArgs),
 	/// Dry run: print the plan and draw each step as text
@@ -85,6 +91,20 @@ pub struct ImportTauriArgs {
 	pub json: bool,
 }
 
+#[derive(Debug, Subcommand)]
+pub enum TemplateCommand {
+	/// List the bundled templates and any in --templates-dir
+	List,
+	/// Show a template: what it is for, its parameters and the files it writes
+	Show(TemplateShowArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct TemplateShowArgs {
+	/// The template's id, or `kind/id` when two kinds share one
+	pub id: String,
+}
+
 #[derive(Debug, Args)]
 pub struct InitArgs {
 	/// Product id in reverse-DNS form, for example hq.liminal.planboard
@@ -99,6 +119,22 @@ pub struct InitArgs {
 	/// Overwrite an existing scaffold
 	#[arg(long)]
 	pub force: bool,
+	/// The project template to start from (see `liminst template list`)
+	#[arg(long, default_value = "neutral", value_name = "ID")]
+	pub template: String,
+	/// A template parameter as `name=value`; repeat it, and give a multiple choice commas or repeats
+	#[arg(long = "param", value_name = "NAME=VALUE", value_parser = parse_param)]
+	pub params: Vec<(String, String)>,
+	/// Print the files that would be written and write nothing
+	#[arg(long)]
+	pub dry_run: bool,
+}
+
+fn parse_param(raw: &str) -> Result<(String, String), String> {
+	raw.split_once('=')
+		.map(|(k, v)| (k.trim().to_owned(), v.to_owned()))
+		.filter(|(k, _)| !k.is_empty())
+		.ok_or_else(|| format!("{raw:?} is not name=value"))
 }
 
 #[derive(Debug, Args)]
@@ -328,16 +364,39 @@ pub fn execute(cli: &Cli) -> CliResult<u8> {
 				publisher: a.publisher.clone(),
 				force: a.force,
 			};
-			let written = init(&cli.project, &opts)?;
-			println!(
-				"Created {} files in {}:",
-				written.len(),
-				cli.project.join("installer").display()
-			);
-			for p in written {
-				println!("  {}", p.display());
+			let run = scaffold::InitRun {
+				templates_dir: cli.templates_dir.as_deref(),
+				template: &a.template,
+				params: &a.params,
+				dry_run: a.dry_run,
+			};
+			let outcome = scaffold::init(&cli.project, &opts, &run)?;
+			let target = cli.project.join("installer");
+			if a.dry_run {
+				println!(
+					"Dry run: the {} template would create {} files in {} (nothing written):",
+					a.template,
+					outcome.len(),
+					target.display()
+				);
+				for (path, size) in &outcome {
+					println!("  {}  ({size} bytes)", path.display());
+				}
+			} else {
+				println!("Created {} files in {}:", outcome.len(), target.display());
+				for (path, _) in &outcome {
+					println!("  {}", path.display());
+				}
+				println!("Next: liminst check");
 			}
-			println!("Next: liminst check");
+			Ok(0)
+		}
+		Command::Template(TemplateCommand::List) => {
+			scaffold::list_templates(cli.templates_dir.as_deref());
+			Ok(0)
+		}
+		Command::Template(TemplateCommand::Show(a)) => {
+			scaffold::show_template(cli.templates_dir.as_deref(), &a.id)?;
 			Ok(0)
 		}
 		Command::Check(a) => {

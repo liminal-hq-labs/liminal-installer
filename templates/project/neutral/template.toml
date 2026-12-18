@@ -1,0 +1,15 @@
+# The neutral project template: the plain scaffold `liminst init` writes.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+[template]
+format      = 1
+kind        = "project"
+id          = "neutral"
+version     = 1
+name        = "Neutral"
+description = "A product, a Linux target drawn in the terminal, a plain theme and an install flow"
+renderers   = ["tui"]
+# The scaffold is the default for every new project, so it records nothing about itself.
+stamp       = false

@@ -1099,6 +1099,7 @@ dependencies = [
  "li-retro-build",
  "li-runner",
  "li-studio",
+ "li-template",
  "predicates",
  "serde",
  "serde_json",
@@ -1297,6 +1298,7 @@ dependencies = [
  "li-retro",
  "li-retro-build",
  "li-script",
+ "li-template",
  "ratatui",
  "serde",
  "serde_json",
@@ -1305,6 +1307,16 @@ dependencies = [
  "tokio",
  "toml",
  "ts-rs",
+]
+
+[[package]]
+name = "li-template"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]

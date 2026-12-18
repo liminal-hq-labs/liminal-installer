@@ -5,20 +5,9 @@
 
 use std::path::{Path, PathBuf};
 
-use serde_json::{Value, json};
+use li_template::{ApplyOptions, Catalog, Kind, Params, Value};
 
 use crate::error::StudioError;
-
-/// Pretty JSON indented with tabs, ending in a newline, as the repository's editor settings ask.
-fn to_json_tabs<T: serde::Serialize>(value: &T) -> String {
-	let mut buf = Vec::new();
-	let fmt = serde_json::ser::PrettyFormatter::with_indent(b"\t");
-	let mut ser = serde_json::Serializer::with_formatter(&mut buf, fmt);
-	value.serialize(&mut ser).expect("JSON values serialize");
-	let mut s = String::from_utf8(buf).expect("JSON is UTF-8");
-	s.push('\n');
-	s
-}
 
 pub struct InitOptions {
 	pub id: String,
@@ -27,187 +16,59 @@ pub struct InitOptions {
 	pub force: bool,
 }
 
-fn button(label: &str, action: &str, default: bool) -> Value {
-	json!({ "kind": "button", "props": { "label": label, "action": action, "default": default } })
+/// The `neutral` project template and the answers for it.
+fn neutral(o: &InitOptions) -> Result<(li_template::Template, Params), StudioError> {
+	let template = Catalog::bundled()
+		.get(Kind::Project, "neutral")
+		.map_err(from_template)?
+		.clone();
+	let given = [
+		("product.id", &o.id),
+		("product.name", &o.name),
+		("product.publisher", &o.publisher),
+	]
+	.into_iter()
+	.map(|(k, v)| (k.to_owned(), Value::Text(v.clone())))
+	.collect();
+	let params = Params::resolve(&template, given).map_err(from_template)?;
+	Ok((template, params))
 }
 
-fn page(id: &str, title: &str, body: Vec<Value>, buttons: Vec<Value>) -> Value {
-	let mut children = body;
-	children.push(json!({
-		"kind": "stack",
-		"props": { "direction": "horizontal", "gap": 2 },
-		"children": buttons
-	}));
-	json!({
-		"$schema": "https://liminal-hq-labs.github.io/liminal-installer/schemas/layout-1.json",
-		"version": 1,
-		"id": id,
-		"root": {
-			"kind": "window",
-			"props": { "title": title },
-			"children": children
-		}
-	})
+/// A template failure as the Studio reports it.
+pub fn from_template(e: li_template::TemplateError) -> StudioError {
+	StudioError::invalid("template", format!("{}: {}", e.kind.as_str(), e.message))
 }
 
-fn text(t: &str) -> Value {
-	json!({ "kind": "text", "props": { "text": t } })
-}
-
-/// Every file of the scaffold as (path under `installer/`, contents).
+/// Every file of the scaffold as (path under `installer/`, contents): the `neutral` template filled
+/// with the answers.
 pub fn files(o: &InitOptions) -> Vec<(String, String)> {
-	let slug = o.id.rsplit('.').next().unwrap_or(&o.id).to_owned();
-	let installer = format!(
-		r#"# The product, its targets and signing.
-
-[product]
-id        = "{id}"
-name      = "{name}"
-publisher = "{publisher}"
-version   = {{ from = "git-tag" }}
-
-[defaults]
-scope = "user"        # user | machine | ask
-theme = "neutral"
-
-[[target]]
-id       = "linux-x86_64"
-renderer = "tui"
-outputs  = ["run", "deb"]
-"#,
-		id = o.id,
-		name = o.name,
-		publisher = o.publisher
-	);
-	let components = format!(
-		r#"# What gets installed.
-
-[[component]]
-id       = "app"
-name     = "{name}"
-required = true
-files    = [{{ from = "payload/{{target}}/{slug}", to = "{{install}}/bin/" }}]
-shortcut = [{{ name = "{name}", target = "{{install}}/bin/{slug}", in = "start_menu" }}]
-"#,
-		name = o.name,
-		slug = slug
-	);
-	let theme = String::from(
-		r#"# A plain theme that works with every renderer.
-
-[theme]
-id        = "neutral"
-name      = "Neutral"
-renderers = ["tui", "tui-retro", "canvas", "web"]
-"#,
-	);
-	let step = |id: &str, kind: &str, layout: &str, next: Option<&str>| {
-		let mut s = json!({ "id": id, "type": kind, "layout": layout });
-		if let Some(n) = next {
-			s["next"] = json!(n);
-		}
-		s
+	let Ok((template, params)) = neutral(o) else {
+		return Vec::new();
 	};
-	let flow = json!({
-		"$schema": "https://liminal-hq-labs.github.io/liminal-installer/schemas/flow-1.json",
-		"version": 1,
-		"id": "install",
-		"start": "welcome",
-		"steps": [
-			step("welcome", "page", "welcome", Some("location")),
-			step("location", "page", "location", Some("copy")),
-			step("copy", "commit", "copying", Some("done")),
-			step("done", "finish", "done", None),
-		]
-	});
-	let title = format!("{} Setup", o.name);
-	let layouts = [
-		page(
-			"welcome",
-			&title,
-			vec![text(&format!(
-				"Welcome. This installs {} on your computer.",
-				o.name
-			))],
-			vec![
-				button("Next", "next", true),
-				button("Cancel", "cancel", false),
-			],
-		),
-		page(
-			"location",
-			&title,
-			vec![json!({
-				"kind": "path",
-				"bind": "state.install_dir",
-				"props": { "label": "Install to", "width": 40 }
-			})],
-			vec![
-				button("Back", "back", false),
-				button("Install", "next", true),
-				button("Cancel", "cancel", false),
-			],
-		),
-		page(
-			"copying",
-			&title,
-			vec![
-				text("Copying files."),
-				json!({ "kind": "progress", "bind": "meter.total", "props": { "label": "Overall" } }),
-			],
-			vec![],
-		),
-		page(
-			"done",
-			&title,
-			vec![text(&format!("{} is installed.", o.name))],
-			vec![button("Finish", "finish", true)],
-		),
-	];
-	let mut out = vec![
-		("installer.toml".to_owned(), installer),
-		("components.toml".to_owned(), components),
-		("flows/install.flow.json".to_owned(), to_json_tabs(&flow)),
-		("themes/neutral/theme.toml".to_owned(), theme),
-	];
-	for l in &layouts {
-		let id = l["id"].as_str().unwrap_or_default();
-		out.push((
-			format!("themes/neutral/layouts/{id}.layout.json"),
-			to_json_tabs(l),
-		));
-	}
-	out
+	li_template::plan(
+		&template,
+		&params,
+		Path::new("installer"),
+		&ApplyOptions { force: true },
+	)
+	.map(|writes| {
+		writes
+			.into_iter()
+			.filter_map(|w| String::from_utf8(w.bytes).ok().map(|text| (w.path, text)))
+			.collect()
+	})
+	.unwrap_or_default()
 }
 
 /// Checks the answers of a form before anything is written: the id is reverse-DNS, and the name and
 /// publisher can sit inside a TOML string.
 pub fn validate(o: &InitOptions) -> Result<(), StudioError> {
-	let id_ok = o.id.contains('.')
-		&& o.id.split('.').all(|part| {
-			!part.is_empty()
-				&& part
-					.chars()
-					.all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-		});
-	if !id_ok {
-		return Err(StudioError::invalid(
-			"id",
-			"use reverse-DNS form with letters, digits, `-` and `_`, such as hq.liminal.planboard",
-		));
+	if let Err(why) = li_template::validate_product_id(&o.id) {
+		return Err(StudioError::invalid("id", why));
 	}
 	for (what, text) in [("name", &o.name), ("publisher", &o.publisher)] {
-		if text.trim().is_empty() {
-			return Err(StudioError::invalid(what, "it cannot be empty"));
-		}
-		if text
-			.chars()
-			.any(|c| c.is_control() || c == '"' || c == '\\')
-		{
-			return Err(StudioError::invalid(
-				what,
-				"it cannot hold quotes, backslashes or line breaks",
-			));
+		if let Err(why) = li_template::validate_text(text) {
+			return Err(StudioError::invalid(what, why));
 		}
 	}
 	Ok(())
@@ -223,16 +84,10 @@ pub fn init(root: &Path, o: &InitOptions) -> Result<Vec<PathBuf>, StudioError> {
 			format!("{} already exists", dir.join("installer.toml").display()),
 		));
 	}
-	let mut written = Vec::new();
-	for (path, contents) in files(o) {
-		let full = dir.join(&path);
-		if let Some(parent) = full.parent() {
-			std::fs::create_dir_all(parent).map_err(|e| StudioError::io(parent, e))?;
-		}
-		std::fs::write(&full, contents).map_err(|e| StudioError::io(&full, e))?;
-		written.push(full);
-	}
-	Ok(written)
+	validate(o)?;
+	let (template, params) = neutral(o)?;
+	li_template::apply(&template, &params, &dir, &ApplyOptions { force: o.force })
+		.map_err(from_template)
 }
 
 #[cfg(test)]

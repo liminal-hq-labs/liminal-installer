@@ -1,0 +1,34 @@
+{
+	"$schema": "https://liminal-hq-labs.github.io/liminal-installer/schemas/layout-1.json",
+	"id": "copying",
+	"root": {
+		"children": [
+			{
+				"kind": "text",
+				"props": {
+					"text": "Copying files."
+				}
+			},
+			{
+				"bind": "meter.total",
+				"kind": "progress",
+				"props": {
+					"label": "Overall"
+				}
+			},
+			{
+				"children": [],
+				"kind": "stack",
+				"props": {
+					"direction": "horizontal",
+					"gap": 2
+				}
+			}
+		],
+		"kind": "window",
+		"props": {
+			"title": "{{product.name}} Setup"
+		}
+	},
+	"version": 1
+}
