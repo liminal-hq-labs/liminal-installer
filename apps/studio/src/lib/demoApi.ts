@@ -172,17 +172,21 @@ export function demoApi(): Api {
 			? themesDemo.snapshot()
 			: isMedia(d)
 				? media.snapshot()
-				: d.type === 'tauri'
-					? tauri.snapshot()
-					: d.type === 'flow'
-						? json(flows.get(d.id))
-						: d.type === 'layout'
-							? json(layouts.get(d.id))
-							: scripts.get(d.id);
+				: // The demo has no `components.toml` or `installer.toml` to edit as text (WP-STU-20).
+					d.type === 'components' || d.type === 'installer'
+					? undefined
+					: d.type === 'tauri'
+						? tauri.snapshot()
+						: d.type === 'flow'
+							? json(flows.get(d.id))
+							: d.type === 'layout'
+								? json(layouts.get(d.id))
+								: scripts.get(d.id);
 	const json = (v: unknown) => (v === undefined ? undefined : JSON.stringify(v));
 	const write = (d: Doc, text: string | undefined) => {
 		if (isThemeDoc(d)) themesDemo.restore(text);
 		else if (isMedia(d)) media.restore(text);
+		else if (d.type === 'components' || d.type === 'installer') return;
 		else if (d.type === 'tauri') tauri.restore(text);
 		else if (d.type === 'script')
 			text === undefined ? scripts.delete(d.id) : scripts.set(d.id, text);

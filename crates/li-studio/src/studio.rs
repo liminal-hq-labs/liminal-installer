@@ -54,6 +54,8 @@ pub struct Studio {
 	listeners: Mutex<Vec<Listener>>,
 	/// A folder of the person's own templates, listed after the bundled ones.
 	pub(crate) templates_dir: Mutex<Option<std::path::PathBuf>>,
+	/// Staged-file jobs and where staged files came from (WP-STU-20).
+	pub(crate) staging: crate::staging::StagingState,
 }
 
 #[derive(Debug, Clone, Serialize, ts_rs::TS)]
@@ -147,6 +149,7 @@ impl Studio {
 			builds: Default::default(),
 			listeners: Mutex::new(Vec::new()),
 			templates_dir: Mutex::new(None),
+			staging: crate::staging::StagingState::default(),
 		}
 	}
 
@@ -171,6 +174,7 @@ impl Studio {
 
 	pub fn open(&self, path: &Path) -> Result<ProjectSummary, StudioError> {
 		let project = Project::open(path)?;
+		self.staging.reset();
 		{
 			let mut inner = self.inner.lock().expect("studio");
 			inner.project = Some(project);

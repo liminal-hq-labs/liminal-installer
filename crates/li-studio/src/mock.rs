@@ -12,6 +12,7 @@ use crate::backend::{
 use crate::checks::check_project;
 use crate::project::Project;
 use crate::resolve::resolve_for_renderer;
+use crate::sources::Sources;
 
 /// Hooks from the spec's hook table.
 pub const HOOKS: &[(&str, &str)] = &[
@@ -112,6 +113,7 @@ fn build_plan(project: &Project, target_id: &str) -> Plan {
 	let mut ops = vec![Operation::Mkdir {
 		path: "{install}".into(),
 	}];
+	let sources = Sources::open(&project.root).ok();
 	for c in &project.components.components {
 		if !c.applies_to(target_id) {
 			continue;
@@ -121,7 +123,10 @@ fn build_plan(project: &Project, target_id: &str) -> Plan {
 			if dir != "{install}" {
 				ops.push(Operation::Mkdir { path: dir.into() });
 			}
-			for file in project.expand_source(&rule.from, target_id) {
+			for file in sources
+				.iter()
+				.flat_map(|s| s.paths(&project.root, &rule.from, target_id))
+			{
 				let name = file
 					.file_name()
 					.and_then(|n| n.to_str())

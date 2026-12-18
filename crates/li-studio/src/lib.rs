@@ -14,6 +14,7 @@ pub mod backend;
 pub mod build_jobs;
 pub mod checks;
 pub mod compiled;
+pub mod components_edit;
 pub mod conditions;
 pub mod engine;
 pub mod error;
@@ -24,6 +25,7 @@ pub mod install_tree;
 pub mod layout_checks;
 pub mod layouts;
 pub mod mcp;
+pub mod mcp_authoring;
 pub mod media;
 pub mod mock;
 pub mod project;
@@ -31,7 +33,10 @@ pub mod realrender;
 pub mod resolve;
 pub mod scaffold;
 pub mod screens;
+pub mod sources;
+pub mod staging;
 pub mod studio;
+pub mod targets_edit;
 pub mod tauri;
 pub mod templates;
 pub mod theme_edit;
@@ -39,8 +44,8 @@ pub mod tui;
 pub mod walk;
 
 pub use backend::{
-	BackendError, HookInfo, Preview, PreviewStep, Problem, Screenshot, ScriptReport, Severity,
-	StudioBackend,
+	BackendError, HookInfo, Preview, PreviewStep, Problem, ProblemAt, Screenshot, ScriptReport,
+	Severity, StudioBackend,
 };
 pub use build_jobs::{
 	BuildCause, BuildKind, BuildPlan, BuildRuntimes, BuildState, BuildStatus, CauseKind,
@@ -60,6 +65,7 @@ pub use install_tree::{
 	TreeRegKind, TreeRegistration, TreeRoot, TreeSource, TreeTotals,
 };
 pub use layouts::{BindOrigin, BindSuggestion, LayoutEntry};
+pub use li_build::{JobProgress, OutputSpec, TargetKind};
 pub use li_script::check::Diagnostic as ScriptDiagnostic;
 pub use mock::MockBackend;
 pub use project::{Doc, DocKey, Project};

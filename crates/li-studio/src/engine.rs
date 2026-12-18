@@ -66,6 +66,15 @@ fn scope_of(location: &str) -> (String, Option<String>) {
 	(location.to_owned(), None)
 }
 
+/// The engine's findings as the Studio worded them before the checks were unified, for the
+/// before-and-after listing in the tests.
+#[cfg(test)]
+pub(crate) fn engine_problems_for(project: &Project) -> Vec<Problem> {
+	engine_project(project)
+		.map(|e| engine_problems(&e))
+		.unwrap_or_default()
+}
+
 fn engine_problems(eng: &li_engine::Project) -> Vec<Problem> {
 	li_engine::check(eng)
 		.into_iter()
@@ -306,10 +315,31 @@ fn walk_install(
 }
 
 impl StudioBackend for EngineBackend {
+	/// One set of checks (D161): the engine's rule for a source that matches nothing, then the CLI's
+	/// own checks and the engine's, worded as `liminst check` words them, then the Studio's
+	/// findings the CLI does not make, with the narrower place where the Studio knows one.
 	fn check(&self, project: &Project) -> Result<Vec<Problem>, BackendError> {
-		let mut out = check_project(project);
-		out.extend(engine_problems(&engine_project(project)?));
-		Ok(out)
+		let eng = engine_project(project)?;
+		let report = li_build::check_project(
+			&eng,
+			&[],
+			&[&li_build::DefaultChecker, &li_build::EngineChecker],
+		);
+		let mut findings: Vec<Problem> = check_project(project)
+			.into_iter()
+			.filter(|p| {
+				p.code
+					.as_deref()
+					.is_some_and(|c| crate::checks::STUDIO_ONLY.contains(&c))
+			})
+			.collect();
+		findings.extend(
+			report
+				.diagnostics
+				.iter()
+				.map(|d| crate::checks::problem_of(project, d)),
+		);
+		Ok(crate::checks::merge(findings))
 	}
 
 	fn run_preview(&self, project: &Project, target: &str) -> Result<Preview, BackendError> {
