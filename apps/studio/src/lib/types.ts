@@ -145,3 +145,17 @@ export type { FlowCompare } from '@liminal-hq/installer-protocol/generated/FlowC
 export type { FlowWalk } from '@liminal-hq/installer-protocol/generated/FlowWalk';
 export type { Scenario } from '@liminal-hq/installer-protocol/generated/Scenario';
 export type { WalkStep } from '@liminal-hq/installer-protocol/generated/WalkStep';
+
+// Builds from the Studio: plans, jobs and the runtimes a build carries.
+export type { BuildCause } from '@liminal-hq/installer-protocol/generated/BuildCause';
+export type { BuildKind } from '@liminal-hq/installer-protocol/generated/BuildKind';
+export type { BuildPlan } from '@liminal-hq/installer-protocol/generated/BuildPlan';
+export type { BuildReport } from '@liminal-hq/installer-protocol/generated/BuildReport';
+export type { BuildRuntimes } from '@liminal-hq/installer-protocol/generated/BuildRuntimes';
+export type { BuildState } from '@liminal-hq/installer-protocol/generated/BuildState';
+export type { BuildStatus } from '@liminal-hq/installer-protocol/generated/BuildStatus';
+export type { CauseKind } from '@liminal-hq/installer-protocol/generated/CauseKind';
+export type { Phase } from '@liminal-hq/installer-protocol/generated/Phase';
+export type { RuntimeKind } from '@liminal-hq/installer-protocol/generated/RuntimeKind';
+export type { RuntimeStatus } from '@liminal-hq/installer-protocol/generated/RuntimeStatus';
+export type { TargetBuild } from '@liminal-hq/installer-protocol/generated/TargetBuild';

@@ -1320,6 +1320,7 @@ dependencies = [
  "li-lpk",
  "li-media",
  "li-model",
+ "li-package",
  "li-render-tui",
  "li-render-web",
  "li-retro",

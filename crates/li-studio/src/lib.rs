@@ -11,6 +11,7 @@
 #![recursion_limit = "256"]
 
 pub mod backend;
+pub mod build_jobs;
 pub mod checks;
 pub mod compiled;
 pub mod conditions;
@@ -39,6 +40,10 @@ pub mod walk;
 pub use backend::{
 	BackendError, HookInfo, Preview, PreviewStep, Problem, Screenshot, ScriptReport, Severity,
 	StudioBackend,
+};
+pub use build_jobs::{
+	BuildCause, BuildKind, BuildPlan, BuildRuntimes, BuildState, BuildStatus, CauseKind,
+	RuntimeKind, RuntimeStatus, TargetBuild,
 };
 pub use compiled::{CompiledDifference, CompiledItem, CompiledPage, CompiledWidget};
 pub use conditions::{ConditionCheck, ConditionCompletion, ConditionSpan};

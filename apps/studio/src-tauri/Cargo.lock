@@ -2567,6 +2567,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "ts-rs",
 ]
 
 [[package]]
@@ -2725,6 +2726,7 @@ dependencies = [
  "li-lpk",
  "li-media",
  "li-model",
+ "li-package",
  "li-render-tui",
  "li-render-web",
  "li-retro",

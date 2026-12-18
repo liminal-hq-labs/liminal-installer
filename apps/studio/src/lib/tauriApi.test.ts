@@ -132,6 +132,41 @@ describe('the Tauri commands', () => {
 		expect(invoke).toHaveBeenLastCalledWith('real_render_cancel', { job: 'job-1' });
 	});
 
+	it('plans, starts, polls and cancels a build by the names the shell registers', async () => {
+		const api = await createApi();
+		await api.getBuildPlan('dos-x86');
+		expect(invoke).toHaveBeenLastCalledWith('get_build_plan', { target: 'dos-x86' });
+		await api.buildTarget('dos-x86');
+		expect(invoke).toHaveBeenLastCalledWith('build_target', {
+			target: 'dos-x86',
+			version: null,
+			saveVersion: null,
+			outputs: null,
+		});
+		await api.buildTarget('dos-x86', { version: '1.2.3', saveVersion: true });
+		expect(invoke).toHaveBeenLastCalledWith('build_target', {
+			target: 'dos-x86',
+			version: '1.2.3',
+			saveVersion: true,
+			outputs: null,
+		});
+		await api.buildAll({ version: '1.2.3' });
+		expect(invoke).toHaveBeenLastCalledWith('build_all', { version: '1.2.3', saveVersion: null });
+		await api.buildStatus('job-1');
+		expect(invoke).toHaveBeenLastCalledWith('build_status', { job: 'job-1' });
+		await api.buildCancel('job-1');
+		expect(invoke).toHaveBeenLastCalledWith('build_cancel', { job: 'job-1' });
+		await api.listBuilds();
+		expect(invoke).toHaveBeenLastCalledWith('list_builds', undefined);
+		await api.getBuildRuntimes();
+		expect(invoke).toHaveBeenLastCalledWith('get_build_runtimes', undefined);
+		await api.setBuildRuntime('dos', '/x/SETUP.EXE');
+		expect(invoke).toHaveBeenLastCalledWith('set_build_runtime', {
+			runtime: 'dos',
+			path: '/x/SETUP.EXE',
+		});
+	});
+
 	it('shows a finished picture from its file through the asset protocol, not from bytes in the reply', async () => {
 		const api = await createApi();
 		const src = api.realRenderImageSrc({

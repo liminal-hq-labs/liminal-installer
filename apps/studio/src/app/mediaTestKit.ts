@@ -7,7 +7,7 @@ import { act } from 'react';
 import { vi } from 'vitest';
 import { createChromeStore } from '../chrome/chromeStore';
 import type { DialogResult, DialogSpec } from '../chrome/dialogWindow';
-import { noFlowEdit, noMedia, noLook, noTerminal, type Api } from '../lib/api';
+import { noBuild, noFlowEdit, noMedia, noLook, noTerminal, type Api } from '../lib/api';
 import { fakeMedia, type FakeMedia } from '../lib/fakeMedia';
 import { browserSettings } from '../lib/settings';
 import { tauriViewFixture } from '../lib/tauriFixture';
@@ -57,6 +57,7 @@ export async function mountMedia(initial: MediaInfo[] = [], options: MountOption
 		...noTerminal,
 		...noFlowEdit,
 		...noLook,
+		...noBuild,
 		checkProject: async () => [],
 		mcpInfo: async () => null,
 		mcpError: async () => null,

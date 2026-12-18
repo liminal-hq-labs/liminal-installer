@@ -7,7 +7,7 @@ import { lex } from '../editor/luaLex';
 import { resolveForRenderer } from './layoutEdit';
 import { composeScreen } from '@liminal-hq/installer-renderer';
 import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
-import type { Api } from './api';
+import { noBuild, type Api } from './api';
 import {
 	demoApplyPage,
 	demoCheckCondition,
@@ -476,6 +476,8 @@ export function demoApi(): Api {
 		getPreview: async () => preview,
 		// The renderer is Rust, so the browser demo draws a stand-in screen.
 		...demoTerminal(),
+		// Building is Rust's: the demo has no builder.
+		...noBuild,
 		// The compiled look and the real render are made by Rust and the real runtimes; the demo has samples.
 		...demoLook({
 			choose: (target, name) => {

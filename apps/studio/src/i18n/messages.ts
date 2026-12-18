@@ -329,6 +329,8 @@ export const enMessages = {
 	'layouts.nodeProperties': 'Node properties',
 	'layouts.livePreview': 'Live preview',
 	'layouts.previewAs': 'Preview as',
+	// ---- builds from the Studio (D157)
+	'build.unavailable': 'Building is not available in this view. The browser demo does not build.',
 	// ---- the compiled look and the real render (D146, D147)
 	'look.unavailable':
 		'The compiled look is not available in this build. The browser demo shows sample pictures.',
