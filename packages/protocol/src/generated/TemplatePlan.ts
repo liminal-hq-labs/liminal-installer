@@ -14,4 +14,11 @@ made?: string,
 /**
  * The flow a page template changed.
  */
-flow?: string, };
+flow?: string, 
+/**
+ * A project template that names an existing `tauri.conf.json` in its `tauri.config` parameter:
+ * the path to import once the project is open, as given (relative to the project's
+ * `installer/` folder, or absolute). Absent when the template has none or the file is not
+ * there yet, which leaves the Tauri screen's import pending.
+ */
+then_import?: string, };

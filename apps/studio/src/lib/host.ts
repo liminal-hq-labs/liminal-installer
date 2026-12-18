@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 import { t } from '../i18n/messages';
-import { invokeCommand } from './api';
+import { invokeCommand, tauriTemplates, StudioError, type TemplatesApi } from './api';
 import {
 	createDialogs,
 	tauriDialogBackend,
@@ -37,8 +37,8 @@ export interface Host {
 	/** Asks for a folder or a file. Null when cancelled. */
 	browse(kind: 'folder' | 'file', title: string, start?: string): Promise<string | null>;
 	copy(text: string): Promise<void>;
-	/** Writes a new project's files into `folder` and resolves with the folder. */
-	newProject(folder: string, name: string, id: string, publisher: string): Promise<string>;
+	/** The project templates the New project window offers; the backend owns them. */
+	templates: TemplatesApi;
 	/** Asks a question in a window of its own, and resolves with the id of the button chosen, or null. */
 	confirm(spec: DialogSpec): Promise<DialogResult>;
 }
@@ -56,8 +56,7 @@ export async function tauriHost(): Promise<Host> {
 		agent: () => call('mcp_info'),
 		agentError: () => call('mcp_error'),
 		agentToken: () => call('mcp_token'),
-		newProject: (folder, name, id, publisher) =>
-			call('new_project', { folder, name, id, publisher }),
+		templates: tauriTemplates(),
 		regenerateToken: () => call('mcp_regenerate_token'),
 		async browse(kind, title, start) {
 			const { open } = await import('@tauri-apps/plugin-dialog');
@@ -74,6 +73,26 @@ export async function tauriHost(): Promise<Host> {
 	};
 }
 
+/**
+ * The browser demo's templates: the bundled ones read from the repository's `templates/` folder at build time, drawn with the
+ * renderer. Creating a project needs the desktop app, because a browser has no folder to write to.
+ */
+function browserTemplates(): TemplatesApi {
+	const demo = async (): Promise<TemplatesApi> => {
+		if (!import.meta.env.DEV) throw new StudioError('backend', t('api.needsShell'));
+		return (await import('./demoTemplates')).demoTemplates();
+	};
+	return {
+		listTemplates: async () => (await demo()).listTemplates(),
+		checkTemplate: async (request) => (await demo()).checkTemplate(request),
+		previewTemplate: async (request) => (await demo()).previewTemplate(request),
+		planTemplate: async (request) => (await demo()).planTemplate(request),
+		applyTemplate: async () => {
+			throw new StudioError('backend', t('host.newNeedsDesktop'));
+		},
+	};
+}
+
 /** The browser demo has no files, no agent server and no windows: it answers plainly and asks with `window.confirm`. */
 export function browserHost(): Host {
 	return {
@@ -87,9 +106,7 @@ export function browserHost(): Host {
 		},
 		agent: async () => null,
 		agentError: async () => null,
-		newProject: async () => {
-			throw new Error(t('host.newNeedsDesktop'));
-		},
+		templates: browserTemplates(),
 		agentToken: async () => null,
 		regenerateToken: async () => {
 			throw new Error(t('host.agentDesktopOnly'));

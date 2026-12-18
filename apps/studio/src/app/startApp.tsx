@@ -53,7 +53,12 @@ export async function startApp(
 		api = options.api ?? (await createApi());
 	} catch (e) {
 		reactRoot.render(<p className={text.fatal}>{errorMessage(e)}</p>);
-		return { dispatch: async () => false, openPath: async () => false, discard: () => undefined };
+		return {
+			dispatch: async () => false,
+			openPath: async () => false,
+			importTauri: async () => false,
+			discard: () => undefined,
+		};
 	}
 	const router = createStudioRouter();
 	const studio = createStudio({

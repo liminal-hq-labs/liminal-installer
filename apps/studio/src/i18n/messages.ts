@@ -528,7 +528,6 @@ export const enMessages = {
 	'agent.sampleNote':
 		'For a client that reads an `mcpServers` block, such as Claude Code or Claude Desktop. Copying it puts the real token in.',
 	'agent.copyConfiguration': 'Copy configuration',
-	'newProject.unknownPublisher': 'Unknown publisher',
 	'newProject.name': 'Name',
 	'newProject.namePlaceholder': 'Fizz Level',
 	'newProject.id': 'Id',
@@ -544,6 +543,31 @@ export const enMessages = {
 	'newProject.sameFiles': 'Writes the same starting files as `liminst init`.',
 	'newProject.creating': 'Creating…',
 	'newProject.create': 'Create project',
+	'newProject.templates': 'Templates',
+	'newProject.templatesHint':
+		'Choose a starting point. Arrow keys move between templates and Enter picks one.',
+	'newProject.loadingTemplates': 'Loading templates…',
+	// translator: {why} is the reason the templates could not be listed.
+	'newProject.templatesFailed': 'The templates could not be loaded: {why}',
+	'newProject.templatesUnavailable': 'This backend has no project templates.',
+	'newProject.noTemplates': 'There are no project templates.',
+	// translator: Accessible name of a template's thumbnail. {template} is the template's name.
+	'newProject.thumbnail': 'First page of {template}',
+	'newProject.noThumbnail': 'No preview',
+	// translator: Label before the list of targets a template sets up, such as windows-x86.
+	'newProject.targetsOf': 'Targets',
+	'newProject.livePreview': 'First page',
+	// translator: {target} is a target id such as windows-x86, {renderer} the renderer that draws it.
+	'newProject.drawnFor': 'Drawn for {target} with {renderer}',
+	'newProject.previewFailed': 'The first page could not be drawn: {why}',
+	'newProject.files': 'Files to be written',
+	'newProject.files.one': '{count} file to be written',
+	'newProject.files.other': '{count} files to be written',
+	'newProject.filesWait': 'Answer the questions above and choose a folder to see the files.',
+	// translator: {bytes} is a size in bytes.
+	'newProject.fileSize': '{bytes} bytes',
+	'newProject.chooseFile': 'Choose a file',
+	'newProject.choice.none': 'None chosen',
 	'app.name': 'Liminal Installer Studio',
 	'about.body':
 		'Design installers, updaters and launchers for every platform from one project. Edit flows, layouts and scripts, then dry-run them without changing anything.',

@@ -11,6 +11,7 @@ version     = 1
 name        = "DOS"
 description = "A blue text-mode setup for DOS, with optional Windows 3.1 and Windows targets"
 renderers   = ["tui-retro", "win16", "win32-classic"]
+order       = 3
 
 [[param]]
 id      = "targets"

@@ -28,6 +28,11 @@ import type {
 	TauriImportResult,
 	TauriSettingsChange,
 	TauriView,
+	TemplateInfo,
+	TemplatePlan,
+	TemplatePreview,
+	TemplateProblem,
+	TemplateRequest,
 	TuiFrame,
 	TuiKey,
 	TuiKeyResult,
@@ -98,6 +103,54 @@ export const noMedia: MediaApi = {
 		throw new StudioError('backend', t('media.unavailable'));
 	},
 	pickReadme: async () => null,
+};
+
+/**
+ * The project templates, which the backend owns: the list and its order, each one's parameters, the
+ * checks on the answers, the first page drawn for a thumbnail and the call that makes the project. None
+ * of them needs an open project.
+ */
+export interface TemplatesApi {
+	/** The project templates in the gallery's order. */
+	listTemplates(): Promise<TemplateInfo[]>;
+	/** The answers that do not fit their parameters, one per parameter; empty when the project can be made. */
+	checkTemplate(request: TemplateRequest): Promise<TemplateProblem[]>;
+	/** The template's first page, run for the target its `preview.json` names, with samples for missing answers. */
+	previewTemplate(request: TemplateRequest): Promise<TemplatePreview>;
+	/** The files a project made from the template would hold, without writing them. */
+	planTemplate(request: TemplateRequest): Promise<TemplatePlan>;
+	/** Makes the project in `request.dest`. */
+	applyTemplate(request: TemplateRequest): Promise<TemplatePlan>;
+}
+
+/** The templates API of the desktop shell: Tauri commands. */
+export function tauriTemplates(): TemplatesApi {
+	return {
+		listTemplates: () => invokeCommand('list_templates', { kind: 'project' }),
+		checkTemplate: (request) => invokeCommand('check_template', { request }),
+		previewTemplate: (request) => invokeCommand('preview_template', { request }),
+		planTemplate: (request) => invokeCommand('plan_template', { request }),
+		applyTemplate: (request) => invokeCommand('apply_template', { request, label: null }),
+	};
+}
+
+/** A templates API for a backend with none, such as a test double: every call fails with a message. */
+export const noTemplates: TemplatesApi = {
+	listTemplates: async () => {
+		throw new StudioError('backend', t('newProject.templatesUnavailable'));
+	},
+	checkTemplate: async () => {
+		throw new StudioError('backend', t('newProject.templatesUnavailable'));
+	},
+	previewTemplate: async () => {
+		throw new StudioError('backend', t('newProject.templatesUnavailable'));
+	},
+	planTemplate: async () => {
+		throw new StudioError('backend', t('newProject.templatesUnavailable'));
+	},
+	applyTemplate: async () => {
+		throw new StudioError('backend', t('newProject.templatesUnavailable'));
+	},
 };
 
 export interface Api extends TuiApi, MediaApi {

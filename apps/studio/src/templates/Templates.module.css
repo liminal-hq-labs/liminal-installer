@@ -1,0 +1,139 @@
+/*
+ * (c) Copyright 2026 Liminal HQ, Scott Morris
+ * SPDX-License-Identifier: Apache-2.0 OR MIT
+ */
+
+.gallery {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+	gap: 10px;
+}
+.card {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 8px;
+	border: 1px solid var(--lis-border-subtle, rgba(255, 255, 255, 0.12));
+	border-radius: 8px;
+	background: var(--lis-bg-hover, transparent);
+	cursor: pointer;
+	min-width: 0;
+}
+.card:hover {
+	background: var(--lis-bg-hover-strong);
+}
+.card:focus-visible {
+	outline: 2px solid var(--lis-brand-cyan);
+	outline-offset: 2px;
+}
+.picked {
+	border-color: var(--lis-brand-purple);
+	box-shadow: 0 0 0 1px var(--lis-brand-purple);
+}
+.cardName {
+	font-weight: 600;
+	color: var(--lis-text-bright);
+}
+.cardAbout {
+	font-size: 12px;
+	line-height: 1.35;
+}
+.badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+.badge {
+	font-size: 11px;
+	padding: 1px 6px;
+	border-radius: var(--lis-radius-pill);
+	background: var(--lis-bg-hover-strong);
+}
+.targets {
+	overflow-wrap: anywhere;
+}
+.thumb {
+	position: relative;
+	width: 100%;
+	aspect-ratio: 8 / 5;
+	overflow: hidden;
+	border-radius: 4px;
+	background: var(--lis-bg-hover-strong);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.thumbInner {
+	width: 100%;
+	pointer-events: none;
+}
+.thumbNote {
+	font-size: 11px;
+	color: var(--lis-text-muted);
+}
+.columns {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 20px;
+	align-items: start;
+}
+@media (max-width: 760px) {
+	.columns {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+.form,
+.side {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+.heading {
+	font-size: 13px;
+	margin: 8px 0 4px;
+	color: var(--lis-text-secondary);
+}
+.group {
+	border: 1px solid var(--lis-border-subtle, rgba(255, 255, 255, 0.12));
+	border-radius: 6px;
+	padding: 6px 10px 2px;
+	margin: 0 0 8px;
+	min-width: 0;
+}
+.group legend {
+	font-size: 12px;
+	color: var(--lis-text-muted);
+	padding: 0 4px;
+}
+.row {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+.row input {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+.big {
+	width: 100%;
+	aspect-ratio: 8 / 5;
+}
+.files {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-family: var(--lis-font-mono, monospace);
+	font-size: 12px;
+	max-height: 200px;
+	overflow: auto;
+	border: 1px solid var(--lis-border-subtle, rgba(255, 255, 255, 0.12));
+	border-radius: 6px;
+}
+.files li {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 2px 8px;
+	overflow-wrap: anywhere;
+}

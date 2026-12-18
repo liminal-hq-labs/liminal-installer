@@ -29,6 +29,23 @@ export const DIALOG_KINDS: DialogKind[] = [
 /** The answer of New project when it made a project: `created:` and the project's folder. */
 export const CREATED_PREFIX = 'created:';
 
+/** Separates the folder from the config to import in the answer, which no folder name holds. */
+const IMPORT_MARK = '\n';
+
+/** The answer for a project that was made, with the `tauri.conf.json` to import once it is open when there is one. */
+export function createdAnswer(folder: string, thenImport?: string): string {
+	return `${CREATED_PREFIX}${folder}${thenImport ? `${IMPORT_MARK}${thenImport}` : ''}`;
+}
+
+/** The folder and the config to import from a `created:` answer; null for any other answer. */
+export function parseCreated(
+	answer: string | null,
+): { folder: string; thenImport?: string } | null {
+	if (!answer?.startsWith(CREATED_PREFIX)) return null;
+	const [folder = '', thenImport] = answer.slice(CREATED_PREFIX.length).split(IMPORT_MARK, 2);
+	return thenImport ? { folder, thenImport } : { folder };
+}
+
 export interface DialogSpec {
 	kind: DialogKind;
 	title: string;

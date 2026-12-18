@@ -6,9 +6,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
 	createDialogs,
+	createdAnswer,
 	decodeSpec,
 	encodeSpec,
 	inPageDialogBackend,
+	parseCreated,
 	type DialogBackend,
 	type DialogResult,
 	type DialogSpec,
@@ -130,5 +132,17 @@ describe('dialog windows', () => {
 		drawn[0]!.done('cancel');
 		await expect(handle.result).resolves.toBe('cancel');
 		expect(drawn.at(-1)).toBeNull();
+	});
+});
+
+describe('the answer of New project', () => {
+	it('carries the folder and, when there is one, the config to import', () => {
+		expect(parseCreated(createdAnswer('/p/a'))).toEqual({ folder: '/p/a' });
+		expect(parseCreated(createdAnswer('/p/a', '../src-tauri/tauri.conf.json'))).toEqual({
+			folder: '/p/a',
+			thenImport: '../src-tauri/tauri.conf.json',
+		});
+		expect(parseCreated('close')).toBeNull();
+		expect(parseCreated(null)).toBeNull();
 	});
 });

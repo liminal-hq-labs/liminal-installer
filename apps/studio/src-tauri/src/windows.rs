@@ -55,8 +55,8 @@ pub fn spec(kind: &str, id: Option<&str>) -> Option<Spec> {
 		"new-project" => Some(Spec {
 			label: "new-project".into(),
 			title: "New Project",
-			size: (500.0, 420.0),
-			min_size: (500.0, 420.0),
+			size: (980.0, 760.0),
+			min_size: (700.0, 560.0),
 			modal: true,
 		}),
 		"preview" => Some(Spec {
