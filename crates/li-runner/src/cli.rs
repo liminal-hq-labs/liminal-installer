@@ -21,9 +21,9 @@ use li_render_tui::Look;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-use crate::stash;
 use crate::ui::{ConsoleUi, TuiUi};
 use crate::{RunnerError, RunnerResult, feedsrc};
+use crate::{appended, stash};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -388,6 +388,7 @@ fn machine_for(scope: Scope) -> RunnerResult<RealMachine> {
 			))
 		})?;
 		if let Some(code) = relaunched {
+			appended::remove_staged();
 			std::process::exit(code);
 		}
 	}
@@ -395,7 +396,18 @@ fn machine_for(scope: Scope) -> RunnerResult<RealMachine> {
 }
 
 fn install(cli: &Cli, a: &InstallArgs, ui: &mut dyn UiProvider) -> RunnerResult<()> {
-	let from = a.from.clone().map(|p| absolute(&p)).or_else(default_from);
+	// A one-file setup carries its pack; it goes into a temporary folder that lives as long as this run.
+	let staged = if a.from.is_none() && a.lip.is_none() {
+		appended::stage()?
+	} else {
+		None
+	};
+	let from = a
+		.from
+		.clone()
+		.map(|p| absolute(&p))
+		.or_else(|| staged.as_ref().map(|s| s.path().to_path_buf()))
+		.or_else(default_from);
 	let lip_path = a
 		.lip
 		.clone()
@@ -419,6 +431,14 @@ fn install(cli: &Cli, a: &InstallArgs, ui: &mut dyn UiProvider) -> RunnerResult<
 	let default_dir = cli
 		.install_dir
 		.clone()
+		.or_else(|| {
+			staged.as_ref().map(|_| {
+				appended::default_install_dir(
+					&project.installer.product.name,
+					scope_of(&project) == Scope::Machine,
+				)
+			})
+		})
 		.or_else(|| from.clone())
 		.map(|p| absolute(&p))
 		.ok_or_else(|| RunnerError::new("say where to install with --install-dir DIR"))?;
@@ -705,13 +725,79 @@ fn uninstall(cli: &Cli, ui: &mut dyn UiProvider) -> RunnerResult<()> {
 	};
 	drive.run("uninstall", State::new(), &mut *ui, &mut work)?;
 	drop(ui);
-	stash::remove(&inst.dir);
+	if is_uninstall_copy() {
+		stash::remove_after_exit(&inst.dir);
+	} else {
+		stash::remove(&inst.dir);
+	}
 	println!(
 		"Uninstalled {} from {}",
 		inst.receipt.product,
 		inst.dir.display()
 	);
 	Ok(())
+}
+
+/// The start of the name of the temporary folder an uninstall runs from.
+const UNINSTALL_COPY: &str = "liminal-uninstall-";
+
+/// Whether this process is the temporary copy an uninstall runs from.
+fn is_uninstall_copy() -> bool {
+	std::env::current_exe().is_ok_and(|exe| {
+		exe.parent()
+			.and_then(Path::file_name)
+			.is_some_and(|n| n.to_string_lossy().starts_with(UNINSTALL_COPY))
+	})
+}
+
+/// Windows will not delete a program that is running, so an uninstall started from the runner kept
+/// in the install (`.liminal/runner`) could never remove it. When `cli` is such an uninstall, this
+/// copies the program to a temporary folder, runs the same command line from the copy (naming the
+/// install with `--install-dir`), waits, and returns its exit code; the copy removes the stash
+/// and its own folder once both processes have gone. Anything else returns `None` and the caller
+/// carries on. `LIMINAL_UNINSTALL_FROM_TEMP=1` does the same on other systems, which tests use.
+pub fn rerun_uninstall_from_temp(cli: &Cli) -> Option<ExitCode> {
+	if !matches!(cli.command, Command::Uninstall)
+		|| !(cfg!(windows) || std::env::var_os("LIMINAL_UNINSTALL_FROM_TEMP").is_some())
+	{
+		return None;
+	}
+	let install = stash::install_dir_of_current_exe()?;
+	let exe = std::env::current_exe().ok()?;
+	let copy = match copy_to_temp(&exe) {
+		Ok(c) => c,
+		Err(e) => {
+			eprintln!("liminal-engine: cannot copy the uninstaller to a temporary folder: {e}");
+			return Some(ExitCode::from(1));
+		}
+	};
+	let mut args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+	if cli.install_dir.is_none() {
+		args.push("--install-dir".into());
+		args.push(install.into_os_string());
+	}
+	let status = std::process::Command::new(&copy).args(args).status();
+	// The copy is gone from unix at once; on Windows it schedules its own folder's removal.
+	if !cfg!(windows) {
+		let _ = std::fs::remove_dir_all(copy.parent().unwrap_or(&copy));
+	}
+	Some(match status {
+		Ok(s) => ExitCode::from(u8::try_from(s.code().unwrap_or(1)).unwrap_or(1)),
+		Err(e) => {
+			eprintln!("liminal-engine: cannot start the uninstaller from a temporary folder: {e}");
+			ExitCode::from(1)
+		}
+	})
+}
+
+fn copy_to_temp(exe: &Path) -> std::io::Result<PathBuf> {
+	let dir = tempfile::Builder::new()
+		.prefix(UNINSTALL_COPY)
+		.tempdir()?
+		.keep();
+	let dest = dir.join(exe.file_name().unwrap_or_else(|| "liminal-runner".as_ref()));
+	std::fs::copy(exe, &dest)?;
+	Ok(dest)
 }
 
 fn launch(cli: &Cli, a: &LaunchArgs) -> RunnerResult<()> {
@@ -788,6 +874,9 @@ pub fn exit_code(result: RunnerResult<()>) -> ExitCode {
 
 /// Runs a parsed command line with the terminal for a front end and maps the result to an exit code.
 pub fn run(cli: Cli) -> ExitCode {
+	if let Some(code) = rerun_uninstall_from_temp(&cli) {
+		return code;
+	}
 	exit_code(execute(&cli, &mut TerminalUis))
 }
 

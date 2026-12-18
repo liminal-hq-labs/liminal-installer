@@ -20,13 +20,15 @@
 //! Exit codes: 0 success, 1 failure (every change was rolled back), 2 bad arguments, 3 the
 //! person cancelled.
 
+pub mod appended;
 pub mod cli;
 pub mod feedsrc;
 pub mod stash;
 pub mod ui;
 
 pub use cli::{
-	Cli, Command, Mode, TerminalUis, UiContext, UiProvider, execute, exit_code, parse_answers, run,
+	Cli, Command, Mode, TerminalUis, UiContext, UiProvider, execute, exit_code, parse_answers,
+	rerun_uninstall_from_temp, run,
 };
 
 /// Why the runner stopped.

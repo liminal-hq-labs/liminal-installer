@@ -70,6 +70,50 @@ jobs:
           path: dist/liminal-installer-${{ matrix.platform }}.tar.gz
           if-no-files-found: error
 
+  # The web runner built for Windows. `liminst build --web-runner` appends a project to it for a one-file setup.
+  runner-windows:
+    name: Build the runner for windows-x86_64
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned Rust toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Cache Rust build output
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/runner/src-tauri
+          shared-key: runner-windows
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+
+      - name: Build the runner
+        run: |
+          bun install --frozen-lockfile
+          bun run runner:build
+          mkdir dist
+          cp apps/runner/src-tauri/target/release/liminal-runner.exe dist/liminal-runner-windows-x86_64.exe
+
+      - name: Upload the runner
+        uses: actions/upload-artifact@v5
+        with:
+          name: runner-windows-x86_64
+          path: dist/liminal-runner-windows-x86_64.exe
+          if-no-files-found: error
+
   freebsd:
     name: Build freebsd-x86_64
     if: github.event_name == 'push' || inputs.freebsd
@@ -209,7 +253,7 @@ jobs:
 
   publish:
     name: Publish release
-    needs: [build, freebsd, package]
+    needs: [build, runner-windows, freebsd, package]
     # Run even when the best-effort FreeBSD build or the package jobs were skipped or failed, but never after a failed build.
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
@@ -225,12 +269,12 @@ jobs:
       - name: Collect release files and checksums
         run: |
           mkdir release
-          find artefacts -type f \( -name '*.tar.gz' -o -name '*.run' -o -name '*.deb' -o -name '*.rpm' -o -name '*.msi' -o -name '*.msix' -o -name '*.pkg' -o -name '*.dmg' -o -name '*.zip' \) -print0 |
+          find artefacts -type f \( -name '*.tar.gz' -o -name '*.run' -o -name '*.deb' -o -name '*.rpm' -o -name '*.msi' -o -name '*.msix' -o -name '*.pkg' -o -name '*.dmg' -o -name '*.zip' -o -name 'liminal-runner-*.exe' \) -print0 |
             while IFS= read -r -d '' f; do
               # Example outputs share names across platforms, so prefix them with their artefact folder.
               dir="$(cut -d/ -f2 <<<"$f")"
               case "$f" in
-                */binaries-*) cp "$f" release/ ;;
+                */binaries-*|*/runner-*) cp "$f" release/ ;;
                 *) cp "$f" "release/${dir}-$(basename "$f")" ;;
               esac
             done

@@ -161,6 +161,10 @@ pub fn run() -> ExitCode {
 			return ExitCode::from(code);
 		}
 	};
+	// An uninstall started from the stash runs from a temporary copy, so the stash can be removed.
+	if let Some(code) = li_runner::rerun_uninstall_from_temp(&cli.runner) {
+		return code;
+	}
 	if cli.runner.headless {
 		return run_headless_main(cli);
 	}

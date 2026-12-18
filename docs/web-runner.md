@@ -73,6 +73,22 @@ bun run runner:dev                    # the shell against the Vite dev server on
 
 `bun run --cwd apps/runner tauri build` makes the platform installers of the runner itself. The runner builds for the platform it runs on; a Windows bundle needs a Windows build of the runner.
 
+## One file for Windows
+
+A Windows `web` target built with a runner also writes `<slug>-<version>-setup.exe` beside `web/`:
+
+```text
+liminal-runner.exe | stored .LPK (PAYLOAD.LIP, MANIFEST.JSO) | LISETUP1 | offset u64 | length u64
+```
+
+The runner opens its own file (`std::env::current_exe`), reads the last 24 bytes and, when the magic is there and the offset and length add up to the file's size, reads the pack through a ranged `li-lpk` source into a `liminal-setup-*` folder in the temporary directory. The install runs from that folder, which goes when the run ends (also before an elevated relaunch, which unpacks again for itself). The runner it keeps in `{install}\.liminal\runner` stops at the pack, so later commands carry no payload twice. With no `--install-dir` it installs to `%LOCALAPPDATA%\Programs\<name>` (user scope) or `%ProgramFiles%\<name>` (machine scope). The code is `li_runner::appended`; `liminst build` writes the file in `crates/li-cli/src/web.rs`.
+
+The file is unsigned. Adding an Authenticode signature would have to cover the appended pack, so it is a step for a release, not for this format.
+
+**Uninstall.** Windows will not delete a running program, so `uninstall` from `.liminal\runner` first copies the runner to a `liminal-uninstall-*` folder in the temporary directory and runs there (`li_runner::rerun_uninstall_from_temp`, called before a window opens). The copy undoes the receipt, then starts a hidden `cmd` that waits about four seconds and removes the stash, `.liminal`, the install folder if empty and its own folder, once both programs have exited.
+
+**The runner in CI.** `runner.yml` builds the runner for `windows-x86_64` on a Windows runner (`bun run runner:build`) and uploads `liminal-runner-windows-x86_64.exe`; `release.yml` builds it the same way for a tag and the release carries it. On Linux, `cargo xwin build --release --target x86_64-pc-windows-msvc --features tauri/custom-protocol` in `apps/runner/src-tauri` makes the same file after `bun run --cwd apps/runner build`.
+
 ## Not done
 
 - The finish page's "launch" choice is drawn and kept in the answers, but the runner does not start the product from it yet.

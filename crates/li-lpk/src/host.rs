@@ -109,6 +109,51 @@ impl Source for VolumeFiles {
 	}
 }
 
+/// One volume that is a stretch of a larger file: a pack appended to another program, say. Offsets
+/// are from `base`, and a read past `len` is an end of volume.
+pub struct FileRange {
+	file: File,
+	base: u64,
+	len: u64,
+}
+
+impl FileRange {
+	/// Opens `path` and reads the pack at `base` that is `len` bytes long.
+	pub fn open(path: &Path, base: u64, len: u64) -> io::Result<FileRange> {
+		Ok(FileRange {
+			file: File::open(path)?,
+			base,
+			len,
+		})
+	}
+}
+
+impl Source for FileRange {
+	fn open_volume(&mut self, volume: u16) -> Result<(), SourceError> {
+		if volume == 1 {
+			Ok(())
+		} else {
+			Err(SourceError::NoVolume)
+		}
+	}
+
+	fn read_at(&mut self, offset: u32, buf: &mut [u8]) -> Result<(), SourceError> {
+		if u64::from(offset) + buf.len() as u64 > self.len {
+			return Err(SourceError::Eof);
+		}
+		self.file
+			.seek(SeekFrom::Start(self.base + u64::from(offset)))
+			.map_err(|_| SourceError::Io)?;
+		self.file.read_exact(buf).map_err(|e| {
+			if e.kind() == io::ErrorKind::UnexpectedEof {
+				SourceError::Eof
+			} else {
+				SourceError::Io
+			}
+		})
+	}
+}
+
 /// Writes each volume of `packed` beside `first`, named by [`volume_path`].
 pub fn write_volumes(first: &Path, packed: &Packed) -> Result<Vec<PathBuf>, HostError> {
 	let mut out = Vec::new();
@@ -390,11 +435,19 @@ pub struct Report {
 /// Unpacks every file below `out` (or only checks them when `out` is `None`). With
 /// `short_names` the 8.3 names are used, otherwise the long name where there is one.
 pub fn unpack(first: &Path, out: Option<&Path>, short_names: bool) -> Result<Report, HostError> {
-	let mut src = VolumeFiles::new(first);
-	let mut r = Reader::open(&mut src)?;
+	unpack_from(&mut VolumeFiles::new(first), out, short_names)
+}
+
+/// [`unpack`] over any [`Source`].
+pub fn unpack_from(
+	src: &mut dyn Source,
+	out: Option<&Path>,
+	short_names: bool,
+) -> Result<Report, HostError> {
+	let mut r = Reader::open(src)?;
 	let header = *r.header();
 	let mut dir_bytes = vec_of(r.directory_len());
-	let dir = r.read_directory(&mut src, &mut dir_bytes)?;
+	let dir = r.read_directory(&mut *src, &mut dir_bytes)?;
 	let mut window = vec_of(1 << crate::MAX_CHUNK_LOG2);
 	let mut report = Report::default();
 	for e in dir.entries() {
@@ -425,7 +478,7 @@ pub fn unpack(first: &Path, out: Option<&Path>, short_names: bool) -> Result<Rep
 			None => None,
 		};
 		let mut failed: Option<io::Error> = None;
-		let result = r.extract(&mut src, &e, &mut window, &mut |d: &[u8]| {
+		let result = r.extract(&mut *src, &e, &mut window, &mut |d: &[u8]| {
 			if let Some(f) = file.as_mut()
 				&& let Err(x) = f.write_all(d)
 			{

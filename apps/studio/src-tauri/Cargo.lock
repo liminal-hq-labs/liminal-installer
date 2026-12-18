@@ -2554,6 +2554,9 @@ dependencies = [
 [[package]]
 name = "li-lpk"
 version = "0.1.0"
+dependencies = [
+ "miniz_oxide 0.8.9",
+]
 
 [[package]]
 name = "li-model"
@@ -2620,6 +2623,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "li-engine",
+ "li-lpk",
  "li-model",
  "li-pack",
  "li-render-tui",

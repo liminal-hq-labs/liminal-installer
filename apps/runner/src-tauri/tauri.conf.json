@@ -32,6 +32,6 @@
 		"active": true,
 		"targets": "all",
 		"publisher": "Liminal HQ",
-		"icon": ["icons/icon.png"]
+		"icon": ["icons/icon.png", "icons/icon.ico"]
 	}
 }
