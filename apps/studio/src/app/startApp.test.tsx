@@ -124,6 +124,12 @@ function fakeApi(overrides: Partial<Api> = {}): Fake {
 			return { version: 1, id, root: { kind: 'window' } };
 		},
 		setLayout: async (_id, layout) => layout,
+		moveNode: async () => {
+			throw new Error('not used');
+		},
+		insertNode: async () => {
+			throw new Error('not used');
+		},
 		readScript: async () => '',
 		writeScript: async () => undefined,
 		testScript: async () => ({

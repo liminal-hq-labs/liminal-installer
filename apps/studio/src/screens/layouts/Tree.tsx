@@ -1,64 +1,249 @@
-// The Layouts screen's node tree and its add-node palette.
+// The Layouts screen's node tree: an ARIA tree with drag and drop, the keyboard moves and the insert panel.
 //
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-import { useState } from 'react';
+import { useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { beginDrag, endDrag, draggingNow, placeAt } from '@liminal-hq/installer-renderer/edit';
+import { refKey, screenRows, type Ref } from '@liminal-hq/installer-renderer';
 import { t } from '../../i18n/messages';
-import { describeNode, getNode, insertNodes, moveNode, removeNode } from '../../lib/layoutEdit';
-import { GROUPS, PALETTE, paletteItem } from '../../lib/palette';
-import { refKey, screenRows, type Ref, type Scope } from '@liminal-hq/installer-renderer';
-import type { Layout } from '../../lib/types';
-import { useProject, useStudio } from '../../app/StudioContext';
+import { describeNode } from '../../lib/layoutEdit';
+import { useProject } from '../../app/StudioContext';
 import { cx } from '../../ui/cx';
 import text from '../../ui/text.module.css';
 import ui from '../../ui/ui.module.css';
 import styles from '../LayoutsScreen.module.css';
+import { setDropHint } from './dropHint';
+import { InsertPanel } from './InsertPanel';
+import { nodeName, useLayoutEdit } from './useLayoutEdit';
 import { same, useScreenParts } from './useScreenParts';
 
+const clear = (list: Element | null) => {
+	list?.querySelectorAll('[data-drop]').forEach((el) => el.removeAttribute('data-drop'));
+	list?.querySelectorAll('[data-dragging]').forEach((el) => el.removeAttribute('data-dragging'));
+};
+
 export function Tree() {
-	const studio = useStudio();
+	const edit = useLayoutEdit();
 	const layoutPath = useProject((s) => s.layoutPath);
-	const { stage, page, step, openIsStage, active, activeScope } = useScreenParts();
-	const [addId, setAddId] = useState('text');
-	const item = paletteItem(addId) ?? PALETTE[0]!;
-	const [scopeChoice, setScopeChoice] = useState<Scope | null>(null);
+	const { stage, page, step, openIsStage, activeScope } = useScreenParts();
 	const canStage = Boolean(stage) && !openIsStage;
-	const target: Scope =
-		scopeChoice && (scopeChoice === 'page' || canStage)
-			? scopeChoice
-			: item.scope === 'stage' && canStage
-				? 'stage'
-				: openIsStage
-					? 'stage'
-					: 'page';
-	const save = (next: Layout, label: string) =>
-		void studio.run(() => studio.saveLayout(next, label));
-	const select = (ref: Ref) =>
-		studio.project.setState({ layoutScope: ref.scope, layoutPath: ref.path });
-	const node = active ? getNode(active.root, layoutPath) : undefined;
 	const rows = screenRows(stage?.root ?? null, page?.root ?? null, step);
-	const targetLayout = target === 'stage' ? stage : (page ?? stage);
+	const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+	const searchRef = useRef<HTMLInputElement | null>(null);
+	const listRef = useRef<HTMLUListElement | null>(null);
+	const typed = useRef({ text: '', at: 0 });
+
+	// The rows in view: those with no collapsed ancestor.
+	const visible = rows.filter((row, i) => {
+		for (let up = i - 1, depth = row.depth; up >= 0 && depth > 0; up--) {
+			const above = rows[up]!;
+			if (above.depth < depth) {
+				depth = above.depth;
+				if (collapsed.has(refKey(above.ref))) return false;
+			}
+		}
+		return true;
+	});
+	const isSelected = (ref: Ref) => ref.scope === activeScope && same(ref.path, layoutPath);
+	const selectedAt = visible.findIndex((r) => isSelected(r.ref));
+	const focusRow = (ref: Ref) =>
+		listRef.current?.querySelector<HTMLElement>(`[data-key="${refKey(ref)}"]`)?.focus();
+	const go = (to: Ref | undefined) => {
+		if (!to) return;
+		edit.select(to);
+		focusRow(to);
+	};
+	const toggle = (key: string, open: boolean) =>
+		setCollapsed((was) => {
+			const next = new Set(was);
+			if (open) next.delete(key);
+			else next.add(key);
+			return next;
+		});
+
+	const onKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {
+		if ((e.target as HTMLElement).closest('input, textarea, select')) return;
+		const at = selectedAt < 0 ? 0 : selectedAt;
+		const here = visible[at];
+		const key = e.key;
+		const done = () => {
+			e.preventDefault();
+			e.stopPropagation();
+		};
+		if (e.altKey && !e.ctrlKey && !e.metaKey) {
+			const move = { ArrowUp: 'up', ArrowDown: 'down', ArrowRight: 'indent', ArrowLeft: 'outdent' }[
+				key
+			] as 'up' | 'down' | 'indent' | 'outdent' | undefined;
+			if (move) {
+				done();
+				void edit.step(move);
+			}
+			return;
+		}
+		if (e.ctrlKey || e.metaKey) {
+			const lower = key.toLowerCase();
+			const action = { c: edit.copyNode, x: edit.cut, v: edit.paste, d: edit.duplicate }[
+				lower as 'c' | 'x' | 'v' | 'd'
+			];
+			if (action) {
+				done();
+				void action();
+			}
+			return;
+		}
+		if (key === 'ArrowDown') {
+			done();
+			go(visible[Math.min(at + 1, visible.length - 1)]?.ref);
+		} else if (key === 'ArrowUp') {
+			done();
+			go(visible[Math.max(at - 1, 0)]?.ref);
+		} else if (key === 'Home') {
+			done();
+			go(visible[0]?.ref);
+		} else if (key === 'End') {
+			done();
+			go(visible[visible.length - 1]?.ref);
+		} else if (key === 'ArrowRight' && here) {
+			done();
+			const k = refKey(here.ref);
+			if (collapsed.has(k)) toggle(k, true);
+			else if (visible[at + 1] && visible[at + 1]!.depth > here.depth) go(visible[at + 1]!.ref);
+		} else if (key === 'ArrowLeft' && here) {
+			done();
+			const k = refKey(here.ref);
+			const hasKids = visible[at + 1] && visible[at + 1]!.depth > here.depth;
+			if (hasKids && !collapsed.has(k)) toggle(k, false);
+			else {
+				const parent = [...visible.slice(0, at)].reverse().find((r) => r.depth < here.depth);
+				go(parent?.ref);
+			}
+		} else if (key === 'Escape') {
+			if (edit.selected.path.length === 0) return;
+			done();
+			go({ scope: edit.selected.scope, path: edit.selected.path.slice(0, -1) });
+		} else if (key === 'Delete') {
+			done();
+			void edit.remove();
+		} else if (key === '/') {
+			done();
+			searchRef.current?.focus();
+		} else if (key === 'Enter' || key === ' ') {
+			if (here) {
+				done();
+				edit.select(here.ref);
+			}
+		} else if (key.length === 1 && !e.altKey) {
+			// Type-ahead: a letter, or letters typed in quick succession, go to the next row that starts with them.
+			const now = Date.now();
+			const word = now - typed.current.at < 800 ? typed.current.text + key : key;
+			typed.current = { text: word, at: now };
+			const lower = word.toLowerCase();
+			const starts = (i: number) =>
+				describeNode(visible[i]!.node).toLowerCase().startsWith(lower) ||
+				nodeName(visible[i]!.node).toLowerCase().startsWith(lower);
+			const order = visible.map((_, i) => (at + (word.length > 1 ? 0 : 1) + i) % visible.length);
+			const hit = order.find(starts);
+			if (hit !== undefined) {
+				done();
+				go(visible[hit]!.ref);
+			}
+		}
+	};
+
+	const rowDrop = (e: DragEvent<HTMLLIElement>, key: string, drop: boolean) => {
+		const payload = draggingNow();
+		if (!payload) return;
+		const row = e.currentTarget;
+		clear(listRef.current);
+		const place = placeAt(row.getBoundingClientRect(), e.clientY, edit.accepts(key).length > 0);
+		const why = edit.refusal(payload, key, place);
+		if (why) {
+			if (!drop) {
+				row.setAttribute('data-drop', 'refused');
+				setDropHint(why);
+			}
+			return;
+		}
+		e.preventDefault();
+		if (drop) {
+			setDropHint(null);
+			endDrag();
+			void edit.drop(payload, key, place);
+		} else {
+			if (e.dataTransfer) e.dataTransfer.dropEffect = payload.type === 'palette' ? 'copy' : 'move';
+			row.setAttribute('data-drop', place);
+			setDropHint(null);
+		}
+	};
+
 	return (
 		<div>
-			<ul className={styles.tree} role="tree" aria-label={t('layouts.nodes')}>
-				{rows.map(({ ref, depth, node: n }) => {
-					const selected = ref.scope === activeScope && same(ref.path, layoutPath);
+			<ul
+				ref={listRef}
+				className={styles.tree}
+				role="tree"
+				aria-label={t('layouts.nodes')}
+				aria-describedby="tree-help"
+				onKeyDown={onKeyDown}
+				onDragLeave={(e) => {
+					if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
+					clear(e.currentTarget);
+					setDropHint(null);
+				}}
+			>
+				{visible.map(({ ref, depth, node: n }, i) => {
+					const key = refKey(ref);
+					const selected = isSelected(ref);
 					const shared = ref.scope === 'stage' && !openIsStage && canStage;
+					const isParent = rows[rows.findIndex((r) => refKey(r.ref) === key) + 1]?.depth! > depth;
+					const open = !collapsed.has(key);
 					return (
 						<li
-							key={refKey(ref)}
+							key={key}
 							role="treeitem"
 							aria-selected={selected}
+							aria-level={depth + 1}
+							aria-expanded={isParent ? open : undefined}
 							className={cx(selected && styles.selected, shared && styles.shared)}
 							style={{ paddingInlineStart: 8 + depth * 16 }}
-							tabIndex={0}
+							// One row is in the tab order: the selected one, or the first when nothing is selected.
+							tabIndex={selected || (selectedAt < 0 && i === 0) ? 0 : -1}
 							data-scope={ref.scope}
-							onClick={() => select(ref)}
-							onKeyDown={(e) => {
-								if (e.key === 'Enter') select(ref);
+							data-key={key}
+							draggable={ref.path.length > 0}
+							onClick={() => edit.select(ref)}
+							onDragStart={(e) => {
+								e.stopPropagation();
+								beginDrag(e, { type: 'node', key });
+								e.currentTarget.setAttribute('data-dragging', 'true');
 							}}
+							onDragEnd={() => {
+								endDrag();
+								clear(listRef.current);
+								setDropHint(null);
+							}}
+							onDragOver={(e) => rowDrop(e, key, false)}
+							onDrop={(e) => rowDrop(e, key, true)}
 						>
+							<span
+								className={styles.twisty}
+								aria-hidden="true"
+								title={
+									isParent
+										? open
+											? t('tree.collapse', { node: nodeName(n) })
+											: t('tree.expand', { node: nodeName(n) })
+										: undefined
+								}
+								onClick={(e) => {
+									if (!isParent) return;
+									e.stopPropagation();
+									toggle(key, !open);
+								}}
+							>
+								{isParent ? (open ? '▾' : '▸') : ''}
+							</span>
 							<span className={styles.kind}>{describeNode(n)}</span>
 							{shared ? (
 								<span className={cx(ui.chip, styles.scopeChip)} title={t('layouts.scopeStageHint')}>
@@ -74,108 +259,38 @@ export function Tree() {
 					);
 				})}
 			</ul>
-			<div className={styles.palette}>
-				<label className={ui.field}>
-					<span className={ui.fieldLabel}>{t('layouts.kindToAdd')}</span>
-					<select
-						aria-label={t('layouts.kindToAdd')}
-						value={addId}
-						onChange={(e) => {
-							setAddId(e.target.value);
-							setScopeChoice(null);
-						}}
-					>
-						{GROUPS.map((g) => (
-							<optgroup key={g.id} label={g.label()}>
-								{PALETTE.filter((p) => p.group === g.id).map((p) => (
-									<option key={p.id} value={p.id}>
-										{p.label()}
-									</option>
-								))}
-							</optgroup>
-						))}
-					</select>
-				</label>
-				<p className={cx(text.dim, text.small)} data-testid="palette-hint">
-					{item.hint()}
-				</p>
-				{canStage ? (
-					<div role="radiogroup" aria-label={t('layouts.addTo')} className={styles.scopePick}>
-						{(['page', 'stage'] as const).map((sc) => (
-							<label key={sc} className={ui.check}>
-								<input
-									type="radio"
-									name="add-scope"
-									checked={target === sc}
-									onChange={() => setScopeChoice(sc)}
-								/>
-								{sc === 'page' ? t('layouts.addToPage') : t('layouts.addToStage')}
-							</label>
-						))}
-					</div>
-				) : null}
-			</div>
+			<p className={cx(text.dim, text.small)} id="tree-help">
+				{t('dnd.help')}
+			</p>
 			<div className={ui.toolbar}>
 				<button
 					type="button"
-					className={ui.btn}
-					disabled={!targetLayout}
-					onClick={() => {
-						if (!targetLayout) return;
-						// Inside the selection when it is in the layout being added to, else at that layout's root.
-						const at = targetLayout === active ? layoutPath : [];
-						const r = insertNodes(targetLayout, at, item.build());
-						select({ scope: targetLayout === stage ? 'stage' : 'page', path: r.path });
-						save(
-							r.layout,
-							t('history.addNode', { kind: item.label().toLowerCase(), id: targetLayout.id }),
-						);
-					}}
-				>
-					{t('layouts.addChild')}
-				</button>
-				<button
-					type="button"
 					className={cx(ui.btn, ui.ghost)}
-					disabled={layoutPath.length === 0}
+					disabled={edit.selected.path.length === 0}
 					aria-label={t('layouts.moveUp')}
-					onClick={() => {
-						if (!active) return;
-						const r = moveNode(active, layoutPath, -1);
-						select({ scope: activeScope, path: r.path });
-						save(r.layout, t('history.moveNode', { id: active.id }));
-					}}
+					onClick={() => void edit.step('up')}
 				>
 					↑
 				</button>
 				<button
 					type="button"
 					className={cx(ui.btn, ui.ghost)}
-					disabled={layoutPath.length === 0}
+					disabled={edit.selected.path.length === 0}
 					aria-label={t('layouts.moveDown')}
-					onClick={() => {
-						if (!active) return;
-						const r = moveNode(active, layoutPath, 1);
-						select({ scope: activeScope, path: r.path });
-						save(r.layout, t('history.moveNode', { id: active.id }));
-					}}
+					onClick={() => void edit.step('down')}
 				>
 					↓
 				</button>
 				<button
 					type="button"
 					className={cx(ui.btn, ui.danger)}
-					disabled={layoutPath.length === 0 || node?.kind === 'slot'}
-					onClick={() => {
-						if (!active) return;
-						const p = layoutPath;
-						select({ scope: activeScope, path: p.slice(0, -1) });
-						save(removeNode(active, p), t('history.removeNode', { id: active.id }));
-					}}
+					disabled={edit.selected.path.length === 0 || edit.selectedNode?.kind === 'slot'}
+					onClick={() => void edit.remove()}
 				>
 					{t('layouts.remove')}
 				</button>
 			</div>
+			<InsertPanel searchRef={searchRef} />
 		</div>
 	);
 }

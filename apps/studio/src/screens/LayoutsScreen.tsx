@@ -13,6 +13,7 @@ import ui from '../ui/ui.module.css';
 import styles from './LayoutsScreen.module.css';
 import { Inspector } from './layouts/Inspector';
 import { PreviewPane } from './layouts/PreviewPane';
+import { useDropHint } from './layouts/dropHint';
 import { Tree } from './layouts/Tree';
 
 /** The project's layouts in the backend's order: the flow's step order within each group. */
@@ -95,6 +96,26 @@ function LayoutPicker() {
 	);
 }
 
+/** Why the drop under the pointer is refused, while a drag is over a node that refuses it. */
+function DropHint() {
+	const hint = useDropHint();
+	// The slot keeps its height, so the layout under the pointer does not jump while a drag is over a node.
+	return (
+		<div className={styles.dropHintSlot}>
+			{hint ? (
+				<p
+					className={styles.dropHint}
+					role="status"
+					aria-label={t('dnd.hintLabel')}
+					data-testid="drop-hint"
+				>
+					{hint}
+				</p>
+			) : null}
+		</div>
+	);
+}
+
 export function LayoutsScreen() {
 	const layout = useProject((s) => s.layout);
 	const schema = useProject((s) => s.nodeSchema);
@@ -115,6 +136,7 @@ export function LayoutsScreen() {
 				</div>
 			</div>
 			<LayoutPicker />
+			<DropHint />
 			<div className={styles.layoutGrid}>
 				<section className={ui.card} aria-label={t('layouts.nodeTree')}>
 					<Tree />

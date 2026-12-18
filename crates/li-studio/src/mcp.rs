@@ -18,6 +18,7 @@ use serde_json::{Map, Value, json};
 
 use crate::error::{ErrorKind, StudioError};
 use crate::history::Source;
+use crate::layout_move::Placement;
 use crate::studio::Studio;
 use crate::tui::{TuiFrame, TuiKey, TuiOutcome};
 
@@ -25,6 +26,17 @@ const PROTOCOL_VERSION: &str = "2025-03-26";
 
 fn schema(props: Value, required: &[&str]) -> Value {
 	json!({"type": "object", "properties": props, "required": required})
+}
+
+/// The tools behind the Layouts screen's drag, keys and insert palette (their own list, for the macro's depth).
+fn layout_edit_tools() -> Vec<Value> {
+	let id = json!({"type": "string"});
+	let label = json!({"type": "string", "description": "Name shown in the undo history."});
+	let path = json!({"type": "array", "items": {"type": "integer", "minimum": 0}, "description": "Child indexes from the layout's root; [] is the root."});
+	vec![
+		json!({"name": "move_node", "description": "Move the node at `path` of layout `id` to `target` by `placement` (`inside` as the last child, `before` or `after` as a sibling). Checked against the node schema: the root does not move, a node does not go into itself and a container takes only the kinds the schema lists; a refused move says why and changes nothing. One undo entry. Returns the layout and the node's new `path`.", "inputSchema": schema(json!({"id": id, "path": path, "target": path, "placement": {"type": "string", "enum": ["inside", "before", "after"]}, "label": label}), &["id", "path", "target", "placement"])}),
+		json!({"name": "insert_node", "description": "Insert `nodes` into layout `id` at `target` by `placement` (`inside`, `before`, `after`, or `auto`: inside the target when it accepts them all, otherwise just after it). Checked against the node schema like move_node. One undo entry. Returns the layout and the first new node's `path`.", "inputSchema": schema(json!({"id": id, "target": path, "placement": {"type": "string", "enum": ["inside", "before", "after", "auto"]}, "nodes": {"type": "array", "items": {"type": "object"}}, "label": label}), &["id", "target", "placement", "nodes"])}),
+	]
 }
 
 /// The tools the Layouts inspector's pickers read (its own list, so the main one stays within the macro's depth).
@@ -107,6 +119,7 @@ pub fn tool_list() -> Value {
 		list.extend(inspector_tools());
 		// Components, targets and staged files.
 		list.extend(crate::mcp_authoring::tools());
+		list.extend(layout_edit_tools());
 	}
 	tools
 }
@@ -379,6 +392,34 @@ pub fn call_tool(studio: &Studio, name: &str, args: &Value) -> Result<Value, Stu
 		"get_node_schema" => to_value(&studio.get_node_schema()),
 		"get_layout_choice" => {
 			to_value(&studio.get_layout_choice(str_arg(args, "target")?, str_arg(args, "name")?)?)
+		}
+		"move_node" => {
+			let id = str_arg(args, "id")?;
+			let path: Vec<usize> = parse(args.get("path").unwrap_or(&Value::Null), "path")?;
+			let target: Vec<usize> = parse(args.get("target").unwrap_or(&Value::Null), "target")?;
+			let label = label(format!("Agent: move a node of layout `{id}`"));
+			to_value(&studio.move_node(
+				id,
+				&path,
+				&target,
+				Placement::parse(str_arg(args, "placement")?)?,
+				&label,
+				Source::Mcp,
+			)?)
+		}
+		"insert_node" => {
+			let id = str_arg(args, "id")?;
+			let target: Vec<usize> = parse(args.get("target").unwrap_or(&Value::Null), "target")?;
+			let nodes: Vec<Node> = parse(args.get("nodes").unwrap_or(&Value::Null), "nodes")?;
+			let label = label(format!("Agent: insert into layout `{id}`"));
+			to_value(&studio.insert_node(
+				id,
+				&target,
+				Placement::parse(str_arg(args, "placement")?)?,
+				nodes,
+				&label,
+				Source::Mcp,
+			)?)
 		}
 		"list_pickable_files" => to_value(&studio.list_pickable_files(str_arg(args, "kind")?)?),
 		"list_art_presets" => to_value(&studio.list_art_presets()),
@@ -1051,7 +1092,9 @@ mod tests {
 				"stage_cancel",
 				"list_staged",
 				"unstage_files",
-				"refresh_staged"
+				"refresh_staged",
+				"move_node",
+				"insert_node",
 			]
 		);
 	}
@@ -1209,6 +1252,32 @@ mod tests {
 		)
 		.unwrap();
 		assert_eq!(init["result"]["protocolVersion"], PROTOCOL_VERSION);
+	}
+
+	#[test]
+	fn an_agent_moves_and_inserts_nodes_and_a_refusal_says_why() {
+		let (_d, s, _r) = open_example("neutral");
+		let (err, ins) = call(
+			&s,
+			"insert_node",
+			json!({"id": "welcome", "target": [], "placement": "auto", "nodes": [{"kind": "text", "props": {"text": "Hi"}}]}),
+		);
+		assert!(!err, "{ins}");
+		let at = ins["path"].clone();
+		let (err, moved) = call(
+			&s,
+			"move_node",
+			json!({"id": "welcome", "path": at, "target": [0], "placement": "before"}),
+		);
+		assert!(!err, "{moved}");
+		assert_eq!(moved["path"], json!([0]));
+		let (err, no) = call(
+			&s,
+			"move_node",
+			json!({"id": "welcome", "path": [0], "target": [0], "placement": "inside"}),
+		);
+		assert!(err);
+		assert!(no.to_string().contains("into itself"), "{no}");
 	}
 
 	#[test]

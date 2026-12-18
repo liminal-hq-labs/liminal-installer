@@ -9,7 +9,6 @@ import {
 	describeNode,
 	flattenTree,
 	getNode,
-	moveNode,
 	parsePropValue,
 	propToText,
 	removeNode,
@@ -55,13 +54,6 @@ describe('tree edits', () => {
 	it('removes nodes but never the root', () => {
 		expect(getNode(removeNode(layout(), [0]).root, [0])!.kind).toBe('button');
 		expect(removeNode(layout(), [])).toEqual(layout());
-	});
-
-	it('moves nodes among siblings and stops at the ends', () => {
-		const down = moveNode(layout(), [0], 1);
-		expect(down.path).toEqual([1]);
-		expect(getNode(down.layout.root, [0])!.kind).toBe('button');
-		expect(moveNode(layout(), [0], -1).path).toEqual([0]);
 	});
 
 	it('describes nodes and flattens the tree in order', () => {

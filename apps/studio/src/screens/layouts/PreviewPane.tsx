@@ -37,6 +37,7 @@ import { cx } from '../../ui/cx';
 import text from '../../ui/text.module.css';
 import ui from '../../ui/ui.module.css';
 import styles from '../LayoutsScreen.module.css';
+import { useLayoutEdit } from './useLayoutEdit';
 import { useScreenParts } from './useScreenParts';
 
 /** The preview of the open layout, composed with its theme's stage. */
@@ -46,6 +47,7 @@ export function PreviewPane({ layout }: { layout: Layout }) {
 	const layoutId = useProject((s) => s.layoutId);
 	const layoutRenderer = useProject((s) => s.layoutRenderer);
 	const { stage, step } = useScreenParts();
+	const { editLayer } = useLayoutEdit();
 	const selected = useProject((s) => s.layoutPath);
 	const scope = useProject((s) => s.layoutScope);
 	// A theme's own layout is previewed by a renderer that theme supports. With no choice made, or one the
@@ -98,6 +100,7 @@ export function PreviewPane({ layout }: { layout: Layout }) {
 					: {
 							interact: {
 								mode: 'edit' as const,
+								edit: editLayer,
 								selected: refKey({
 									scope: isStageId(layoutId) ? 'stage' : scope,
 									path: selected,

@@ -3,6 +3,7 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+import type { HTMLAttributes } from 'react';
 import type { LayoutNode } from './types';
 
 /** The six looks the Studio draws. The renderer and theme pick one. */
@@ -79,6 +80,12 @@ const SAMPLE_LISTS: Record<string, Option[]> = {
 	],
 };
 
+/** What the edit layer (`editLayer.tsx`, used only by editors) adds to the preview: handlers for the stage and attributes for each node. */
+export interface EditHooks {
+	rootProps?: HTMLAttributes<HTMLDivElement>;
+	nodeProps?: (key: string) => Record<string, string>;
+}
+
 /** What the preview lets a person do. In `edit` a click selects a node; in `run` the controls work. */
 export interface Interact {
 	mode: 'edit' | 'run';
@@ -89,6 +96,8 @@ export interface Interact {
 	onAction?: (action: string) => void;
 	/** Whether a node is switched off, such as a Next whose `enabled_when` does not hold; only buttons read it. */
 	isDisabled?: (node: LayoutNode) => boolean;
+	/** Drag, drop and Alt+click in `edit` mode, from `createEditLayer`. */
+	edit?: EditHooks;
 }
 
 /** Readings that override the page's meters and billboard while a preview plays. */

@@ -15,7 +15,7 @@ import { formatLua } from '../editor/format';
 import { t, tn } from '../i18n/messages';
 import { errorMessage, isStudioError, type Api } from '../lib/api';
 import type { Settings } from '../lib/settings';
-import type { Flow, Layout, TreeDiskLink } from '../lib/types';
+import type { Flow, Layout, LayoutNode, NodeEdit, Placement, TreeDiskLink } from '../lib/types';
 import type { TerminalView } from '../preview/TerminalPreview';
 import { EMPTY_WALK_SCENARIO, createPreviewStore, type PreviewStore } from './preview';
 import { createInstallTrees, type InstallTrees } from './installTree';
@@ -109,6 +109,22 @@ export interface Studio {
 	saveFlow(flow: Flow, label: string): Promise<void>;
 	loadLayout(id: string): Promise<void>;
 	saveLayout(layout: Layout, label: string): Promise<void>;
+	/** Moves a node of a layout (the open page or its stage) by the backend's rules; one undo entry. Resolves to the node's new path. */
+	moveNode(
+		layoutId: string,
+		path: number[],
+		target: number[],
+		placement: Placement,
+		label: string,
+	): Promise<number[]>;
+	/** Inserts nodes into a layout by the backend's rules; one undo entry. Resolves to the first new node's path. */
+	insertNodes(
+		layoutId: string,
+		target: number[],
+		placement: Placement,
+		nodes: LayoutNode[],
+		label: string,
+	): Promise<number[]>;
 	runPreview(target: string): Promise<void>;
 	/** Removes a medium after the person confirms it in a window of its own. True when it was removed. */
 	removeMedia(id: string): Promise<boolean>;
@@ -154,6 +170,15 @@ export function createStudio(options: StudioOptions): Studio {
 	const p = () => project.getState();
 	const pv = () => preview.getState();
 	const sc = () => script.getState();
+	/** Keeps a saved layout: a stage is saved from the page that shows it, so the open layout stays the page. */
+	const keepLayout = (saved: Layout) => {
+		if (saved.id !== p().layoutId && isStageId(saved.id)) project.setState({ stageLayout: saved });
+		else project.setState({ layout: saved });
+	};
+	const keepEdit = (done: NodeEdit): number[] => {
+		keepLayout(done.layout);
+		return done.path;
+	};
 	const settings = () => chrome.get().settings;
 
 	// ---- chrome sync: the menus and the title follow the stores and the route.
@@ -627,12 +652,12 @@ export function createStudio(options: StudioOptions): Studio {
 		},
 		loadLayout,
 		saveLayout: async (layout, label) => {
-			const saved = await api.setLayout(layout.id, layout, label);
-			// A stage is saved from the page that shows it; the open layout stays the page.
-			if (layout.id !== p().layoutId && isStageId(layout.id))
-				project.setState({ stageLayout: saved });
-			else project.setState({ layout: saved });
+			keepLayout(await api.setLayout(layout.id, layout, label));
 		},
+		moveNode: async (layoutId, path, target, placement, label) =>
+			keepEdit(await api.moveNode(layoutId, path, target, placement, label)),
+		insertNodes: async (layoutId, target, placement, nodes, label) =>
+			keepEdit(await api.insertNode(layoutId, target, placement, nodes, label)),
 		runPreview,
 		removeMedia: async (id) => {
 			const found = media.store.getState().items.find((m) => m.id === id);

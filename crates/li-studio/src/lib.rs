@@ -23,6 +23,7 @@ pub mod history;
 pub mod inspector;
 pub mod install_tree;
 pub mod layout_checks;
+pub mod layout_move;
 pub mod layouts;
 pub mod mcp;
 pub mod mcp_authoring;
@@ -64,6 +65,7 @@ pub use install_tree::{
 	InstallTree, TreeChange, TreeComponent, TreeDiskLink, TreeDropped, TreeEntry, TreeEntryKind,
 	TreeRegKind, TreeRegistration, TreeRoot, TreeSource, TreeTotals,
 };
+pub use layout_move::{NodeEdit, Placement};
 pub use layouts::{BindOrigin, BindSuggestion, LayoutEntry};
 pub use li_build::{JobProgress, OutputSpec, TargetKind};
 pub use li_script::check::Diagnostic as ScriptDiagnostic;

@@ -1477,6 +1477,26 @@
 .pvEditing [data-node-path][data-selected][data-hover] {
 	outline-style: solid;
 }
+/* Dragging: where a drop would land, and a node that refuses it. */
+.pvEditing [data-node-path][data-dragging] {
+	opacity: 0.45;
+}
+.pvEditing [data-node-path][data-drop='before'] {
+	box-shadow: 0 -4px 0 0 #2d8cff;
+}
+.pvEditing [data-node-path][data-drop='after'] {
+	box-shadow: 0 4px 0 0 #2d8cff;
+}
+.pvEditing [data-node-path][data-drop='inside'] {
+	outline: 3px dashed #2d8cff;
+	outline-offset: -3px;
+	background-image: linear-gradient(rgb(45 140 255 / 14%), rgb(45 140 255 / 14%));
+}
+.pvEditing [data-node-path][data-drop='refused'] {
+	outline: 3px dashed #d83a3a;
+	outline-offset: -3px;
+	cursor: not-allowed;
+}
 /* Running: the controls answer. */
 .pv[data-mode='run'] .pvChoice,
 .pv[data-mode='run'] .pvButton {

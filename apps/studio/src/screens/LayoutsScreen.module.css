@@ -113,3 +113,107 @@
 	cursor: pointer;
 	font-weight: 600;
 }
+
+/* The tree's drag targets and the insert panel. */
+.tree li[data-drop='before'] {
+	box-shadow: 0 -2px 0 0 var(--lis-accent);
+}
+.tree li[data-drop='after'] {
+	box-shadow: 0 2px 0 0 var(--lis-accent);
+}
+.tree li[data-drop='inside'] {
+	outline: 2px dashed var(--lis-accent);
+	outline-offset: -2px;
+	background: var(--lis-accent-soft);
+}
+.tree li[data-drop='refused'] {
+	outline: 2px dashed var(--lis-danger, #d83a3a);
+	outline-offset: -2px;
+	cursor: not-allowed;
+}
+.tree li[data-dragging] {
+	opacity: 0.45;
+}
+.tree li:focus-visible {
+	outline: 2px solid var(--lis-accent);
+	outline-offset: -2px;
+}
+.twisty {
+	inline-size: 14px;
+	flex: none;
+	text-align: center;
+	cursor: pointer;
+	color: var(--lis-text-muted, inherit);
+}
+.dropHintSlot {
+	min-block-size: 2.4rem;
+	margin: 4px 0;
+}
+.dropHint {
+	margin: 0;
+	padding: 4px 8px;
+	border-radius: var(--lis-radius-sm);
+	border: 1px solid var(--lis-danger, #d83a3a);
+	background: color-mix(in srgb, var(--lis-danger, #d83a3a) 10%, transparent);
+	font-size: 0.85rem;
+}
+.groupHead {
+	margin: 8px 0 4px;
+	font-size: 0.8rem;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+.insertList {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+.insertScroll {
+	max-height: 46vh;
+	overflow: auto;
+}
+.insertItem {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	inline-size: 100%;
+	padding: 4px;
+	text-align: start;
+	border: 1px solid var(--lis-border, #8884);
+	border-radius: var(--lis-radius-sm);
+	background: transparent;
+	color: inherit;
+	cursor: grab;
+}
+.insertItem:hover,
+.insertItem:focus-visible {
+	background: var(--lis-bg-hover);
+	border-color: var(--lis-accent);
+}
+.insertText {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+.drawing {
+	flex: none;
+	inline-size: 120px;
+	block-size: 76px;
+	overflow: hidden;
+	border-radius: var(--lis-radius-sm);
+	background: var(--lis-bg-hover);
+	pointer-events: none;
+	position: relative;
+}
+.drawing > * {
+	/* The window sits towards the top left of the stage in the classic looks; zoom in on its content so a small item can be told apart. */
+	transform: scale(1.6);
+	transform-origin: 50% 40%;
+}
+.drawing:is([data-look='dos'], [data-look='win31'], [data-look='win95']) > * {
+	transform: scale(2.2);
+	transform-origin: 34% 13%;
+}

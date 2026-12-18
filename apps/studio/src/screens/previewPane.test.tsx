@@ -157,7 +157,12 @@ describe('the Layouts preview', () => {
 		const select = rendererSelect(root);
 		expect(select.value).toBe('win16');
 		expect([...select.options].map((o) => o.value)).toEqual(['win16', 'win32-classic']);
-		expect(root.querySelector('[data-look]')?.getAttribute('data-look')).toBe('win31');
+		expect(
+			root
+				.querySelector('[aria-label="Live preview"]')!
+				.querySelector('[data-look]')
+				?.getAttribute('data-look'),
+		).toBe('win31');
 	});
 
 	it('goes back to the first target’s renderer when another project is opened', async () => {
@@ -182,7 +187,9 @@ describe('the Layouts preview', () => {
 		const { root, asked } = await boot();
 		await settle();
 		expect(asked).toContain('welcome');
-		const preview = root.querySelector('[data-look="win31"]')!;
+		const preview = root
+			.querySelector('[aria-label="Live preview"]')!
+			.querySelector('[data-look="win31"]')!;
 		expect(preview.textContent).toContain('Classic welcome');
 		expect(preview.textContent).not.toContain('Shared welcome');
 		expect(root.querySelector('[data-testid="drawn-elsewhere"]')?.textContent).toContain(
@@ -193,7 +200,9 @@ describe('the Layouts preview', () => {
 	it('names the project’s product in the preview instead of a sample one', async () => {
 		const { root } = await boot();
 		await settle();
-		const text = root.querySelector('[data-look="win31"]')!.textContent!;
+		const text = root
+			.querySelector('[aria-label="Live preview"]')!
+			.querySelector('[data-look="win31"]')!.textContent!;
 		expect(text).toContain('Welcome to Lieutenant Fizz');
 		expect(text).not.toContain('Sample Product');
 	});

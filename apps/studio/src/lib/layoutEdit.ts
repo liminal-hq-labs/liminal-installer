@@ -116,30 +116,6 @@ export function addChild(
 	return { layout: out, path: added };
 }
 
-const CONTAINERS = new Set(['window', 'backdrop', 'dialog', 'stack', 'grid']);
-
-/**
- * Inserts `nodes` at the selected node: inside it when it holds children, otherwise just after it.
- * Returns the layout and the path of the first node added.
- */
-export function insertNodes(
-	layout: Layout,
-	path: NodePath,
-	nodes: LayoutNode[],
-): { layout: Layout; path: NodePath } {
-	const target = getNode(layout.root, path);
-	const inside = !target || CONTAINERS.has(target.kind) || path.length === 0;
-	const parent = inside ? path : path.slice(0, -1);
-	let added: NodePath = path;
-	const out = editNode(layout, parent, (node) => {
-		const kids = (node.children ??= []);
-		const at = inside ? kids.length : path[path.length - 1]! + 1;
-		kids.splice(at, 0, ...clone(nodes));
-		added = [...parent, at];
-	});
-	return { layout: out, path: added };
-}
-
 /** Removes the node at `path`. The root cannot be removed. */
 export function removeNode(layout: Layout, path: NodePath): Layout {
 	if (path.length === 0) return layout;
@@ -149,27 +125,6 @@ export function removeNode(layout: Layout, path: NodePath): Layout {
 		node.children?.splice(index, 1);
 		if (node.children?.length === 0) delete node.children;
 	});
-}
-
-/** Moves a node among its siblings; returns the layout and the node's new path. */
-export function moveNode(
-	layout: Layout,
-	path: NodePath,
-	delta: -1 | 1,
-): { layout: Layout; path: NodePath } {
-	if (path.length === 0) return { layout, path };
-	const parent = path.slice(0, -1);
-	const from = path[path.length - 1]!;
-	const to = from + delta;
-	let moved = path;
-	const out = editNode(layout, parent, (node) => {
-		const kids = node.children;
-		if (!kids || to < 0 || to >= kids.length) return;
-		const [item] = kids.splice(from, 1);
-		kids.splice(to, 0, item!);
-		moved = [...parent, to];
-	});
-	return { layout: out, path: moved };
 }
 
 export function hasOverride(node: LayoutNode, renderer: string): boolean {

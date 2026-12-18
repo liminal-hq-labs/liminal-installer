@@ -11,6 +11,7 @@
 	],
 	"exports": {
 		".": "./src/index.ts",
+		"./edit": "./src/editLayer.tsx",
 		"./scripts/jsx-literals": "./scripts/jsx-literals.ts",
 		"./package.json": "./package.json"
 	},

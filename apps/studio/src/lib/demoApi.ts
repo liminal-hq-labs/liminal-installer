@@ -16,7 +16,7 @@ import {
 	demoPageTemplates,
 	demoRows,
 } from './demoFlow';
-import { demoListBinds, demoListLayouts } from './demoLayouts';
+import { demoInsertNode, demoListBinds, demoListLayouts, demoMoveNode } from './demoLayouts';
 import {
 	demoArtPresets,
 	demoCheckProp,
@@ -375,6 +375,20 @@ export function demoApi(): Api {
 		setLayout: async (id, layout, label) => {
 			edit({ type: 'layout', id }, JSON.stringify(layout), label);
 			return layout;
+		},
+		moveNode: async (id, path, target, placement, label) => {
+			const layout = layouts.get(id);
+			if (!layout) throw new Error(`layout "${id}" not found`);
+			const done = demoMoveNode(NODE_SCHEMA, layout, path, target, placement);
+			edit({ type: 'layout', id }, JSON.stringify(done.layout), label);
+			return done;
+		},
+		insertNode: async (id, target, placement, nodes, label) => {
+			const layout = layouts.get(id);
+			if (!layout) throw new Error(`layout "${id}" not found`);
+			const done = demoInsertNode(NODE_SCHEMA, layout, target, placement, nodes);
+			edit({ type: 'layout', id }, JSON.stringify(done.layout), label);
+			return done;
 		},
 		readScript: async (path) => {
 			const s = scripts.get(path);

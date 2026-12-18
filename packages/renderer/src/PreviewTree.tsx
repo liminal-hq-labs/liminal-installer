@@ -54,6 +54,7 @@ function at(cx: Ctx, node: LayoutNode | null | undefined): Record<string, string
 	return {
 		'data-node-path': key,
 		...(cx.interact?.selected === key ? { 'data-selected': 'true' } : {}),
+		...(cx.interact?.mode === 'edit' ? cx.interact.edit?.nodeProps?.(key) : undefined),
 	};
 }
 
@@ -1169,6 +1170,7 @@ export function PreviewTree({ root, options: o }: { root: LayoutNode; options: R
 				data-look={look}
 				data-scheme={o.scheme ?? 'system'}
 				data-mode={o.interact?.mode}
+				{...(editing ? o.interact?.edit?.rootProps : undefined)}
 				onClick={
 					editing
 						? (e) => {
