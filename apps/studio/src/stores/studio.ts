@@ -15,7 +15,15 @@ import { formatLua } from '../editor/format';
 import { t, tn } from '../i18n/messages';
 import { errorMessage, isStudioError, type Api } from '../lib/api';
 import type { Settings } from '../lib/settings';
-import type { Flow, Layout, LayoutNode, NodeEdit, Placement, TreeDiskLink } from '../lib/types';
+import type {
+	Flow,
+	Layout,
+	LayoutNode,
+	NodeEdit,
+	Placement,
+	PreviewEvent,
+	TreeDiskLink,
+} from '../lib/types';
 import type { TerminalView } from '../preview/TerminalPreview';
 import { EMPTY_WALK_SCENARIO, createPreviewStore, type PreviewStore } from './preview';
 import { createBuilds, type Builds } from './build';
@@ -381,6 +389,8 @@ export function createStudio(options: StudioOptions): Studio {
 		preview.setState({ previewTarget: target });
 		const result = await api.runPreview(target);
 		preview.setState({
+			previewUpdating: false,
+			previewError: null,
 			preview: result,
 			previewStep: Math.max(
 				0,
@@ -562,13 +572,33 @@ export function createStudio(options: StudioOptions): Studio {
 		actions[id] = () => goTo(route);
 
 	// ---- the backend's change events and the settings that change what is on screen
-	let autoRunTimer: ReturnType<typeof setTimeout> | undefined;
-	function scheduleAutoRun(): void {
-		clearTimeout(autoRunTimer);
-		autoRunTimer = setTimeout(() => {
-			if (!p().summary || !pv().previewTarget || !settings().previewAutoRun) return;
-			void run(() => runPreview(pv().previewTarget));
-		}, 250);
+	/**
+	 * Shows what the backend's rerun of the dry run says (D166): the change event names the target it will
+	 * rerun, and the preview event brings the result. A failed rerun keeps the last good preview and says why.
+	 */
+	function showRerun(event: PreviewEvent): void {
+		if (event.target !== pv().previewTarget) return;
+		if (event.outcome === 'done' && event.preview) {
+			const shown = pv().previewStep;
+			const steps = event.preview.steps;
+			const keep = steps[shown] && !steps[shown].skipped;
+			preview.setState({
+				preview: event.preview,
+				previewStep: keep
+					? shown
+					: Math.max(
+							0,
+							steps.findIndex((x) => !x.skipped),
+						),
+				previewUpdating: false,
+				previewError: null,
+			});
+		} else {
+			preview.setState({
+				previewUpdating: false,
+				previewError: event.error?.message ?? '',
+			});
+		}
 	}
 
 	async function start(): Promise<void> {
@@ -587,14 +617,13 @@ export function createStudio(options: StudioOptions): Studio {
 					});
 				if (event.source === 'mcp')
 					toasts.show(t('toast.agent', { label: event.label }), false, 4000);
-				if (
-					settings().previewAutoRun &&
-					(event.doc?.type === 'flow' || event.doc?.type === 'layout')
-				)
-					scheduleAutoRun();
 			});
+			if (event.preview_rerun && event.preview_rerun === pv().previewTarget)
+				preview.setState({ previewUpdating: true });
 		});
 		disposers.push(off);
+		// A backend that cannot say how a rerun ended (a test double) leaves the preview as the person ran it.
+		await (async () => disposers.push(await api.onPreview(showRerun)))().catch(() => undefined);
 		// A backend that cannot build (a test double) leaves the panel empty.
 		await builds.init().catch(() => undefined);
 		disposers.push(() => builds.dispose());
@@ -762,7 +791,6 @@ export function createStudio(options: StudioOptions): Studio {
 		}),
 		start,
 		dispose() {
-			clearTimeout(autoRunTimer);
 			for (const d of disposers.splice(0)) d();
 		},
 	};

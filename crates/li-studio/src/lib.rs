@@ -25,6 +25,7 @@ pub mod install_tree;
 pub mod layout_checks;
 pub mod layout_move;
 pub mod layouts;
+pub mod live_preview;
 pub mod mcp;
 pub mod mcp_authoring;
 pub mod media;
@@ -70,6 +71,7 @@ pub use layout_move::{NodeEdit, Placement};
 pub use layouts::{BindOrigin, BindSuggestion, LayoutEntry};
 pub use li_build::{JobProgress, OutputSpec, TargetKind};
 pub use li_script::check::Diagnostic as ScriptDiagnostic;
+pub use live_preview::{PreviewEvent, PreviewOutcome};
 pub use mock::MockBackend;
 pub use project::{Doc, DocKey, Project};
 pub use realrender::{

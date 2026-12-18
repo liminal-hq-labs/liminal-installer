@@ -254,13 +254,10 @@ describe('the Layouts screen', () => {
 });
 
 describe('the Dry-run screen', () => {
-	it('runs a preview for the target, steps through its screens and lists the plan', async () => {
+	it('runs a preview for the target on the first visit, steps through its screens and lists the plan', async () => {
 		const { root, go } = await boot();
 		await go('preview');
-		expect(root.textContent).toContain('Run a preview to see the plan');
-		await act(async () => {
-			[...root.querySelectorAll('button')].find((b) => b.textContent === 'Run preview')!.click();
-		});
+		// The first visit runs the preview with no click.
 		expect(root.querySelector('[aria-label="Steps"]')?.textContent).toContain('welcome');
 		expect(root.querySelector('[data-look="dos"]')).not.toBeNull();
 		expect(root.textContent).toContain('Plan · 1 operations');

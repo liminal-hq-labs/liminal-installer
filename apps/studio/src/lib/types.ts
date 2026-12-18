@@ -38,6 +38,8 @@ export type { Layout } from '@liminal-hq/installer-protocol/generated/Layout';
 export type { McpInfo } from '@liminal-hq/installer-protocol/generated/McpInfo';
 export type { Operation } from '@liminal-hq/installer-protocol/generated/Operation';
 export type { Plan } from '@liminal-hq/installer-protocol/generated/Plan';
+export type { PreviewEvent } from '@liminal-hq/installer-protocol/generated/PreviewEvent';
+export type { PreviewOutcome } from '@liminal-hq/installer-protocol/generated/PreviewOutcome';
 export type { Preview } from '@liminal-hq/installer-protocol/generated/Preview';
 export type { PreviewProduct } from '@liminal-hq/installer-protocol/generated/PreviewProduct';
 export type { PreviewStep } from '@liminal-hq/installer-protocol/generated/PreviewStep';

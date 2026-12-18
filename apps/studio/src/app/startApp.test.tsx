@@ -165,6 +165,7 @@ function fakeApi(overrides: Partial<Api> = {}): Fake {
 			listeners.add(handler);
 			return () => listeners.delete(handler);
 		},
+		onPreview: async () => () => undefined,
 		pickProject: async () => null,
 		getTauri: async () => tauriViewFixture(),
 		importTauri: async () => {

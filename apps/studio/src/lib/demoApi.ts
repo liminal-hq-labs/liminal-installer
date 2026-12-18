@@ -36,6 +36,7 @@ import { demoTerminal } from './demoTerminal';
 import { demoCompareFlowTargets, demoWalkFlow } from './demoWalk';
 import type {
 	ChangeEvent,
+	PreviewEvent,
 	ConditionCompletion,
 	DocKey,
 	Flow,
@@ -174,6 +175,10 @@ export function demoApi(): Api {
 	let entries: Entry[] = [];
 	let cursor = 0;
 	let preview: Preview | null = null;
+	// The browser demo stands in for the backend's rerun after an edit (D166): the same wait, the same events.
+	let liveTarget: string | null = null;
+	let liveTimer: ReturnType<typeof setTimeout> | undefined;
+	const previewListeners = new Set<(e: PreviewEvent) => void>();
 
 	const tauri = demoTauri();
 	const media = demoMedia();
@@ -213,10 +218,36 @@ export function demoApi(): Api {
 		can_undo: cursor > 0,
 		can_redo: cursor < entries.length,
 	});
-	const emit = (kind: ChangeEvent['kind'], doc: Doc, label: string, source: Source) =>
+	const emit = (kind: ChangeEvent['kind'], doc: Doc, label: string, source: Source) => {
+		const target = liveTarget;
 		listeners.forEach((l) =>
-			l({ kind, doc, label, source, can_undo: cursor > 0, can_redo: cursor < entries.length }),
+			l({
+				kind,
+				doc,
+				label,
+				source,
+				can_undo: cursor > 0,
+				can_redo: cursor < entries.length,
+				...(target ? { preview_rerun: target } : {}),
+			}),
 		);
+		clearTimeout(liveTimer);
+		if (target)
+			liveTimer = setTimeout(() => {
+				const run = () => api.runPreview(target);
+				void run().then(
+					(done) => previewListeners.forEach((l) => l({ target, outcome: 'done', preview: done })),
+					(e) =>
+						previewListeners.forEach((l) =>
+							l({
+								target,
+								outcome: 'failed',
+								error: { kind: 'backend', message: e instanceof Error ? e.message : String(e) },
+							}),
+						),
+				);
+			}, 300);
+	};
 	const edit = (doc: Doc, after: string, label: string, before: string | undefined = read(doc)) => {
 		if (before === after) return;
 		write(doc, after);
@@ -341,7 +372,7 @@ export function demoApi(): Api {
 		};
 	};
 
-	return {
+	const api: Api = {
 		openProject: async () => summary(),
 		projectSummary: async () => summary(),
 		listTargets: async () => targets(),
@@ -434,6 +465,7 @@ export function demoApi(): Api {
 		},
 		checkScriptSyntax: async (source) => demoCheck(source),
 		runPreview: async (target) => {
+			liveTarget = target;
 			const flow = flows.get('install')!;
 			const [targetId = '', renderer = 'canvas'] = target.split(':');
 			const info = targets().find((t) => t.full_id === target);
@@ -619,7 +651,12 @@ export function demoApi(): Api {
 		},
 		pickProject: async () => null,
 		pickTauriConfig: async () => 'src-tauri/tauri.conf.json',
+		onPreview: async (handler) => {
+			previewListeners.add(handler);
+			return () => previewListeners.delete(handler);
+		},
 	};
+	return api;
 }
 
 /**

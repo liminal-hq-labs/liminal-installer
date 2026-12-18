@@ -35,6 +35,11 @@ pub struct ChangeEvent {
 	pub source: Source,
 	pub can_undo: bool,
 	pub can_redo: bool,
+	/// The target whose dry run the Studio now reruns after a short wait (D166); the result comes
+	/// as a preview event. Absent when no preview was asked for or the rerun is off.
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[ts(optional)]
+	pub preview_rerun: Option<String>,
 }
 
 type Listener = Box<dyn Fn(&ChangeEvent) + Send + Sync>;
@@ -56,6 +61,8 @@ pub struct Studio {
 	pub(crate) templates_dir: Mutex<Option<std::path::PathBuf>>,
 	/// Staged-file jobs and where staged files came from (WP-STU-20).
 	pub(crate) staging: crate::staging::StagingState,
+	/// The dry run that follows edits (WP-STU-27).
+	pub(crate) live: crate::live_preview::LivePreview,
 }
 
 #[derive(Debug, Clone, Serialize, ts_rs::TS)]
@@ -150,6 +157,7 @@ impl Studio {
 			listeners: Mutex::new(Vec::new()),
 			templates_dir: Mutex::new(None),
 			staging: crate::staging::StagingState::default(),
+			live: Default::default(),
 		}
 	}
 
@@ -158,7 +166,14 @@ impl Studio {
 		self.listeners.lock().expect("listeners").push(Box::new(f));
 	}
 
-	fn emit(&self, event: ChangeEvent) {
+	fn emit(&self, mut event: ChangeEvent) {
+		// A new project forgets the target; any other change reruns the chosen one after a wait.
+		event.preview_rerun = if event.kind == "open" {
+			self.live.reset();
+			None
+		} else {
+			self.live.changed()
+		};
 		for l in self.listeners.lock().expect("listeners").iter() {
 			l(&event);
 		}
@@ -190,6 +205,7 @@ impl Studio {
 			source: Source::Ui,
 			can_undo: false,
 			can_redo: false,
+			preview_rerun: None,
 		});
 		self.project_summary()
 	}
@@ -432,6 +448,7 @@ impl Studio {
 				source,
 				can_undo: inner.history.can_undo(),
 				can_redo: inner.history.can_redo(),
+				preview_rerun: None,
 			}
 		};
 		self.emit(event);
@@ -460,6 +477,7 @@ impl Studio {
 				source,
 				can_undo: inner.history.can_undo(),
 				can_redo: inner.history.can_redo(),
+				preview_rerun: None,
 			}
 		};
 		self.emit(event);
@@ -628,7 +646,19 @@ impl Studio {
 		let project = inner.project.as_ref().ok_or(StudioError::NoProject)?;
 		let preview = self.backend.run_preview(project, target)?;
 		inner.preview = Some(preview.clone());
+		drop(inner);
+		self.live.choose(target);
 		Ok(preview)
+	}
+
+	/// A copy of the open project, so a long run need not hold the lock edits wait on.
+	pub(crate) fn project_copy(&self) -> Result<Project, StudioError> {
+		self.with_project(|p| Ok(p.clone()))
+	}
+
+	/// Keeps a rerun's preview as the held one, as `run_preview` does.
+	pub(crate) fn keep_preview(&self, preview: Preview) {
+		self.inner.lock().expect("studio").preview = Some(preview);
 	}
 
 	/// Walks the flow `flow` for `scenario` with the engine's own walker.
@@ -743,6 +773,7 @@ impl Studio {
 				source,
 				can_undo: inner.history.can_undo(),
 				can_redo: inner.history.can_redo(),
+				preview_rerun: None,
 			}
 		};
 		self.emit(event);

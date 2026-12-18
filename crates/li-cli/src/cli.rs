@@ -683,6 +683,7 @@ fn serve_mcp(project: &std::path::Path, port: u16) -> CliResult<u8> {
 	use li_studio::{EngineBackend, Studio};
 
 	let studio = Arc::new(Studio::new(Box::new(EngineBackend)));
+	studio.attach_live_preview();
 	studio
 		.open(project)
 		.map_err(|e| CliError::new(format!("cannot open the project: {e}")))?;
