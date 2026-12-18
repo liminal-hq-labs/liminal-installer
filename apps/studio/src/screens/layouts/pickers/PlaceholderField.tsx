@@ -48,6 +48,9 @@ export function PlaceholderField({ spec, ctx, differs, onReset }: Props) {
 	const [active, setActive] = useState(0);
 	const [open, setOpen] = useState(true);
 	const input = useRef<HTMLInputElement>(null);
+	const frame = useRef(0);
+	// A pending caret move must not outlive the field.
+	useEffect(() => () => cancelAnimationFrame(frame.current), []);
 	const { check, save } = useChecked(ctx, draft === '' ? undefined : draft);
 	const brace = open ? openBrace(draft, caret) : null;
 	const matches = brace ? names.filter((n) => n.name.startsWith(brace.query)) : [];
@@ -59,7 +62,8 @@ export function PlaceholderField({ spec, ctx, differs, onReset }: Props) {
 		setDraft(next);
 		setCaret(at);
 		setActive(0);
-		requestAnimationFrame(() => input.current?.setSelectionRange(at, at));
+		cancelAnimationFrame(frame.current);
+		frame.current = requestAnimationFrame(() => input.current?.setSelectionRange(at, at));
 	};
 	const keys = lineKeys(shown, setDraft);
 	return (
