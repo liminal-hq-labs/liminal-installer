@@ -336,6 +336,16 @@ export function demoApi(): Api {
 		listTargets: async () => targets(),
 		listLayouts: async (flow) => demoListLayouts(layouts, flows, flow),
 		listBinds: async (kind) => demoListBinds(layouts, kind),
+		// The demo reads the flows it holds, as the backend reads the project's.
+		getScriptStep: async (script) => {
+			for (const [flowId, flow] of flows) {
+				for (const step of flow.steps) {
+					const [file = '', hook = ''] = (step.on_enter ?? '').split('#');
+					if (file === script) return { flow: flowId, step: step.id, hook };
+				}
+			}
+			return null;
+		},
 		// The demo has no backend, so it serves the schema the bindings test generates from Rust.
 		getNodeSchema: async () => NODE_SCHEMA,
 		listPickableFiles: async (kind) => demoPickableFiles(kind),

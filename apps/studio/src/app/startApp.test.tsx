@@ -112,6 +112,7 @@ function fakeApi(overrides: Partial<Api> = {}): Fake {
 		projectSummary: async () => need(),
 		listTargets: async () => need().targets,
 		listLayouts: async () => [],
+		getScriptStep: async () => null,
 		listBinds: async () => [],
 		getNodeSchema: async () => NODE_SCHEMA,
 		...noInspector,

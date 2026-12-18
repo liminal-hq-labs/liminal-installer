@@ -90,6 +90,11 @@ fn list_binds(state: State<AppState>, kind: String) -> Res<Vec<li_studio::BindSu
 }
 
 #[tauri::command]
+fn get_script_step(state: State<AppState>, script: String) -> Res<Option<li_studio::ScriptStep>> {
+	state.studio.get_script_step(&script)
+}
+
+#[tauri::command]
 fn list_pickable_files(state: State<AppState>, kind: String) -> Res<Vec<li_studio::PickableFile>> {
 	state.studio.list_pickable_files(&kind)
 }
@@ -1038,6 +1043,7 @@ pub fn run() {
 			list_targets,
 			list_layouts,
 			list_binds,
+			get_script_step,
 			get_node_schema,
 			list_pickable_files,
 			list_art_presets,

@@ -63,6 +63,7 @@ pub fn tool_list() -> Value {
 		{"name": "update_layout", "description": "Replace a layout (`layout`), patch it (`patch`), or replace the node at `path` (child indexes) with `node`. With `renderer`, `node` becomes that renderer's override of the node; with `renderer` and no `node`, the override is removed.", "inputSchema": schema(json!({"id": id, "layout": {"type": "object"}, "patch": {"type": "object"}, "path": {"type": "array", "items": {"type": "integer"}}, "renderer": {"type": "string"}, "node": {"type": "object"}, "label": label}), &["id"])},
 		{"name": "list_layouts", "description": "List the project's layouts in the order the flow (default `install`) shows them: id, theme group, file below installer/, the step position (absent when the flow does not use it), whether it is a stage, and the other layouts with the same name.", "inputSchema": schema(json!({"flow": id}), &[])},
 		{"name": "list_binds", "description": "List the binds a layout node of `kind` can take, such as engine.meter.file for a meter or components.selected for a checklist, each with a one-line description. Any other value is also accepted.", "inputSchema": schema(json!({"kind": {"type": "string"}}), &["kind"])},
+		{"name": "get_script_step", "description": "The step a script serves: the first step whose `on_enter` names the script file (as `path` or `path#hook`), with its flow and hook, or null when no step does.", "inputSchema": schema(json!({"script": {"type": "string"}}), &["script"])},
 		{"name": "get_node_schema", "description": "Read the layout node schema: every node kind, the properties each reads (type, accepted values, renderers, help) and the children each container accepts. Needs no open project.", "inputSchema": schema(json!({}), &[])},
 		{"name": "get_layout_choice", "description": "The layout a target draws for a page name, and the stage around it: the target's theme's own layout, then the themes on its `fallback` chain, then the shared one. Returns the layout id, the stage id when the theme chain has one, and the theme the layout came from.", "inputSchema": schema(json!({"target": {"type": "string"}, "name": {"type": "string"}}), &["target", "name"])},
 		{"name": "read_script", "description": "Read a Lua script by its path under installer/, such as scripts/sound-setup.lua.", "inputSchema": schema(json!({"path": {"type": "string"}}), &["path"])},
@@ -390,6 +391,7 @@ pub fn call_tool(studio: &Studio, name: &str, args: &Value) -> Result<Value, Stu
 		"list_layouts" => to_value(&studio.list_layouts(args.get("flow").and_then(Value::as_str))?),
 		"list_binds" => to_value(&studio.list_binds(str_arg(args, "kind")?)?),
 		"get_node_schema" => to_value(&studio.get_node_schema()),
+		"get_script_step" => to_value(&studio.get_script_step(str_arg(args, "script")?)?),
 		"get_layout_choice" => {
 			to_value(&studio.get_layout_choice(str_arg(args, "target")?, str_arg(args, "name")?)?)
 		}
@@ -1010,6 +1012,7 @@ mod tests {
 				"update_layout",
 				"list_layouts",
 				"list_binds",
+				"get_script_step",
 				"get_node_schema",
 				"get_layout_choice",
 				"read_script",

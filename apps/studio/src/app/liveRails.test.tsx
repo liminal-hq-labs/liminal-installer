@@ -169,6 +169,9 @@ function fakeApi() {
 		}),
 		getLayout: async (id: string) => layout(id),
 		getPreview: async () => null,
+		// The backend finds the step a script serves; this fake answers for the one script it has.
+		getScriptStep: async (script: string) =>
+			script === 'scripts/sound.lua' ? { flow: 'install', step: 'sound', hook: 'detect' } : null,
 		getNodeSchema: async () => NODE_SCHEMA,
 		...noTerminal,
 		...noFlowEdit,
