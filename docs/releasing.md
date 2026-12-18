@@ -44,7 +44,26 @@ Table 1. Workflows.
 
 Table 2. Action inputs.
 
-It installs `liminst` (from a release, or with `cargo install` when `from-source` is set), runs `liminst check`, runs `liminst build` for each target, and then `liminst feed add` for each `.run` or `.lip` output. `liminst feed add --sign-key` is not implemented yet and exits with an error, so leave `sign-key` empty until it is.
+It installs `liminst` (from a release, or with `cargo install` when `from-source` is set), runs `liminst check`, runs `liminst build` for each target, and, when `feed` is set, builds each target's `.lip` payload (the file an update applies) and adds it with `liminst feed add`. A target with no payload, such as a DOS floppy, is left out of the feed with a notice.
+
+### Signing the feed
+
+`sign-key` is the secret half of a key pair from `liminst keygen --out keys/feed`: the hex in the `.key` file, stored as a secret (`FEED_KEY` below). The public half, `keys/feed.pub`, is committed and named by `[signing] feed_key` in `installer.toml`, so every build pins it and the runner refuses a feed that was not signed by the matching key.
+
+```yaml
+- uses: liminal-hq-labs/liminal-installer/.github/actions/installer-action@v0.1.0
+  with:
+    targets: windows-x86_64,linux-x86_64
+    feed: site/feed.json
+    feed-url: https://example.org/plume/
+    sign-key: ${{ secrets.FEED_KEY }}
+```
+
+With the key, `feed add` signs the exact bytes it writes and puts `feed.json.sig` beside the feed; publish both. Without it the feed is written unsigned and any older signature is removed, because it would no longer match; the runner refuses an unsigned feed. The key is written to a file only the runner's user can read, passed with `--sign-key`, and removed when the step ends; it is never printed.
+
+The runner checks, in order: the signature against the pinned key, that the feed is no older than the last one it saw (a rollback is refused), and the size and SHA-256 of the artefact before anything is installed. `crates/li-runner/tests/signed_feed.rs` runs all of it on Linux: an update from 1.0.0 to 1.0.1 from a folder and from an `http` URL, and a refusal, with its message, for a feed signed with another key, a rolled-back feed and a changed artefact. The `tauri-notes` example carries a test key pair for this in `installer/feed/` (`test-only-feed.key` and `.pub`); it is public and signs nothing real.
+
+`bash .github/actions/installer-action/test-sign-key.sh` runs the action's own build and feed steps (read from `action.yml`) on that example with `sign-key` set, then updates a 0.4.1 install from the feed it wrote; `bash .github/actions/installer-action/test-sign-key.sh unsigned` leaves the key out and shows the runner refusing the feed.
 
 ## Secrets
 
