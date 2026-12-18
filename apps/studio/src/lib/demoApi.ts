@@ -24,6 +24,7 @@ import {
 	demoPlaceholders,
 	demoSwatches,
 } from './demoInspector';
+import { demoInstallTree } from './demoInstallTree';
 import { demoMedia } from './demoMedia';
 import { demoThemes, type DemoAsset, type DemoThemeState, type DemoThemes } from './demoThemes';
 import { MEDIA_DOC } from './media';
@@ -501,6 +502,8 @@ export function demoApi(): Api {
 		history: async () => view(),
 		undo: async () => step(-1),
 		redo: async () => step(1),
+		getInstallTree: async (target, components, against) =>
+			demoInstallTree(target, components, against, media),
 		listMedia: async () => media.list(),
 		getMediaPlan: async (id, overrides) => media.plan(id, overrides),
 		addMedia: async (kind, label) => {

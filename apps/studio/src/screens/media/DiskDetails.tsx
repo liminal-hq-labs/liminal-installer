@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 import { Fragment, type ReactNode } from 'react';
+import { useStudio } from '../../app/StudioContext';
 import { t } from '../../i18n/messages';
 import { formatBytes, type TreeRow } from '../../lib/media';
 import type { ComponentSize, MediaPlan } from '../../lib/types';
@@ -40,6 +41,7 @@ function Switch({ component }: { component: ComponentSize | undefined }) {
 }
 
 export function DiskDetails({ plan, row }: { plan: MediaPlan; row: TreeRow | null }) {
+	const studio = useStudio();
 	const component = (id: string | undefined) => plan.components.find((c) => c.id === id);
 	let body: ReactNode = <p className={text.muted}>{t('media.details.empty')}</p>;
 	let title = t('media.details.title');
@@ -74,7 +76,14 @@ export function DiskDetails({ plan, row }: { plan: MediaPlan; row: TreeRow | nul
 						{p.dest.map((d) => (
 							<Fragment key={d.target}>
 								<span className={text.small}>{targetName(d.target)}</span>{' '}
-								<span className={text.mono}>{d.path}</span>
+								<span className={text.mono}>{d.path}</span>{' '}
+								<button
+									type="button"
+									className={ui.linklike}
+									onClick={() => void studio.run(() => studio.showInstallPath(d.target, d.path))}
+								>
+									{t('media.details.showTree')}
+								</button>
 								<br />
 							</Fragment>
 						))}

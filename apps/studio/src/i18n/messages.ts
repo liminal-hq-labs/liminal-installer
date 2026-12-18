@@ -1486,6 +1486,96 @@ export const enMessages = {
 	'history.themePage': 'Change a page of theme {theme}',
 	'history.themePageAdd': 'Add page {page} to theme {theme}',
 	'history.themePageRemove': 'Remove page {page} from theme {theme}',
+	// ---- What lands where (the Dry run's install tree, D171)
+	// translator: Accessible name of the tabs on the Dry run screen.
+	'preview.tabs.label': 'Dry run views',
+	// translator: Tab on Dry run: the steps, the screen of each and the plan's operations.
+	'preview.tab.run': 'Steps and plan',
+	// translator: Tab on Dry run: what the install puts on the machine, and where.
+	'preview.tab.tree': 'What lands where',
+	'tree.unavailable': 'The install tree needs the desktop Studio.',
+	'tree.intro':
+		'What is on the machine after the install, by where it goes. Tick or untick a component to see what comes and goes.',
+	// translator: Says where an install tree came from, for a target the engine plans itself.
+	'tree.source.plan': 'From the engine’s plan, with sizes from the files in the project.',
+	// translator: Says where an install tree came from, for a retro target (DOS, Windows 3.1, Windows 95).
+	'tree.source.compiled':
+		'From the real installer built for this target, run on this computer in a temporary folder. Nothing of yours is touched.',
+	'tree.pickTarget': 'Pick a target to see what lands where.',
+	'tree.loading': 'Working out what lands where…',
+	'tree.reload': 'Refresh',
+	'tree.reset': 'Back to the default choice',
+	'tree.components.title': 'Components',
+	'tree.components.label': 'Components in this install',
+	// translator: A component the install cannot leave out.
+	'tree.components.required': 'Required',
+	// translator: What a component brings. {count} is a count of files and {size} their size in bytes.
+	'tree.components.size.one': '{count} file · {size} bytes',
+	'tree.components.size.other': '{count} files · {size} bytes',
+	// translator: Part of a component's size line: files that are not in dist yet. {count} is a count.
+	'tree.components.unknown.one': '{count} file not staged',
+	'tree.components.unknown.other': '{count} files not staged',
+	'tree.tree.label': 'Install tree of {target}',
+	// translator: The name of a root folder of the tree. {path} is an example of where it is on a sample machine.
+	'tree.root.sample': 'for example {path}',
+	'tree.root.bytes': '{size} bytes',
+	'tree.root.other': 'Elsewhere',
+	// translator: Shown in place of a file's size when its source is not staged (no dist folder yet). Never an estimate.
+	'tree.notStaged': 'Not staged',
+	'tree.notStaged.hint':
+		'The file is not in the project’s dist folder yet, so its size is unknown and is not counted.',
+	// translator: Screen reader words for a row the component choice added.
+	'tree.change.added': 'Added',
+	// translator: Screen reader words for a row the component choice took away.
+	'tree.change.removed': 'No longer installed',
+	'tree.fromScript': 'Added by a script',
+	// translator: A file already on the machine is backed up. {path} is where the old one is kept.
+	'tree.backup': 'Replaces a file. The old one is kept as {path}.',
+	// translator: A link to the disk map. {medium} is the medium's id, {volume} the disk number and {pack} the pack file, such as SETUP.LPK.
+	'tree.disk': '{medium} · disk {volume} · {pack}',
+	// translator: Accessible name of the link to the disk map. {name} is a file, {medium} the medium's id.
+	'tree.disk.show': 'Show {name} on the disk map of {medium}',
+	'tree.registrations.title': 'Registrations',
+	'tree.registrations.empty': 'The install registers nothing.',
+	'tree.kind.shortcut': 'Shortcut',
+	'tree.kind.file_type': 'File type',
+	'tree.kind.url_scheme': 'Link scheme',
+	'tree.kind.registry': 'Registry',
+	'tree.kind.path': 'Path entry',
+	'tree.kind.service': 'Service',
+	'tree.kind.uninstall_pre': 'Run before uninstall',
+	'tree.kind.ini': 'INI setting',
+	'tree.kind.json': 'JSON setting',
+	'tree.kind.file': 'File written',
+	'tree.kind.group': 'Program Manager item',
+	'tree.kind.register': 'System registration',
+	'tree.kind.prerequisite': 'Prerequisite',
+	'tree.kind.wrapper': 'Wrapped installer',
+	'tree.kind.receipt': 'Receipt the uninstall reads',
+	// translator: A row the retro build leaves out. {code} is the check's code, such as startup-unsupported.
+	'tree.dropped.whole': 'Left out of this build ({code})',
+	// translator: A shortcut keeps its place but loses its command line. {code} is the check's code.
+	'tree.dropped.args': 'Arguments left out ({code})',
+	'tree.totals.title': 'Totals',
+	'tree.totals.files.one': '{count} file',
+	'tree.totals.files.other': '{count} files',
+	'tree.totals.folders.one': '{count} folder',
+	'tree.totals.folders.other': '{count} folders',
+	// translator: The bytes of the files that are staged. {size} is a number of bytes.
+	'tree.totals.bytes': '{size} bytes known',
+	'tree.totals.unknown.one': '{count} file is not staged, so its size is not counted',
+	'tree.totals.unknown.other': '{count} files are not staged, so their size is not counted',
+	'tree.totals.registrations.one': '{count} registration',
+	'tree.totals.registrations.other': '{count} registrations',
+	'tree.totals.dropped.one': '{count} left out of the build',
+	'tree.totals.dropped.other': '{count} left out of the build',
+	// translator: The free space the sample machine has. {size} is a number of bytes.
+	'tree.totals.free': 'Free on the sample machine: {size} bytes',
+	'tree.totals.fits': 'It fits.',
+	'tree.totals.noFit': 'It does not fit.',
+	'tree.notes.title': 'Notes',
+	// translator: Button in the disk map's details: opens the Dry run's install tree on this file.
+	'media.details.showTree': 'Show where it lands',
 	// <end of messages>
 } as const;
 

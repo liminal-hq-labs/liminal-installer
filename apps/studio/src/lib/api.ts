@@ -28,6 +28,7 @@ import type {
 	FlowView,
 	FlowWalk,
 	HistoryView,
+	InstallTree,
 	Layout,
 	LayoutChoice,
 	LayoutEntry,
@@ -219,8 +220,24 @@ export const noBuild: BuildApi = {
 	},
 };
 
+/**
+ * What lands where (D171): the install tree of a target, which the backend works out (the engine's plan for a
+ * modern target, the real `li-retro` install run on the host for a retro one). The screen only draws it.
+ */
+export interface InstallTreeApi {
+	/**
+	 * The tree of `target` with `components` ticked (required ones are always on; null is the default choice).
+	 * `against` is another choice to compare with, so the rows that came or went carry `change`.
+	 */
+	getInstallTree(
+		target: string,
+		components?: string[] | null,
+		against?: string[] | null,
+	): Promise<InstallTree>;
+}
+
 /** The project's media (`[[media]]`): the disks and discs it ships on, and what is on each. */
-export interface MediaApi {
+export interface MediaApi extends InstallTreeApi {
 	listMedia(): Promise<MediaInfo[]>;
 	/** The plan of one medium; `overrides` plans it with unsaved edits applied and writes nothing. */
 	getMediaPlan(id: string, overrides?: MediaEdit): Promise<MediaPlan>;
@@ -239,6 +256,9 @@ export interface MediaApi {
  * message the screen shows.
  */
 export const noMedia: MediaApi = {
+	getInstallTree: async () => {
+		throw new StudioError('backend', t('tree.unavailable'));
+	},
 	listMedia: async () => {
 		throw new StudioError('backend', t('media.unavailable'));
 	},
@@ -597,6 +617,12 @@ async function tauriApi(): Promise<Api> {
 		listBuilds: () => invoke('list_builds'),
 		getBuildRuntimes: () => invoke('get_build_runtimes'),
 		setBuildRuntime: (runtime, path) => invoke('set_build_runtime', { runtime, path }),
+		getInstallTree: (target, components, against) =>
+			invoke('get_install_tree', {
+				target,
+				components: components ?? null,
+				against: against ?? null,
+			}),
 		listMedia: () => invoke('list_media'),
 		getMediaPlan: (id, overrides) => invoke('get_media_plan', { id, overrides: overrides ?? null }),
 		addMedia: (kind, label) => invoke('add_media', { kind, label }),

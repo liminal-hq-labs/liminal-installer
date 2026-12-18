@@ -95,6 +95,7 @@ pub fn tool_list() -> Value {
 		{"name": "update_theme", "description": "Change a theme's `theme.toml` with a format-keeping edit: `name`, `renderers`, `fallback`, `pages` (the whole [pages] table as rows of id, layout, before, after, skippable), `music` and `side_image` (an empty string clears `fallback`, `music` and `side_image`), or `toml` to replace the whole file. One undoable change; returns the theme.", "inputSchema": schema(json!({"id": id, "name": {"type": "string"}, "renderers": {"type": "array", "items": {"type": "string"}}, "fallback": {"type": "string"}, "pages": {"type": "array", "items": {"type": "object"}}, "music": {"type": "string"}, "side_image": {"type": "string"}, "toml": {"type": "string"}, "label": label}), &["id"])},
 		{"name": "import_asset", "description": "Copy the file at `source` into a theme as `name` (default `assets/<file name>`), replacing an asset of that name. A replacement of the theme's side picture must be a usable bitmap, or it is refused as `bad-side-image`. One undoable change up to 1 MiB; a larger file is written with no undo entry and the result says `undoable: false`.", "inputSchema": schema(json!({"theme": id, "source": {"type": "string"}, "name": {"type": "string"}, "label": label}), &["theme", "source"])},
 		{"name": "remove_asset", "description": "Remove an asset (a path below the theme's folder, as `get_theme` lists it). One undoable change up to 1 MiB.", "inputSchema": schema(json!({"theme": id, "name": {"type": "string"}, "label": label}), &["theme", "name"])},
+		{"name": "get_install_tree", "description": "What lands where for a target (os-arch:renderer or its short id) with `components` ticked (required ones are always on; leave out for the default choice): roots by placeholder with a sample path, every folder and file with its size, component and the disks it ships on, the registrations (shortcuts, Program Manager groups, file types, registry values, programs to run before an uninstall, the receipt), the totals against the sample machine's free space and the notes. A modern target shows the engine's plan; a retro target (tui-retro, win16, win32-classic) shows the real li-retro install of the compiled project, run on the host in a temporary folder, with operations the retro build drops struck through (`dropped`) and labelled with the check's code. A file whose source is not staged has no size (`staged: false`) and is counted as unknown. `against` is another choice of components to compare with: rows only this choice has carry `change: added`, rows only the other has are listed as `removed`. Writes nothing.", "inputSchema": schema(json!({"target": {"type": "string"}, "components": {"type": "array", "items": {"type": "string"}}, "against": {"type": "array", "items": {"type": "string"}}}), &["target"])},
 		{"name": "get_history", "description": "The undo history: each entry's label, source and every document it changed, and whether it is applied. A template or a new theme is one entry.", "inputSchema": schema(json!({}), &[])},
 		{"name": "check_condition", "description": "Check a condition (a step's `when`, a branch's `when` or a button's `enabled_when`) with the engine's own parser: whether it reads, the span of the error as UTF-16 offsets into `text`, components it names that the project lacks, and what could be typed next (target fields, components, the state the flow's layouts bind, system facts). `flow` (optional) limits the state to that flow's layouts.", "inputSchema": schema(json!({"text": {"type": "string"}, "flow": id}), &["text"])},
 		{"name": "move_step", "description": "Move a step of a flow just before or after another (`after` true for after), rewiring the `next` links of the run it leaves and the run it joins. Refused with a reason across a branch or the commit step, for a step with several ways in, and for a branch, commit or finish step. Returns the flow, its problems and its steps in walk order.", "inputSchema": schema(json!({"flow": id, "step": id, "anchor": id, "after": {"type": "boolean"}, "label": label}), &["flow", "step", "anchor"])},
@@ -120,6 +121,26 @@ fn str_arg<'a>(args: &'a Value, key: &str) -> Result<&'a str, StudioError> {
 	args.get(key)
 		.and_then(Value::as_str)
 		.ok_or_else(|| StudioError::invalid("arguments", format!("`{key}` is required")))
+}
+
+/// A list of names, or `None` when the argument is absent.
+fn names_arg(args: &Value, key: &str) -> Result<Option<Vec<String>>, StudioError> {
+	match args.get(key) {
+		None | Some(Value::Null) => Ok(None),
+		Some(Value::Array(items)) => items
+			.iter()
+			.map(|v| {
+				v.as_str().map(str::to_owned).ok_or_else(|| {
+					StudioError::invalid("arguments", format!("`{key}` holds names"))
+				})
+			})
+			.collect::<Result<Vec<_>, _>>()
+			.map(Some),
+		Some(_) => Err(StudioError::invalid(
+			"arguments",
+			format!("`{key}` is a list of names"),
+		)),
+	}
 }
 
 fn to_value<T: serde::Serialize>(v: &T) -> Result<Value, StudioError> {
@@ -552,6 +573,11 @@ pub fn call_tool(studio: &Studio, name: &str, args: &Value) -> Result<Value, Stu
 				Source::Mcp,
 			)?)
 		}
+		"get_install_tree" => to_value(&studio.install_tree(
+			str_arg(args, "target")?,
+			names_arg(args, "components")?.as_deref(),
+			names_arg(args, "against")?.as_deref(),
+		)?),
 		"get_history" => to_value(&studio.history()),
 		"check_condition" => to_value(&studio.check_condition(
 			str_arg(args, "text")?,
@@ -984,6 +1010,7 @@ mod tests {
 				"update_theme",
 				"import_asset",
 				"remove_asset",
+				"get_install_tree",
 				"get_history",
 				"check_condition",
 				"move_step",
@@ -1029,6 +1056,38 @@ mod tests {
 		let (err, table) = call(&s, "compare_flow_targets", json!({"flow": "install"}));
 		assert!(!err, "{table}");
 		assert!(!table["targets"].as_array().unwrap().is_empty());
+	}
+
+	#[test]
+	fn an_agent_reads_what_lands_where_and_compares_two_choices() {
+		let (_d, s, _r) = open_example("lt-fizz");
+		let (is_err, tree) = call(&s, "get_install_tree", json!({"target": "win16-x86"}));
+		assert!(!is_err, "{tree}");
+		assert_eq!(tree["source"], "compiled");
+		assert_eq!(tree["roots"][0]["placeholder"], "{install}");
+		let (_, bonus) = call(
+			&s,
+			"get_install_tree",
+			json!({"target": "linux-x86_64", "components": ["bonus"], "against": []}),
+		);
+		assert_eq!(bonus["source"], "plan");
+		assert_eq!(bonus["compared"], true);
+		let added = bonus["roots"][0]["entries"]
+			.as_array()
+			.unwrap()
+			.iter()
+			.any(|e| e["change"] == "added" && e["path"] == "BONUS/BONUS1.LVL");
+		assert!(added, "{bonus}");
+		let (is_err, bad) = call(&s, "get_install_tree", json!({"target": "nope"}));
+		assert!(is_err);
+		assert!(bad.as_str().unwrap().contains("target `nope`"), "{bad}");
+		let (is_err, bad) = call(
+			&s,
+			"get_install_tree",
+			json!({"target": "dos-x86", "components": [3]}),
+		);
+		assert!(is_err);
+		assert!(bad.as_str().unwrap().contains("holds names"), "{bad}");
 	}
 
 	#[test]

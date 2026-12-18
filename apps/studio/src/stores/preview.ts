@@ -34,6 +34,8 @@ export interface PreviewState {
 	walkScenario: WalkScenario;
 	/** The engine's walk of the open flow for that scenario. */
 	walk: FlowWalk | null;
+	/** The Dry run's tab: the steps and plan, or what lands where (the install tree). */
+	dryRunTab: 'run' | 'tree';
 }
 
 export type PreviewStore = StoreApi<PreviewState>;
@@ -48,4 +50,5 @@ export const createPreviewStore = (): PreviewStore =>
 		fullscreen: false,
 		walkScenario: EMPTY_WALK_SCENARIO,
 		walk: null,
+		dryRunTab: 'run',
 	}));

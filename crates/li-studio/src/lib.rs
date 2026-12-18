@@ -20,6 +20,7 @@ pub mod error;
 pub mod flow_edit;
 pub mod history;
 pub mod inspector;
+pub mod install_tree;
 pub mod layout_checks;
 pub mod layouts;
 pub mod mcp;
@@ -53,6 +54,10 @@ pub use flow_edit::FlowRow;
 pub use history::{Change, Entry, EntrySummary, History, Source};
 pub use inspector::{
 	ArtPreset, FileKind, NoteSeverity, PickableFile, PlaceholderInfo, PropCheck, PropNote, Swatch,
+};
+pub use install_tree::{
+	InstallTree, TreeChange, TreeComponent, TreeDiskLink, TreeDropped, TreeEntry, TreeEntryKind,
+	TreeRegKind, TreeRegistration, TreeRoot, TreeSource, TreeTotals,
 };
 pub use layouts::{BindOrigin, BindSuggestion, LayoutEntry};
 pub use li_script::check::Diagnostic as ScriptDiagnostic;

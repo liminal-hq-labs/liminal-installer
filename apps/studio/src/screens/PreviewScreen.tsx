@@ -21,6 +21,8 @@ import { CompiledPanel } from '../preview/CompiledPanel';
 import { FidelityBadge } from '../preview/FidelityBadge';
 import { RealRender } from '../preview/RealRender';
 import { runtimeFor } from '../preview/useRealRender';
+import { dryRunPanelId, dryRunTabId, DryRunTabs, type DryRunTab } from './dryrun/DryRunTabs';
+import { InstallTree } from './dryrun/InstallTree';
 import { useChromeState, usePreview, useProject, useStudio } from '../app/StudioContext';
 import { cx } from '../ui/cx';
 import text from '../ui/text.module.css';
@@ -82,6 +84,8 @@ export function PreviewScreen() {
 	const setStep = (i: number) => studio.preview.setState({ previewStep: i });
 	const run = useRun(pv, summary.components, previewStep, setStep);
 	const fullscreen = usePreview((s) => s.fullscreen);
+	const tab = usePreview((s) => s.dryRunTab);
+	const setTab = (next: DryRunTab) => studio.preview.setState({ dryRunTab: next });
 	const closeFullscreen = () => studio.preview.setState({ fullscreen: false });
 	const go = (delta: -1 | 1) => run.onAction(delta < 0 ? 'back' : 'next');
 	const targetInfo = targets.find((x) => x.full_id === previewTarget);
@@ -154,7 +158,12 @@ export function PreviewScreen() {
 					</span>
 				) : null}
 			</div>
-			{!pv ? (
+			<DryRunTabs current={tab} onSelect={setTab} />
+			{tab === 'tree' ? (
+				<div role="tabpanel" id={dryRunPanelId('tree')} aria-labelledby={dryRunTabId('tree')}>
+					<InstallTree />
+				</div>
+			) : !pv ? (
 				<p className={text.muted}>{t('preview.runToSee')}</p>
 			) : (
 				<div className={styles.previewGrid}>

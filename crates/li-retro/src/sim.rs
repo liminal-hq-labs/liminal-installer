@@ -157,12 +157,23 @@ impl HostPlatform {
 		self
 	}
 
-	/// The host path of a DOS path.
+	/// The host path of a DOS path. It is always below the root: a `.` part is dropped and a `..`
+	/// part stays inside the folder it names, so a path from a compiled project can never reach a
+	/// file of the person's.
 	pub fn host(&self, dos: &str) -> PathBuf {
 		let rest = dos.split_once(':').map_or(dos, |(_, r)| r);
 		let mut p = self.root.clone();
-		for part in rest.split(['\\', '/']).filter(|s| !s.is_empty()) {
-			p.push(part);
+		for part in rest
+			.split(['\\', '/'])
+			.filter(|s| !s.is_empty() && *s != ".")
+		{
+			if part == ".." {
+				if p != self.root {
+					p.pop();
+				}
+			} else {
+				p.push(part);
+			}
 		}
 		p
 	}

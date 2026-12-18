@@ -15,9 +15,10 @@ import { formatLua } from '../editor/format';
 import { t, tn } from '../i18n/messages';
 import { errorMessage, isStudioError, type Api } from '../lib/api';
 import type { Settings } from '../lib/settings';
-import type { Flow, Layout } from '../lib/types';
+import type { Flow, Layout, TreeDiskLink } from '../lib/types';
 import type { TerminalView } from '../preview/TerminalPreview';
 import { EMPTY_WALK_SCENARIO, createPreviewStore, type PreviewStore } from './preview';
+import { createInstallTrees, type InstallTrees } from './installTree';
 import { createMedia, type Media } from './media';
 import { createThemes, type Themes } from './themes';
 import { createProjectStore, type ProjectStore } from './project';
@@ -94,6 +95,8 @@ export interface Studio {
 	readonly tauri: Tauri;
 	/** The project's media and their plans. */
 	readonly media: Media;
+	/** What lands where for the Dry run's target: the install tree and the components ticked. */
+	readonly installTree: InstallTrees;
 	/** The project's themes and the one picked. */
 	readonly themes: Themes;
 	/** The live editor, registered by the Scripts screen while it is on screen. */
@@ -109,6 +112,10 @@ export interface Studio {
 	runPreview(target: string): Promise<void>;
 	/** Removes a medium after the person confirms it in a window of its own. True when it was removed. */
 	removeMedia(id: string): Promise<boolean>;
+	/** Opens the Dry run's install tree for `target` (an `os-arch` id) with the file `dest` marked, as the disk map's link asks. */
+	showInstallPath(target: string, dest: string): Promise<void>;
+	/** Opens the Media screen's disk map on the pack file a tree row ships in. */
+	showOnDisk(link: TreeDiskLink): Promise<void>;
 	/** Removes an asset of the picked theme after the person confirms it in a window of its own. True when it was removed. */
 	removeThemeAsset(name: string): Promise<boolean>;
 	/** Opens one of a theme's layouts on the Layouts screen. */
@@ -139,6 +146,7 @@ export function createStudio(options: StudioOptions): Studio {
 	const toasts = createToastStore();
 	const tauri = createTauri(api);
 	const media = createMedia(api);
+	const installTree = createInstallTrees(api);
 	const themes = createThemes(api);
 	const editor: Studio['editor'] = { current: null };
 	const disposers: (() => void)[] = [];
@@ -380,6 +388,7 @@ export function createStudio(options: StudioOptions): Studio {
 		});
 		tauri.clear();
 		media.clear();
+		installTree.clear();
 		themes.clear();
 	}
 
@@ -395,6 +404,7 @@ export function createStudio(options: StudioOptions): Studio {
 		await tauri.load();
 		// Media are read when the screen is first shown; after that a change from anywhere, an undo included, reads them again.
 		await media.refresh();
+		await installTree.refresh();
 		await themes.refresh();
 		if (!summary.targets.some((x) => x.full_id === pv().previewTarget))
 			preview.setState({ previewTarget: defaultTarget(summary.targets.map((x) => x.full_id)) });
@@ -605,6 +615,7 @@ export function createStudio(options: StudioOptions): Studio {
 		toasts,
 		tauri,
 		media,
+		installTree,
 		themes,
 		editor,
 		settings,
@@ -659,6 +670,24 @@ export function createStudio(options: StudioOptions): Studio {
 			const result = await themes.removeAsset(name);
 			if (result && !result.undoable) toasts.show(t('themes.notUndoable', { name }), false, 6000);
 			return result !== null;
+		},
+		showInstallPath: async (target, dest) => {
+			const found = p().summary?.targets.find((x) => x.id === target);
+			if (!found) return;
+			preview.setState({ previewTarget: found.full_id, dryRunTab: 'tree' });
+			await goTo('preview');
+			await installTree.load(found.full_id, dest);
+		},
+		showOnDisk: async (link) => {
+			if (!media.store.getState().loaded) await media.load();
+			const key = [
+				String(link.volume),
+				...link.folder.split('/').filter(Boolean),
+				link.pack,
+				link.stored,
+			];
+			media.showRow(link.medium, key.join('/'));
+			await goTo('media');
 		},
 		openThemeLayout: async (id) => {
 			await loadLayout(id);
