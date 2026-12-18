@@ -8,6 +8,10 @@ import { t } from '../i18n/messages';
 import type {
 	AssetResult,
 	BindSuggestion,
+	BuildPlan,
+	BuildStatus,
+	RuntimeKind,
+	RuntimeStatus,
 	ConditionCheck,
 	CompiledPage,
 	ArtPreset,
@@ -162,6 +166,57 @@ export const noLook: LookApi = {
 		throw noLookError();
 	},
 	realRenderImageSrc: () => '',
+};
+
+/**
+ * Building a target (D157, D158). The backend owns the checks, the version rule, the runtimes and the
+ * job; the UI asks for a plan, starts a build, polls `buildStatus` or listens to `studio://job`, and
+ * cancels. A build the checks refuse comes back with `state: 'refused'` and its causes, never as an error.
+ */
+export interface BuildApi {
+	/** What a build of the target needs: its version, outputs, runtimes and the errors that would refuse it. */
+	getBuildPlan(target: string): Promise<BuildPlan>;
+	/** Starts a build; `saveVersion` keeps `version` as the project's. */
+	buildTarget(
+		target: string,
+		options?: { version?: string; saveVersion?: boolean; outputs?: string[] },
+	): Promise<BuildStatus>;
+	/** Builds every target in turn, carrying on after a failure. */
+	buildAll(options?: { version?: string; saveVersion?: boolean }): Promise<BuildStatus>;
+	buildStatus(job: string): Promise<BuildStatus>;
+	buildCancel(job: string): Promise<BuildStatus>;
+	/** This session's builds, newest first. */
+	listBuilds(): Promise<BuildStatus[]>;
+	/** Each runtime a build can carry and whether it was found. */
+	getBuildRuntimes(): Promise<RuntimeStatus[]>;
+	/** Names (or with `null` clears) the file a build carries; it is kept in Preferences. */
+	setBuildRuntime(runtime: RuntimeKind, path: string | null): Promise<RuntimeStatus[]>;
+}
+
+const noBuildError = () => new StudioError('backend', t('build.unavailable'));
+
+/** A build API for a backend with none, such as the browser demo and test doubles: every call fails with a message. */
+export const noBuild: BuildApi = {
+	getBuildPlan: async () => {
+		throw noBuildError();
+	},
+	buildTarget: async () => {
+		throw noBuildError();
+	},
+	buildAll: async () => {
+		throw noBuildError();
+	},
+	buildStatus: async () => {
+		throw noBuildError();
+	},
+	buildCancel: async () => {
+		throw noBuildError();
+	},
+	listBuilds: async () => [],
+	getBuildRuntimes: async () => [],
+	setBuildRuntime: async () => {
+		throw noBuildError();
+	},
 };
 
 /** The project's media (`[[media]]`): the disks and discs it ships on, and what is on each. */
@@ -349,7 +404,7 @@ export const noThemes: ThemesApi = {
 	assetUrl: (path) => path,
 };
 
-export interface Api extends TuiApi, MediaApi, FlowEditApi, ThemesApi, LookApi {
+export interface Api extends TuiApi, MediaApi, FlowEditApi, ThemesApi, LookApi, BuildApi {
 	openProject(path: string): Promise<ProjectSummary>;
 	projectSummary(): Promise<ProjectSummary>;
 	listTargets(): Promise<TargetInfo[]>;
@@ -524,6 +579,24 @@ async function tauriApi(): Promise<Api> {
 		realRenderCancel: (job) => invoke('real_render_cancel', { job }),
 		// The backend allows each picture for the asset protocol as it hands the job over.
 		realRenderImageSrc: (image) => convertFileSrc(image.path),
+		getBuildPlan: (target) => invoke('get_build_plan', { target }),
+		buildTarget: (target, options) =>
+			invoke('build_target', {
+				target,
+				version: options?.version ?? null,
+				saveVersion: options?.saveVersion ?? null,
+				outputs: options?.outputs ?? null,
+			}),
+		buildAll: (options) =>
+			invoke('build_all', {
+				version: options?.version ?? null,
+				saveVersion: options?.saveVersion ?? null,
+			}),
+		buildStatus: (job) => invoke('build_status', { job }),
+		buildCancel: (job) => invoke('build_cancel', { job }),
+		listBuilds: () => invoke('list_builds'),
+		getBuildRuntimes: () => invoke('get_build_runtimes'),
+		setBuildRuntime: (runtime, path) => invoke('set_build_runtime', { runtime, path }),
 		listMedia: () => invoke('list_media'),
 		getMediaPlan: (id, overrides) => invoke('get_media_plan', { id, overrides: overrides ?? null }),
 		addMedia: (kind, label) => invoke('add_media', { kind, label }),

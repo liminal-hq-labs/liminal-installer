@@ -67,6 +67,14 @@ pub fn tool_list() -> Value {
 		{"name": "real_render", "description": "Run the real runtime headless (Wine and Xvfb, or DOSBox) to one page and save a picture, cached by its inputs under ~/.cache/liminal-installer/realshots. Linux only. With `wait` it returns when the job ends (seconds); otherwise poll `real_render_status`. The result has the picture's `path`; `png` adds it base64.", "inputSchema": schema(json!({"target": {"type": "string"}, "step": {"type": "string"}, "state": {"type": "object"}, "wait": {"type": "boolean"}, "png": {"type": "boolean"}}), &["target", "step"])},
 		{"name": "real_render_status", "description": "Where a real render job is (queued, running, done, failed, cancelled) with its picture when done.", "inputSchema": schema(json!({"job": {"type": "string"}, "png": {"type": "boolean"}}), &["job"])},
 		{"name": "real_render_cancel", "description": "Stop a queued or running real render; only its own processes are ended.", "inputSchema": schema(json!({"job": {"type": "string"}}), &["job"])},
+		{"name": "get_build_plan", "description": "What a build of a target needs before it starts: the version it would use and whether one must be entered (a project that reads its version from a git tag and has none), the outputs and where they go, each runtime it carries and whether it was found (the Studio never builds one), and the errors that would refuse the build.", "inputSchema": schema(json!({"target": {"type": "string"}}), &["target"])},
+		{"name": "build_target", "description": "Build one target as a cancellable job, writing to `<root>/build/<target id>/` as `liminst build` does. The checks run first: with errors nothing starts and the status is `refused`, with each error as a cause naming its row. A missing runtime fails with a message naming how to supply one. Pass `version` when the project reads it from a git tag and has none, and `save_version` to keep it as the project's version (one undo entry). With `wait` it returns when the build ends; otherwise poll `build_status`.", "inputSchema": schema(json!({"target": {"type": "string"}, "version": {"type": "string"}, "save_version": {"type": "boolean"}, "outputs": {"type": "array", "items": {"type": "string"}}, "wait": {"type": "boolean"}}), &["target"])},
+		{"name": "build_all", "description": "Build every target one at a time in the order `installer.toml` lists them, as one job. A target the checks refuse or that fails does not stop the rest; the status ends with a summary and one result per target. Takes `version`, `save_version` and `wait` as `build_target` does.", "inputSchema": schema(json!({"version": {"type": "string"}, "save_version": {"type": "boolean"}, "wait": {"type": "boolean"}}), &[])},
+		{"name": "build_status", "description": "Where a build is: its state (pending, running, done, failed, cancelled, refused), phase (check, compile, pack, runtime, write, package), bytes, the log tail and, per target, the report (each output with its path, size and SHA-256) or the causes.", "inputSchema": schema(json!({"job": {"type": "string"}}), &["job"])},
+		{"name": "build_cancel", "description": "Stop a running build. Nothing it was writing is left in the output folder and the last good outputs stay; a build all stops after the target it is on.", "inputSchema": schema(json!({"job": {"type": "string"}}), &["job"])},
+		{"name": "list_builds", "description": "The builds of this session, newest first.", "inputSchema": schema(json!({}), &[])},
+		{"name": "get_build_runtimes", "description": "The SETUP.EXE of each retro runtime (dos, win32, win16), the web runner and `liminal-engine` a build can carry: what Preferences names, whether it is found and where, and what is missing.", "inputSchema": schema(json!({}), &[])},
+		{"name": "set_build_runtime", "description": "Name the file a build carries for `runtime` (dos, win32, win16, web-runner or engine), kept in Preferences; omit `path` to clear it. The file must exist.", "inputSchema": schema(json!({"runtime": {"type": "string"}, "path": {"type": "string"}}), &["runtime"])},
 		{"name": "get_tauri", "description": "Read the Tauri state: what `tauri.conf.json` was imported, whether it drifted since (and what importing again would change), the product fields and which are overridden, the WebView2 choice with each mode's cost, the Windows install mode (native or wrap) and the update settings.", "inputSchema": schema(json!({}), &[])},
 		{"name": "import_tauri", "description": "Import a Tauri 2 `tauri.conf.json` (default: the one `[tauri] config` names; a relative path is read from installer/): writes tauri.json, fills [product] and the generated components, and returns what changed. One undoable change.", "inputSchema": schema(json!({"config": {"type": "string"}, "label": label}), &[])},
 		{"name": "update_tauri_settings", "description": "Change the project's Tauri settings: `windows` (native or wrap), `overrides` (product fields the project keeps over the import), `webview2` (replaces [tauri.webview2]: mode downloadBootstrapper, embedBootstrapper, offlineInstaller, fixedRuntime or skip, plus silent, path, min_version; {} drops the override) and `updates` (replaces [updates]: mode none, liminal, tauri or both, with feed, channel and check_interval_hours). One undoable change.", "inputSchema": schema(json!({"windows": {"type": "string", "enum": ["native", "wrap"]}, "overrides": {"type": "array", "items": {"type": "string"}}, "webview2": {"type": "object"}, "updates": {"type": "object"}, "label": label}), &[])},
@@ -231,6 +239,39 @@ fn real_render(studio: &Studio, args: &Value) -> Result<Value, StudioError> {
 		}
 	}
 	job_value(job, args)
+}
+
+fn string_list(args: &Value, key: &str) -> Result<Vec<String>, StudioError> {
+	match args.get(key) {
+		None | Some(Value::Null) => Ok(Vec::new()),
+		Some(Value::Array(items)) => items
+			.iter()
+			.map(|v| {
+				v.as_str()
+					.map(str::to_owned)
+					.ok_or_else(|| StudioError::invalid(key, "each item is a string"))
+			})
+			.collect(),
+		Some(_) => Err(StudioError::invalid(key, "must be a list of strings")),
+	}
+}
+
+/// A build's status, once it has ended when the call asks to `wait`.
+fn build_value(
+	studio: &Studio,
+	mut status: crate::BuildStatus,
+	args: &Value,
+) -> Result<Value, StudioError> {
+	if args.get("wait").and_then(Value::as_bool) == Some(true) {
+		while matches!(
+			status.state,
+			crate::BuildState::Pending | crate::BuildState::Running
+		) {
+			std::thread::sleep(std::time::Duration::from_millis(50));
+			status = studio.build_status(&status.job)?;
+		}
+	}
+	to_value(&status)
 }
 
 fn tui_render(studio: &Studio, args: &Value) -> Result<Value, StudioError> {
@@ -555,6 +596,33 @@ pub fn call_tool(studio: &Studio, name: &str, args: &Value) -> Result<Value, Stu
 		"real_render_cancel" => to_value(&strip_png(
 			studio.real_render_cancel(str_arg(args, "job")?)?,
 		)),
+		"get_build_plan" => to_value(&studio.get_build_plan(str_arg(args, "target")?)?),
+		"build_target" => {
+			let status = studio.build_target(
+				str_arg(args, "target")?,
+				args.get("version").and_then(Value::as_str),
+				args.get("save_version").and_then(Value::as_bool) == Some(true),
+				&string_list(args, "outputs")?,
+				Source::Mcp,
+			)?;
+			build_value(studio, status, args)
+		}
+		"build_all" => {
+			let status = studio.build_all(
+				args.get("version").and_then(Value::as_str),
+				args.get("save_version").and_then(Value::as_bool) == Some(true),
+				Source::Mcp,
+			)?;
+			build_value(studio, status, args)
+		}
+		"build_status" => to_value(&studio.build_status(str_arg(args, "job")?)?),
+		"build_cancel" => to_value(&studio.build_cancel(str_arg(args, "job")?)?),
+		"list_builds" => to_value(&studio.list_builds()),
+		"get_build_runtimes" => to_value(&studio.get_build_runtimes()?),
+		"set_build_runtime" => to_value(&studio.set_build_runtime(
+			crate::build_jobs::RuntimeKind::parse(str_arg(args, "runtime")?)?,
+			args.get("path").and_then(Value::as_str),
+		)?),
 		other => Err(StudioError::NotFound(format!("tool `{other}`"))),
 	}
 }
@@ -888,6 +956,14 @@ mod tests {
 				"real_render",
 				"real_render_status",
 				"real_render_cancel",
+				"get_build_plan",
+				"build_target",
+				"build_all",
+				"build_status",
+				"build_cancel",
+				"list_builds",
+				"get_build_runtimes",
+				"set_build_runtime",
 				"get_tauri",
 				"import_tauri",
 				"update_tauri_settings",

@@ -54,6 +54,8 @@ describe('validation', () => {
 			{ recentProjects: [''] },
 			{ recentProjects: 'a' },
 			{ runnerPath: 'a\nb' },
+			{ dosRuntimePath: 'a\nb' },
+			{ webRunnerPath: 3 },
 			{ nope: 1 },
 			{ version: 2 },
 			{ menuBar: true, nope: 1 },

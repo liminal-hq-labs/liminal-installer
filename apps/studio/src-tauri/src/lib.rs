@@ -25,15 +25,19 @@ use li_studio::templates::{
 };
 use li_studio::theme_edit::{AssetResult, ThemeEdit, ThemeSummary, ThemeView};
 use li_studio::{
-	CompiledPage, EngineBackend, ErrorKind, Preview, Problem, RealRenderJob, RealRenderKey,
-	RealRenderTool, ScriptDiagnostic, ScriptReport, Source, Studio, StudioError, TauriImportResult,
-	TauriSettingsChange, TauriView, TuiFrame, TuiKey, TuiKeyResult, TuiOpened,
+	BuildPlan, BuildStatus, CompiledPage, EngineBackend, ErrorKind, Preview, Problem,
+	RealRenderJob, RealRenderKey, RealRenderTool, RuntimeKind, RuntimeStatus, ScriptDiagnostic,
+	ScriptReport, Source, Studio, StudioError, TauriImportResult, TauriSettingsChange, TauriView,
+	TuiFrame, TuiKey, TuiKeyResult, TuiOpened,
 };
 use serde::Serialize;
 use tauri::{Emitter, Manager, State};
 
 /// Where the UI listens for changes from any source.
 const CHANGE_EVENT: &str = "studio://changed";
+
+/// Where the UI hears a build's phase, progress and end (the payload is a `BuildStatus`).
+const JOB_EVENT: &str = "studio://job";
 
 struct AppState {
 	studio: Arc<Studio>,
@@ -330,6 +334,73 @@ fn real_render_cancel(
 }
 
 #[tauri::command]
+fn get_build_plan(state: State<AppState>, target: String) -> Res<BuildPlan> {
+	state.studio.get_build_plan(&target)
+}
+
+#[tauri::command]
+fn build_target(
+	state: State<AppState>,
+	target: String,
+	version: Option<String>,
+	save_version: Option<bool>,
+	outputs: Option<Vec<String>>,
+) -> Res<BuildStatus> {
+	state.studio.build_target(
+		&target,
+		version.as_deref(),
+		save_version.unwrap_or(false),
+		&outputs.unwrap_or_default(),
+		Source::Ui,
+	)
+}
+
+#[tauri::command]
+fn build_all(
+	state: State<AppState>,
+	version: Option<String>,
+	save_version: Option<bool>,
+) -> Res<BuildStatus> {
+	state.studio.build_all(
+		version.as_deref(),
+		save_version.unwrap_or(false),
+		Source::Ui,
+	)
+}
+
+#[tauri::command]
+fn build_status(state: State<AppState>, job: String) -> Res<BuildStatus> {
+	state.studio.build_status(&job)
+}
+
+#[tauri::command]
+fn build_cancel(state: State<AppState>, job: String) -> Res<BuildStatus> {
+	state.studio.build_cancel(&job)
+}
+
+#[tauri::command]
+fn list_builds(state: State<AppState>) -> Vec<BuildStatus> {
+	state.studio.list_builds()
+}
+
+#[tauri::command]
+fn get_build_runtimes(state: State<AppState>) -> Res<Vec<RuntimeStatus>> {
+	state.studio.get_build_runtimes()
+}
+
+/// Names the file a build carries for `runtime`; the Studio keeps it in Preferences.
+#[tauri::command]
+fn set_build_runtime(
+	state: State<AppState>,
+	runtime: String,
+	path: Option<String>,
+) -> Res<Vec<RuntimeStatus>> {
+	state
+		.studio
+		.set_build_runtime(RuntimeKind::parse(&runtime)?, path.as_deref())
+}
+
+#[tauri::command]
 fn check_project(state: State<AppState>) -> Res<Vec<Problem>> {
 	state.studio.check_project()
 }
@@ -615,6 +686,15 @@ pub fn run() {
 				// The agent card and Preferences show the reason too.
 				Err(e) => eprintln!("Studio MCP server did not start: {e}"),
 			}
+			studio.load_build_runtimes(settings::build_runtimes(&saved));
+			let job_handle = handle.clone();
+			studio.on_job(move |status| {
+				let _ = job_handle.emit(JOB_EVENT, status);
+			});
+			let keep_handle = handle.clone();
+			studio.on_build_runtimes(move |runtimes| {
+				settings::keep_build_runtimes(&keep_handle, runtimes);
+			});
 			studio.on_change(move |event| {
 				let _ = handle.emit(CHANGE_EVENT, event);
 			});
@@ -665,6 +745,14 @@ pub fn run() {
 			real_render_start,
 			real_render_status,
 			real_render_cancel,
+			get_build_plan,
+			build_target,
+			build_all,
+			build_status,
+			build_cancel,
+			list_builds,
+			get_build_runtimes,
+			set_build_runtime,
 			check_project,
 			get_tauri,
 			import_tauri,

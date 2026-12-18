@@ -72,6 +72,14 @@ export interface Settings {
 	projectsFolder: string;
 	runnerPath: string;
 	dockerPath: string;
+
+	// Builds
+	/** The `SETUP.EXE` a DOS build carries; empty looks for this repository's own build of it. */
+	dosRuntimePath: string;
+	win32RuntimePath: string;
+	win16RuntimePath: string;
+	/** The web runner a `web` target's bundle carries; empty leaves a placeholder. */
+	webRunnerPath: string;
 }
 
 export type SettingKey = keyof Settings;
@@ -103,6 +111,10 @@ export const defaultSettings: Settings = {
 	projectsFolder: '',
 	runnerPath: '',
 	dockerPath: '',
+	dosRuntimePath: '',
+	win32RuntimePath: '',
+	win16RuntimePath: '',
+	webRunnerPath: '',
 };
 
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
@@ -147,6 +159,10 @@ const CHECKS: { [K in Exclude<SettingKey, 'version'>]: [(v: unknown) => boolean,
 	projectsFolder: [text, 'not a valid path'],
 	runnerPath: [text, 'not a valid path'],
 	dockerPath: [text, 'not a valid path'],
+	dosRuntimePath: [text, 'not a valid path'],
+	win32RuntimePath: [text, 'not a valid path'],
+	win16RuntimePath: [text, 'not a valid path'],
+	webRunnerPath: [text, 'not a valid path'],
 };
 
 /** The reason a patch cannot be applied, or null when it can. An unknown key or a bad value refuses the whole patch. */

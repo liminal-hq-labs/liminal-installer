@@ -8,7 +8,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createChromeStore } from '../chrome/chromeStore';
 import { SCREEN_ACTIONS } from '../chrome/menuModel';
-import { noFlowEdit, noLook, noTerminal, type Api } from '../lib/api';
+import { noBuild, noFlowEdit, noLook, noTerminal, type Api } from '../lib/api';
 import { browserSettings } from '../lib/settings';
 import { tauriViewFixture } from '../lib/tauriFixture';
 import type { Flow, Layout, Preview, ProjectSummary } from '../lib/types';
@@ -129,6 +129,7 @@ function fake() {
 		...noTerminal,
 		...noFlowEdit,
 		...noLook,
+		...noBuild,
 		checkProject: async () => [],
 		history: async () => ({ entries: [], can_undo: false, can_redo: false }),
 		undo: async () => ({ entries: [], can_undo: false, can_redo: false }),

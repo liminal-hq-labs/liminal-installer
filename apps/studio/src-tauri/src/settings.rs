@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use li_studio::{ErrorKind, StudioError};
+use li_studio::{BuildRuntimes, ErrorKind, Studio, StudioError};
 
 use crate::agent::Agent;
 use crate::tools;
@@ -84,6 +84,14 @@ pub struct Settings {
 	pub runner_path: String,
 	pub docker_path: String,
 
+	// Builds
+	/// The `SETUP.EXE` a DOS build carries; empty looks for this repository's own build of it.
+	pub dos_runtime_path: String,
+	pub win32_runtime_path: String,
+	pub win16_runtime_path: String,
+	/// The web runner a `web` target's bundle carries; empty leaves a placeholder.
+	pub web_runner_path: String,
+
 	/// Keys this build does not know, kept so a newer or older Studio finds its own settings intact.
 	#[serde(flatten)]
 	pub extra: Map<String, Value>,
@@ -118,6 +126,10 @@ impl Default for Settings {
 			projects_folder: String::new(),
 			runner_path: String::new(),
 			docker_path: String::new(),
+			dos_runtime_path: String::new(),
+			win32_runtime_path: String::new(),
+			win16_runtime_path: String::new(),
+			web_runner_path: String::new(),
 			extra: Map::new(),
 		}
 	}
@@ -170,6 +182,10 @@ impl Settings {
 		clean_path("the projects folder", &self.projects_folder)?;
 		clean_path("the runner path", &self.runner_path)?;
 		clean_path("the Docker path", &self.docker_path)?;
+		clean_path("the DOS runtime path", &self.dos_runtime_path)?;
+		clean_path("the Win32 runtime path", &self.win32_runtime_path)?;
+		clean_path("the Windows 3.1 runtime path", &self.win16_runtime_path)?;
+		clean_path("the web runner path", &self.web_runner_path)?;
 		clean_path("the preview target", &self.preview_target)?;
 		if self.recent_projects.iter().any(|p| p.is_empty()) {
 			return Err("a recent project has no path".into());
@@ -340,7 +356,59 @@ pub fn check_machine(next: &Settings, patch: &Value) -> Result<(), String> {
 		tools::check_version(Path::new(&next.docker_path))
 			.map_err(|e| format!("Docker did not answer `--version`: {e}"))?;
 	}
+	for (key, label, path) in [
+		("dosRuntimePath", "the DOS runtime", &next.dos_runtime_path),
+		(
+			"win32RuntimePath",
+			"the Win32 runtime",
+			&next.win32_runtime_path,
+		),
+		(
+			"win16RuntimePath",
+			"the Windows 3.1 runtime",
+			&next.win16_runtime_path,
+		),
+		("webRunnerPath", "the web runner", &next.web_runner_path),
+	] {
+		if names(key) && !path.is_empty() && !Path::new(path).is_file() {
+			return Err(format!("{label}: `{path}` is not a file"));
+		}
+	}
 	Ok(())
+}
+
+/// The files builds carry, from the settings: the four runtime entries and the runner.
+pub fn build_runtimes(settings: &Settings) -> BuildRuntimes {
+	let some = |s: &str| (!s.is_empty()).then(|| s.to_owned());
+	BuildRuntimes {
+		dos: some(&settings.dos_runtime_path),
+		win32: some(&settings.win32_runtime_path),
+		win16: some(&settings.win16_runtime_path),
+		web_runner: some(&settings.web_runner_path),
+		engine: some(&settings.runner_path),
+	}
+}
+
+/// Gives the Studio the build paths in `settings`, as they were saved.
+pub fn apply_build_runtimes(studio: &Studio, settings: &Settings) {
+	studio.load_build_runtimes(build_runtimes(settings));
+}
+
+/// Saves a path a person or an agent named in the Studio (`set_build_runtime`) and tells every window.
+pub fn keep_build_runtimes(app: &AppHandle, runtimes: &BuildRuntimes) {
+	let Ok(path) = file(app) else { return };
+	let current = load(&path);
+	let next = Settings {
+		dos_runtime_path: runtimes.dos.clone().unwrap_or_default(),
+		win32_runtime_path: runtimes.win32.clone().unwrap_or_default(),
+		win16_runtime_path: runtimes.win16.clone().unwrap_or_default(),
+		web_runner_path: runtimes.web_runner.clone().unwrap_or_default(),
+		runner_path: runtimes.engine.clone().unwrap_or_default(),
+		..current
+	};
+	if save(&path, &next).is_ok() {
+		let _ = app.emit(SETTINGS_EVENT, &next);
+	}
 }
 
 /// A failure of the shell, such as a config directory Tauri cannot resolve.
@@ -364,6 +432,7 @@ pub fn read_settings(app: AppHandle) -> Result<Settings, StudioError> {
 pub fn write_settings(
 	app: AppHandle,
 	agent: State<Agent>,
+	state: State<crate::AppState>,
 	patch: Value,
 ) -> Result<Settings, StudioError> {
 	let path = file(&app).map_err(internal)?;
@@ -375,13 +444,18 @@ pub fn write_settings(
 		let _ = apply_agent(&agent, &next, &current);
 		return Err(StudioError::io(&path, e));
 	}
+	apply_build_runtimes(&state.studio, &next);
 	app.emit(SETTINGS_EVENT, &next).map_err(internal)?;
 	Ok(next)
 }
 
 /// Puts every setting back to its default and keeps the keys this build does not know.
 #[tauri::command]
-pub fn reset_settings(app: AppHandle, agent: State<Agent>) -> Result<Settings, StudioError> {
+pub fn reset_settings(
+	app: AppHandle,
+	agent: State<Agent>,
+	state: State<crate::AppState>,
+) -> Result<Settings, StudioError> {
 	let path = file(&app).map_err(internal)?;
 	let current = load(&path);
 	let next = Settings {
@@ -390,6 +464,7 @@ pub fn reset_settings(app: AppHandle, agent: State<Agent>) -> Result<Settings, S
 	};
 	apply_agent(&agent, &current, &next)?;
 	save(&path, &next).map_err(|e| StudioError::io(&path, e))?;
+	apply_build_runtimes(&state.studio, &next);
 	app.emit(SETTINGS_EVENT, &next).map_err(internal)?;
 	Ok(next)
 }
@@ -587,6 +662,47 @@ mod tests {
 		fs::write(&path, "[1]").unwrap();
 		assert_eq!(load(&path), Settings::default());
 		assert_eq!(load(&dir.join("missing.json")), Settings::default());
+		let _ = fs::remove_dir_all(&dir);
+	}
+
+	#[test]
+	fn the_build_files_are_kept_checked_and_handed_to_the_studio() {
+		let dir = temp("build-files");
+		fs::create_dir_all(&dir).unwrap();
+		let exe = dir.join("SETUP.EXE");
+		fs::write(&exe, b"MZ").unwrap();
+		let defaults = Settings::default();
+		assert!(defaults.dos_runtime_path.is_empty() && defaults.web_runner_path.is_empty());
+		assert_eq!(build_runtimes(&defaults), BuildRuntimes::default());
+		let patch = json!({
+			"dosRuntimePath": exe.to_string_lossy(),
+			"webRunnerPath": exe.to_string_lossy(),
+			"runnerPath": "/bin/liminal-engine",
+		});
+		let next = defaults.merged(&patch).unwrap();
+		let runtimes = build_runtimes(&next);
+		assert_eq!(runtimes.dos.as_deref(), exe.to_str());
+		assert_eq!(runtimes.web_runner.as_deref(), exe.to_str());
+		assert_eq!(runtimes.engine.as_deref(), Some("/bin/liminal-engine"));
+		assert!(runtimes.win32.is_none() && runtimes.win16.is_none());
+		assert!(
+			defaults
+				.merged(&json!({ "win32RuntimePath": "a\nb" }))
+				.is_err()
+		);
+		// A path that is not a file is refused when the patch names it, and not otherwise.
+		let missing = dir.join("none.exe").to_string_lossy().into_owned();
+		let bad = defaults
+			.merged(&json!({ "win16RuntimePath": missing }))
+			.unwrap();
+		let refused = check_machine(&bad, &json!({ "win16RuntimePath": missing }));
+		assert!(refused.unwrap_err().contains("not a file"));
+		assert!(check_machine(&bad, &json!({ "tabWidth": 2 })).is_ok());
+		assert!(check_machine(&next, &json!({ "dosRuntimePath": exe.to_string_lossy() })).is_ok());
+		// The Studio holds what the settings name.
+		let studio = Studio::new(Box::new(li_studio::MockBackend));
+		apply_build_runtimes(&studio, &next);
+		assert_eq!(studio.build_runtimes(), runtimes);
 		let _ = fs::remove_dir_all(&dir);
 	}
 
