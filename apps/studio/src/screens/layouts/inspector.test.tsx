@@ -103,9 +103,6 @@ function check(_kind: string, name: string, value: unknown, renderer?: string): 
 			}
 		}
 	}
-	if (name === 'enabled_when' && String(value).trim().endsWith('==')) {
-		notes.push({ severity: 'error', code: 'bad-condition', message: 'unexpected end' });
-	}
 	if (name === 'items' && Array.isArray(value)) {
 		const ids = (value as { id: string }[]).map((v) => v.id);
 		if (new Set(ids).size !== ids.length)
@@ -123,6 +120,7 @@ function fake() {
 	let current = start();
 	const saved: { label: string; layout: Layout }[] = [];
 	const asked: string[] = [];
+	const conditions: string[] = [];
 	const api = {
 		openProject: async () => summary,
 		projectSummary: async () => summary,
@@ -144,6 +142,18 @@ function fake() {
 			asked.push(`${kind}.${name}@${renderer}`);
 			return check(kind, name, value, renderer);
 		},
+		checkCondition: async (text: string) => {
+			conditions.push(text);
+			return text.trim().endsWith('==')
+				? {
+						ok: false,
+						message: 'unexpected end',
+						span: { start: 0, end: text.length },
+						unknown_components: [],
+						completions: [],
+					}
+				: { ok: true, unknown_components: [], completions: [] };
+		},
 		getFlow: async () => ({ flow, errors: [] }),
 		getLayout: async () => current,
 		setLayout: async (_id: string, next: Layout, label: string) => {
@@ -162,7 +172,7 @@ function fake() {
 		pickProject: async () => null,
 		getTauri: async () => tauriViewFixture(),
 	} as unknown as Api;
-	return { api, saved, asked };
+	return { api, saved, asked, conditions };
 }
 
 async function boot(select?: string) {
@@ -430,15 +440,17 @@ describe('the items table', () => {
 });
 
 describe('the condition box', () => {
-	it('shows the parser’s message and saves a valid condition', async () => {
-		const { root, saved } = await boot('button');
-		const box = input(root, 'enabled_when');
+	it('is the flow editor’s box, asking check_condition, and saves the text when left', async () => {
+		const { root, saved, conditions } = await boot('button');
+		const box = field(root, 'enabled_when').querySelector<HTMLInputElement>(
+			'input[role="combobox"]',
+		)!;
 		await type(box, 'state.accepted ==');
-		expect(field(root, 'enabled_when').querySelector('[role="alert"]')!.textContent).toBe(
-			'unexpected end',
-		);
-		await blur(box);
-		expect(saved).toHaveLength(0);
+		await act(async () => {
+			await new Promise((r) => setTimeout(r, 200));
+		});
+		expect(conditions).toContain('state.accepted ==');
+		expect(field(root, 'enabled_when').textContent).toContain('unexpected end');
 		await type(box, 'state.accepted == true');
 		await blur(box);
 		expect(lastNode(saved, 0).props!.enabled_when).toBe('state.accepted == true');
@@ -519,14 +531,12 @@ describe('the pseudo-locales', () => {
 		setActiveLocale('en-XA', pseudoCatalogue(enMessages, accentMessage));
 		const { root } = await boot('button');
 		expect(root.querySelector('h3')!.textContent).not.toBe('Node');
-		expect(field(root, 'enabled_when').querySelector('input')!.placeholder).toMatch(/[^\x00-\x7f]/);
+		expect(field(root, 'region').querySelector('option')!.textContent).toMatch(/[^\x00-\x7f]/);
 	});
 
 	it('draws the mirrored catalogue with logical spacing, so the fields flip', async () => {
 		setActiveLocale('ar-XB', pseudoCatalogue(enMessages, rightToLeftMessage));
 		const { root } = await boot('button');
-		expect(field(root, 'enabled_when').querySelector('input')!.placeholder).not.toBe(
-			'for example state.accepted == true',
-		);
+		expect(field(root, 'region').querySelector('option')!.textContent).not.toBe('(default)');
 	});
 });

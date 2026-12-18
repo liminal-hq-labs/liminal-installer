@@ -42,7 +42,7 @@ const luminance = (c: [number, number, number]) => {
 	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
-/** A cut-down `check_prop`: type, choice, colour (snap and contrast), art, items and condition shape. */
+/** A cut-down `check_prop`: type, choice, colour (snap and contrast), art and items. */
 export function demoCheckProp(
 	kind: string,
 	name: string,
@@ -120,12 +120,7 @@ export function demoCheckProp(
 			if (ids.has(item.id)) error('duplicate-item-id', `The id \`${item.id}\` is used twice.`);
 			ids.add(item.id);
 		}
-	} else if (
-		spec.type === 'condition' &&
-		typeof value === 'string' &&
-		/(==|!=|and|or|not|in)\s*$/.test(value.trim())
-	)
-		error('bad-condition', 'unexpected end of expression');
+	}
 	out.ok = !notes.some((n) => n.severity === 'error');
 	return out;
 }

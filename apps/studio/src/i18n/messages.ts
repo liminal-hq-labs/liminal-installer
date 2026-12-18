@@ -499,7 +499,6 @@ export const enMessages = {
 	'layouts.field.clear': 'Clear',
 	'layouts.field.presets': 'Art presets',
 	'layouts.field.editJson': 'Edit as JSON',
-	'layouts.field.conditionExample': 'for example state.accepted == true',
 	'layouts.field.projectFiles': 'Files in the project',
 	'layouts.field.noFile': '(no file)',
 	'layouts.field.placeholderHint': 'Type { to insert a value such as {product.version}.',

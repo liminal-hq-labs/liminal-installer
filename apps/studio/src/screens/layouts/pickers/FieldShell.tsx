@@ -18,10 +18,20 @@ interface Props {
 	onReset?: () => void;
 	/** The renderer being looked at, to say when it does not read the property. */
 	look: string;
+	/** True when the control draws the name itself, as the condition box does. */
+	ownLabel?: boolean;
 	children: (a: { id: string; describedBy: string }) => ReactNode;
 }
 
-export function FieldShell({ spec, notes = [], differs, onReset, look, children }: Props) {
+export function FieldShell({
+	spec,
+	notes = [],
+	differs,
+	onReset,
+	look,
+	ownLabel,
+	children,
+}: Props) {
 	const id = useId();
 	const helpId = `${id}-help`;
 	const noteId = `${id}-notes`;
@@ -33,9 +43,11 @@ export function FieldShell({ spec, notes = [], differs, onReset, look, children 
 			data-differs={differs ? 'true' : undefined}
 		>
 			<div className={styles.head}>
-				<label className={styles.name} htmlFor={id}>
-					{spec.name}
-				</label>
+				{ownLabel ? null : (
+					<label className={styles.name} htmlFor={id}>
+						{spec.name}
+					</label>
+				)}
 				{differs ? (
 					<span
 						className={styles.dot}
