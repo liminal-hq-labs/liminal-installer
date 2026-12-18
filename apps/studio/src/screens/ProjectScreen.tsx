@@ -3,10 +3,12 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+import { BuildPanel } from '../build/BuildPanel';
 import { MessageText } from '../ui/MessageText';
+import { TargetsEditor } from './project/TargetsEditor';
 import { useEffect, useRef } from 'react';
 import { t, tn } from '../i18n/messages';
-import { errorCount, targetStatus } from '../lib/format';
+import { errorCount } from '../lib/format';
 import { useProject, usePreview, useStudio } from '../app/StudioContext';
 import { cx } from '../ui/cx';
 import text from '../ui/text.module.css';
@@ -14,14 +16,6 @@ import ui from '../ui/ui.module.css';
 import './ProjectScreen.module.css';
 import { RailLayout } from '../ui/LiveRail';
 import { OverviewRail } from './rails/OverviewRail';
-
-const STATUS_LABEL = {
-	ok: 'project.status.ok',
-	warning: 'project.status.warning',
-	error: 'project.status.error',
-} as const;
-
-const PILL = { ok: ui.pillOk, warning: ui.pillWarning, error: ui.pillError } as const;
 
 function Stat({ label, value, note }: { label: string; value: string | number; note: string }) {
 	return (
@@ -101,46 +95,8 @@ function ProjectScreenBody() {
 					note={tn('project.findings', problems.length)}
 				/>
 			</div>
-			<section className={ui.card} aria-labelledby="targets-h">
-				<h2 id="targets-h">{t('project.targets')}</h2>
-				<table>
-					<thead>
-						<tr>
-							{(
-								[
-									'project.col.target',
-									'project.col.renderer',
-									'project.col.theme',
-									'project.col.outputs',
-									'project.col.components',
-									'project.col.status',
-								] as const
-							).map((c) => (
-								<th key={c} scope="col">
-									{t(c)}
-								</th>
-							))}
-						</tr>
-					</thead>
-					<tbody>
-						{summary.targets.map((target) => {
-							const status = targetStatus(problems, target.full_id);
-							return (
-								<tr key={target.full_id}>
-									<td>{target.id}</td>
-									<td className={cx(text.mono, text.violet)}>{target.renderer}</td>
-									<td>{target.theme ?? '—'}</td>
-									<td className={text.muted}>{target.outputs.join(' · ')}</td>
-									<td className={text.muted}>{target.components.join(', ')}</td>
-									<td>
-										<span className={cx(ui.pill, PILL[status])}>{t(STATUS_LABEL[status])}</span>
-									</td>
-								</tr>
-							);
-						})}
-					</tbody>
-				</table>
-			</section>
+			<TargetsEditor />
+			<BuildPanel />
 			<div className={ui.columns}>
 				<section className={ui.card} aria-labelledby="comp-h">
 					<h2 id="comp-h">{t('project.components')}</h2>

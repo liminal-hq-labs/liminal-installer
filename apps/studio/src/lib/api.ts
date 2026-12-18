@@ -5,6 +5,7 @@
 
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { t } from '../i18n/messages';
+import { tauriAuthoring, type AuthoringApi } from './authoringApi';
 import type {
 	AssetResult,
 	BindSuggestion,
@@ -195,6 +196,12 @@ export interface BuildApi {
 	getBuildRuntimes(): Promise<RuntimeStatus[]>;
 	/** Names (or with `null` clears) the file a build carries; it is kept in Preferences. */
 	setBuildRuntime(runtime: RuntimeKind, path: string | null): Promise<RuntimeStatus[]>;
+	/** Calls `handler` with a build as it moves (the `studio://job` event); resolves to an unsubscribe function. */
+	onJob(handler: (status: BuildStatus) => void): Promise<() => void>;
+	/** Asks the person for the file a runtime is: a window of the system's. Null when cancelled. */
+	pickRuntime(runtime: RuntimeKind, startIn?: string): Promise<string | null>;
+	/** Shows a file a build wrote, or its folder, in the file manager (the desktop shell only). */
+	revealBuildOutput(path: string): Promise<void>;
 }
 
 const noBuildError = () => new StudioError('backend', t('build.unavailable'));
@@ -219,6 +226,11 @@ export const noBuild: BuildApi = {
 	listBuilds: async () => [],
 	getBuildRuntimes: async () => [],
 	setBuildRuntime: async () => {
+		throw noBuildError();
+	},
+	onJob: async () => () => undefined,
+	pickRuntime: async () => null,
+	revealBuildOutput: async () => {
 		throw noBuildError();
 	},
 };
@@ -427,7 +439,8 @@ export const noThemes: ThemesApi = {
 	assetUrl: (path) => path,
 };
 
-export interface Api extends TuiApi, MediaApi, FlowEditApi, ThemesApi, LookApi, BuildApi {
+export interface Api
+	extends TuiApi, MediaApi, FlowEditApi, ThemesApi, LookApi, BuildApi, AuthoringApi {
 	openProject(path: string): Promise<ProjectSummary>;
 	projectSummary(): Promise<ProjectSummary>;
 	listTargets(): Promise<TargetInfo[]>;
@@ -500,6 +513,8 @@ export interface Api extends TuiApi, MediaApi, FlowEditApi, ThemesApi, LookApi, 
 }
 
 export const CHANGE_EVENT = 'studio://changed';
+/** The event a build's progress arrives on. */
+export const JOB_EVENT = 'studio://job';
 
 const ERROR_KINDS: readonly ErrorKind[] = [
 	'not_found',
@@ -643,6 +658,18 @@ async function tauriApi(): Promise<Api> {
 		listBuilds: () => invoke('list_builds'),
 		getBuildRuntimes: () => invoke('get_build_runtimes'),
 		setBuildRuntime: (runtime, path) => invoke('set_build_runtime', { runtime, path }),
+		onJob: async (handler) => listen<BuildStatus>(JOB_EVENT, (e) => handler(e.payload)),
+		pickRuntime: async (runtime, startIn) => {
+			const { open } = await import('@tauri-apps/plugin-dialog');
+			const picked = await open({
+				directory: false,
+				title: t('build.pickRuntimeTitle', { runtime }),
+				...(startIn ? { defaultPath: startIn } : {}),
+			});
+			return typeof picked === 'string' ? picked : null;
+		},
+		revealBuildOutput: (path) => invoke('reveal_build_output', { path }),
+		...tauriAuthoring(),
 		getInstallTree: (target, components, against) =>
 			invoke('get_install_tree', {
 				target,

@@ -3,6 +3,7 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+import { JobsIndicator } from '../build/JobsIndicator';
 import { MessageText } from '../ui/MessageText';
 import { Outlet } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -116,6 +117,7 @@ function StatusBar() {
 						{problemSummary(errors, warnings)}
 					</button>
 				)}
+				<JobsIndicator className={styles.statusbarBtn} />
 				<button
 					type="button"
 					className={styles.statusbarBtn}

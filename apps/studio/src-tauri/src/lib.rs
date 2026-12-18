@@ -679,6 +679,28 @@ fn reveal(app: tauri::AppHandle, what: String) -> Res<()> {
 	tools::reveal(&path).map_err(|e| StudioError::new(ErrorKind::Io, e))
 }
 
+/// Shows what a build wrote, a file or its folder, in the file manager. Only a path inside the output
+/// folder of a build this session ran can be asked for.
+#[tauri::command]
+fn reveal_build_output(state: State<AppState>, path: String) -> Res<()> {
+	let roots: Vec<PathBuf> = state
+		.studio
+		.list_builds()
+		.iter()
+		.flat_map(|build| build.results.iter())
+		.filter_map(|result| result.report.as_ref())
+		.map(|report| PathBuf::from(&report.out_dir))
+		.collect();
+	let wanted = std::path::Path::new(&path);
+	if !tools::inside_any(&roots, wanted) {
+		return Err(StudioError::new(
+			ErrorKind::InvalidInput,
+			format!("`{path}` is not in the output of a build"),
+		));
+	}
+	tools::reveal(wanted).map_err(|e| StudioError::new(ErrorKind::Io, e))
+}
+
 // ---- components, targets and staged files (WP-STU-20) -------------------------------------
 
 #[tauri::command]
@@ -1115,6 +1137,7 @@ pub fn run() {
 			mcp_regenerate_token,
 			app_info,
 			reveal,
+			reveal_build_output,
 			settings::read_settings,
 			settings::write_settings,
 			settings::reset_settings,

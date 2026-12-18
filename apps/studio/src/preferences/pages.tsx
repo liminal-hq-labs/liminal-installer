@@ -359,7 +359,14 @@ function PathRows({
 	placeholder,
 }: {
 	p: PageProps;
-	name: 'projectsFolder' | 'runnerPath' | 'dockerPath';
+	name:
+		| 'projectsFolder'
+		| 'runnerPath'
+		| 'dockerPath'
+		| 'dosRuntimePath'
+		| 'win32RuntimePath'
+		| 'win16RuntimePath'
+		| 'webRunnerPath';
 	label: string;
 	description: ReactNode;
 	kind: 'folder' | 'file';
@@ -419,6 +426,38 @@ export function ProjectsPage(p: PageProps) {
 					title={t('prefs.runner.title')}
 					placeholder={RUNNER_BINARY}
 					description={t('prefs.runner.desc')}
+				/>
+				<PathRows
+					p={p}
+					name="dosRuntimePath"
+					label={t('prefs.dosRuntime.label')}
+					kind="file"
+					title={t('prefs.dosRuntime.title')}
+					description={t('prefs.runtime.desc')}
+				/>
+				<PathRows
+					p={p}
+					name="win32RuntimePath"
+					label={t('prefs.win32Runtime.label')}
+					kind="file"
+					title={t('prefs.win32Runtime.title')}
+					description={t('prefs.runtime.desc')}
+				/>
+				<PathRows
+					p={p}
+					name="win16RuntimePath"
+					label={t('prefs.win16Runtime.label')}
+					kind="file"
+					title={t('prefs.win16Runtime.title')}
+					description={t('prefs.runtime.desc')}
+				/>
+				<PathRows
+					p={p}
+					name="webRunnerPath"
+					label={t('prefs.webRunner.label')}
+					kind="file"
+					title={t('prefs.webRunner.title')}
+					description={t('prefs.webRunner.desc')}
 				/>
 				<PathRows
 					p={p}

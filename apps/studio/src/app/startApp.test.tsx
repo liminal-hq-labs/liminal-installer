@@ -20,6 +20,7 @@ import {
 	noThemes,
 	type Api,
 } from '../lib/api';
+import { noAuthoring } from '../lib/authoringApi';
 import { browserSettings } from '../lib/settings';
 import { tauriViewFixture } from '../lib/tauriFixture';
 import type {
@@ -150,6 +151,7 @@ function fakeApi(overrides: Partial<Api> = {}): Fake {
 		...noFlowEdit,
 		...noLook,
 		...noBuild,
+		...noAuthoring,
 		...noMedia,
 		...noThemes,
 		checkProject: async () => fake.problems,

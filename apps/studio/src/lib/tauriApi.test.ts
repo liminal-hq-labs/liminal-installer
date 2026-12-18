@@ -183,6 +183,34 @@ describe('the Tauri commands', () => {
 		});
 	});
 
+	it('shows a build output in the file manager through the backend, and picks a runtime in a file window', async () => {
+		open.mockResolvedValueOnce('/x/SETUP.EXE').mockResolvedValueOnce(null);
+		const api = await createApi();
+		await api.revealBuildOutput('/p/build/dos-x86');
+		expect(invoke).toHaveBeenLastCalledWith('reveal_build_output', { path: '/p/build/dos-x86' });
+		expect(await api.pickRuntime('dos', '/rt')).toBe('/x/SETUP.EXE');
+		expect(open).toHaveBeenLastCalledWith(
+			expect.objectContaining({ directory: false, defaultPath: '/rt' }),
+		);
+		expect(await api.pickRuntime('win16')).toBeNull();
+	});
+
+	it('edits a target by the names the shell registers', async () => {
+		const api = await createApi();
+		await api.updateTarget('dos-x86:tui-retro', { theme: '' }, 'Change the theme');
+		expect(invoke).toHaveBeenLastCalledWith('update_target', {
+			target: 'dos-x86:tui-retro',
+			patch: { theme: '' },
+			label: 'Change the theme',
+		});
+		await api.setTargetComponents('dos-x86:tui-retro', ['game'], 'Components');
+		expect(invoke).toHaveBeenLastCalledWith('set_target_components', {
+			target: 'dos-x86:tui-retro',
+			components: ['game'],
+			label: 'Components',
+		});
+	});
+
 	it('shows a finished picture from its file through the asset protocol, not from bytes in the reply', async () => {
 		const api = await createApi();
 		const src = api.realRenderImageSrc({

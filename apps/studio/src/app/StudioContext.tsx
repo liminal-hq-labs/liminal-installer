@@ -6,6 +6,7 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 import type { ChromeState } from '../chrome/chromeStore';
+import type { BuildState } from '../stores/build';
 import type { InstallTreeState } from '../stores/installTree';
 import type { MediaState } from '../stores/media';
 import type { PreviewState } from '../stores/preview';
@@ -13,6 +14,7 @@ import type { ProjectState } from '../stores/project';
 import type { ScriptState } from '../stores/script';
 import type { Studio } from '../stores/studio';
 import type { TauriState } from '../stores/tauri';
+import type { TargetsState } from '../stores/targets';
 import type { ThemesState } from '../stores/themes';
 import type { ToastState } from '../stores/toasts';
 
@@ -52,6 +54,14 @@ export function useInstallTree<T>(select: (state: InstallTreeState) => T): T {
 
 export function useThemes<T>(select: (state: ThemesState) => T): T {
 	return useStore(useStudio().themes.store, select);
+}
+
+export function useBuild<T>(select: (state: BuildState) => T): T {
+	return useStore(useStudio().builds.store, select);
+}
+
+export function useTargets<T>(select: (state: TargetsState) => T): T {
+	return useStore(useStudio().targets.store, select);
 }
 
 export function useToast<T>(select: (state: ToastState) => T): T {

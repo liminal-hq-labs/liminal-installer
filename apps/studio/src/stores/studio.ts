@@ -18,8 +18,10 @@ import type { Settings } from '../lib/settings';
 import type { Flow, Layout, LayoutNode, NodeEdit, Placement, TreeDiskLink } from '../lib/types';
 import type { TerminalView } from '../preview/TerminalPreview';
 import { EMPTY_WALK_SCENARIO, createPreviewStore, type PreviewStore } from './preview';
+import { createBuilds, type Builds } from './build';
 import { createInstallTrees, type InstallTrees } from './installTree';
 import { createMedia, type Media } from './media';
+import { createTargets, type Targets } from './targets';
 import { createThemes, type Themes } from './themes';
 import { createProjectStore, type ProjectStore } from './project';
 import { createScriptStore, initialScriptState, type ScriptStore } from './script';
@@ -99,6 +101,12 @@ export interface Studio {
 	readonly installTree: InstallTrees;
 	/** The project's themes and the one picked. */
 	readonly themes: Themes;
+	/** The Targets table's data: the targets, the catalogue and what each writes. */
+	readonly targets: Targets;
+	/** Builds: what one needs, how it is going and its results. */
+	readonly builds: Builds;
+	/** Asks in a confirmation window; null when nothing can ask (a test without one) or the window is closed. */
+	ask(spec: DialogSpec): Promise<DialogResult | null>;
 	/** The live editor, registered by the Scripts screen while it is on screen. */
 	readonly editor: { current: ScriptEditor | null };
 	readonly settings: () => Settings;
@@ -164,6 +172,8 @@ export function createStudio(options: StudioOptions): Studio {
 	const media = createMedia(api);
 	const installTree = createInstallTrees(api);
 	const themes = createThemes(api);
+	const targets = createTargets(api);
+	const builds = createBuilds(api);
 	const editor: Studio['editor'] = { current: null };
 	const disposers: (() => void)[] = [];
 
@@ -415,6 +425,8 @@ export function createStudio(options: StudioOptions): Studio {
 		media.clear();
 		installTree.clear();
 		themes.clear();
+		targets.clear();
+		builds.clear();
 	}
 
 	/** Reloads whatever the current project and screen show. A dirty script is kept. A selection the project no longer has falls back to its first. */
@@ -583,6 +595,9 @@ export function createStudio(options: StudioOptions): Studio {
 			});
 		});
 		disposers.push(off);
+		// A backend that cannot build (a test double) leaves the panel empty.
+		await builds.init().catch(() => undefined);
+		disposers.push(() => builds.dispose());
 
 		let seen = settings();
 		disposers.push(
@@ -642,6 +657,9 @@ export function createStudio(options: StudioOptions): Studio {
 		media,
 		installTree,
 		themes,
+		targets,
+		builds,
+		ask: async (spec) => (options.confirm ? options.confirm(spec) : null),
 		editor,
 		settings,
 		run,
