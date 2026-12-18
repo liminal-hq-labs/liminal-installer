@@ -15,7 +15,14 @@ export const rendererMessages = {
 	'renderer.stepOf': 'Step {value} of {max}',
 	'renderer.required': 'required',
 	'renderer.image': 'image',
-	'renderer.customContent': 'custom content',
+	// translator: Placeholder for a custom node in a web preview.
+	'renderer.customWeb': 'Web content',
+	// translator: Placeholder for a custom node in a canvas preview: the theme draws it itself.
+	'renderer.customCanvas': 'Drawn by the theme on a canvas',
+	// translator: Small badge on a web preview, naming the renderer.
+	'renderer.badgeWeb': 'Web renderer',
+	// translator: Small badge on a canvas preview, naming the renderer.
+	'renderer.badgeCanvas': 'Canvas renderer',
 	'renderer.slot': 'The page’s layout is drawn here',
 	// translator: Default credit line on the classic backdrop.
 	'renderer.credit': 'Liminal Installer',

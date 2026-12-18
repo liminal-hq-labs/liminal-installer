@@ -767,6 +767,206 @@
 		inset -1px -1px #fff;
 }
 
+/* ---------------- Windows 3.1 ---------------- */
+
+/*
+ * Drawn from the Windows for Workgroups 3.11 screenshots of the Win16 runtime (docs/images/win16-w31-*):
+ * a white client area, a grey sizing border inside a thin black frame, a pale blue active title bar with
+ * black bold text, a rounded grey button with a black outline and a heavier one for the default, black
+ * gauge fill, and the system font in bold. The page also carries `.pvWin95`, so the list, field and
+ * choice rules of the classic looks apply and the rules below override them.
+ * One-line swaps: --w31-title and --w31-title-text (the stock scheme is navy with white text).
+ */
+.pvWin31 {
+	--w31-title: #a5cbf7;
+	--w31-title-text: #000;
+	--w31-border: #a5a2a5;
+	--w31-face: #c6c3c6;
+	--w31-shade: #848284;
+	--bevel: inset -1px -1px var(--w31-shade), inset 1px 1px #fff, inset -2px -2px var(--w31-shade);
+	--sunk: inset 0 0 0 1px #000;
+	width: 800px;
+	height: 600px;
+	background: #0000aa;
+	font:
+		700 13px/1.25 'MS Sans Serif',
+		'Microsoft Sans Serif',
+		Arial,
+		Helvetica,
+		sans-serif;
+	color: #000;
+}
+.pvW31Mark {
+	position: absolute;
+	left: 24px;
+	top: 18px;
+	font-size: 22px;
+	color: #fff;
+}
+.pvW31Sub {
+	position: absolute;
+	left: 24px;
+	top: 48px;
+	color: #fff;
+}
+.pvWin31 .pvWDialog {
+	left: 120px;
+	top: 76px;
+	width: 560px;
+	padding: 4px;
+	background: var(--w31-border);
+	box-shadow: 0 0 0 1px #000;
+}
+.pvWin31 .pvWTitle {
+	position: relative;
+	height: 20px;
+	padding: 0;
+	justify-content: center;
+	background: var(--w31-title);
+	color: var(--w31-title-text);
+	border: 1px solid #000;
+}
+.pvW31Name {
+	line-height: 18px;
+}
+.pvW31Sys {
+	position: absolute;
+	left: -1px;
+	top: -1px;
+	bottom: -1px;
+	width: 20px;
+	background: var(--w31-face);
+	border: 1px solid #000;
+	box-shadow:
+		inset 1px 1px #fff,
+		inset -1px -1px var(--w31-shade);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.pvW31Sys i {
+	display: block;
+	width: 10px;
+	height: 3px;
+	background: #fff;
+	border: 1px solid #000;
+	box-sizing: content-box;
+	margin-top: 1px;
+}
+.pvW31Client {
+	background: #fff;
+	border: 1px solid #000;
+	border-top: 0;
+}
+.pvWin31 .pvWMain {
+	padding: 14px 16px 8px;
+	min-height: 290px;
+	gap: 0;
+}
+.pvWin31 .pvWContent {
+	gap: 10px;
+}
+.pvWin31 .pvWContent .pvStack {
+	gap: 10px;
+}
+.pvWin31 .pvWFooter {
+	padding: 6px 16px 14px;
+}
+.pvWin31 .pvText,
+.pvWin31 .pvCaption {
+	line-height: 1.25;
+	color: #000;
+}
+.pvWin31 .pvBox {
+	width: 13px;
+	height: 13px;
+	box-shadow: var(--sunk);
+	background: #fff;
+}
+.pvWin31 .pvBox.on::after {
+	left: 0;
+	top: 0;
+	width: 13px;
+	height: 13px;
+	border: 0;
+	transform: none;
+	background:
+		linear-gradient(45deg, transparent 46%, #000 46%, #000 54%, transparent 54%),
+		linear-gradient(-45deg, transparent 46%, #000 46%, #000 54%, transparent 54%);
+}
+.pvWin31 .pvDot {
+	box-shadow: var(--sunk);
+}
+.pvWin31 .pvField .pvInput,
+.pvWin31 .pvPath .pvInput {
+	background: #fff;
+	box-shadow: var(--sunk);
+	padding: 2px 6px;
+}
+.pvWin31 .pvPath {
+	box-shadow: var(--sunk);
+	margin-top: 22px;
+}
+.pvWin31 .pvPath .pvCaption {
+	background: #fff;
+}
+.pvWin31 .pvButton {
+	min-width: 84px;
+	height: 26px;
+	border: 1px solid #000;
+	border-radius: 3px;
+	background: var(--w31-face);
+	box-shadow: var(--bevel);
+	font: inherit;
+	color: #000;
+}
+.pvWin31 .pvButton.pvDefault {
+	border-width: 2px;
+	box-shadow: var(--bevel);
+	outline: 1px dotted #000;
+	outline-offset: -6px;
+}
+.pvWin31 .pvButton:disabled {
+	color: var(--w31-shade);
+}
+.pvWin31 .pvMeter {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 3px;
+}
+.pvWin31 .pvMeterCaption {
+	display: none;
+}
+.pvWin31 .pvBar {
+	display: block;
+	height: 18px;
+	padding: 0;
+	background: #fff;
+	box-shadow: var(--sunk);
+	position: relative;
+}
+.pvWin31 .pvBarFill {
+	display: block;
+	height: 100%;
+	background: #000;
+}
+.pvWin31 .pvBillboard {
+	background: transparent;
+	color: #000;
+	box-shadow: none;
+	padding: 0;
+	min-height: 0;
+}
+.pvWin31 .pvBbDots {
+	display: none;
+}
+.pvWin31 .pvDocument {
+	font:
+		700 12px/1.3 'Courier New',
+		monospace;
+}
+
 /* ---------------- Afterglow and Neutral ---------------- */
 
 .pvModern {
@@ -1789,4 +1989,30 @@
 .pv button:disabled {
 	opacity: 0.45;
 	cursor: not-allowed;
+}
+
+/* The renderer badge a web or canvas preview carries, and the custom-node placeholder. */
+.pvBadge {
+	position: absolute;
+	right: 10px;
+	bottom: 8px;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font:
+		600 11px/1.4 system-ui,
+		sans-serif;
+	letter-spacing: 0.02em;
+	background: rgba(0, 0, 0, 0.55);
+	color: #fff;
+	pointer-events: none;
+	z-index: 5;
+}
+.pvBadgeCanvas {
+	background: rgba(90, 40, 160, 0.75);
+}
+.pvCustomCanvas {
+	border-style: dashed;
+}
+.pvCustomWeb {
+	border-style: solid;
 }

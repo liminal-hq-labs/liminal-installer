@@ -133,6 +133,7 @@ export function App({ runner }: { runner: Runner }) {
 						live,
 						fit: 'contain',
 						scheme: 'system',
+						badge: false,
 						interact: {
 							mode: 'run',
 							onChange: runner.change,
