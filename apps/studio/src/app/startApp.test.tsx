@@ -9,7 +9,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { problemSummary } from '../lib/format';
 import { startApp, type App } from './startApp';
 import { createChromeStore } from '../chrome/chromeStore';
-import { StudioError, noFlowEdit, noMedia, noTerminal, noThemes, type Api } from '../lib/api';
+import {
+	StudioError,
+	noFlowEdit,
+	noMedia,
+	noLook,
+	noTerminal,
+	noThemes,
+	type Api,
+} from '../lib/api';
 import { browserSettings } from '../lib/settings';
 import { tauriViewFixture } from '../lib/tauriFixture';
 import type {
@@ -131,6 +139,7 @@ function fakeApi(overrides: Partial<Api> = {}): Fake {
 		getPreview: async () => null,
 		...noTerminal,
 		...noFlowEdit,
+		...noLook,
 		...noMedia,
 		...noThemes,
 		checkProject: async () => fake.problems,

@@ -41,6 +41,7 @@ pub fn tool_list() -> Value {
 		{"name": "list_layouts", "description": "List the project's layouts in the order the flow (default `install`) shows them: id, theme group, file below installer/, the step position (absent when the flow does not use it), whether it is a stage, and the other layouts with the same name.", "inputSchema": schema(json!({"flow": id}), &[])},
 		{"name": "list_binds", "description": "List the binds a layout node of `kind` can take, such as engine.meter.file for a meter or components.selected for a checklist, each with a one-line description. Any other value is also accepted.", "inputSchema": schema(json!({"kind": {"type": "string"}}), &["kind"])},
 		{"name": "get_node_schema", "description": "Read the layout node schema: every node kind, the properties each reads (type, accepted values, renderers, help) and the children each container accepts. Needs no open project.", "inputSchema": schema(json!({}), &[])},
+		{"name": "get_layout_choice", "description": "The layout a target draws for a page name, and the stage around it: the target's theme's own layout, then the themes on its `fallback` chain, then the shared one. Returns the layout id, the stage id when the theme chain has one, and the theme the layout came from.", "inputSchema": schema(json!({"target": {"type": "string"}, "name": {"type": "string"}}), &["target", "name"])},
 		{"name": "read_script", "description": "Read a Lua script by its path under installer/, such as scripts/sound-setup.lua.", "inputSchema": schema(json!({"path": {"type": "string"}}), &["path"])},
 		{"name": "write_script", "description": "Create or replace a Lua script.", "inputSchema": schema(json!({"path": {"type": "string"}, "source": {"type": "string"}, "label": label}), &["path", "source"])},
 		{"name": "test_script", "description": "Run a script's tests; `source` tests unsaved text instead of the file, and `target` (os-arch:renderer) runs them against that target's machine and components.", "inputSchema": schema(json!({"path": {"type": "string"}, "source": {"type": "string"}, "target": {"type": "string"}}), &["path"])},
@@ -295,6 +296,9 @@ pub fn call_tool(studio: &Studio, name: &str, args: &Value) -> Result<Value, Stu
 		"list_layouts" => to_value(&studio.list_layouts(args.get("flow").and_then(Value::as_str))?),
 		"list_binds" => to_value(&studio.list_binds(str_arg(args, "kind")?)?),
 		"get_node_schema" => to_value(&studio.get_node_schema()),
+		"get_layout_choice" => {
+			to_value(&studio.get_layout_choice(str_arg(args, "target")?, str_arg(args, "name")?)?)
+		}
 		"update_layout" => {
 			let id = str_arg(args, "id")?;
 			let label = label(format!("Agent: update layout `{id}`"));
@@ -830,6 +834,7 @@ mod tests {
 				"list_layouts",
 				"list_binds",
 				"get_node_schema",
+				"get_layout_choice",
 				"read_script",
 				"write_script",
 				"test_script",

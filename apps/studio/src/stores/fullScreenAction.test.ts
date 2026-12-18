@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createChromeStore } from '../chrome/chromeStore';
 import type { Navigator } from './studio';
-import { noFlowEdit, noTerminal, type Api } from '../lib/api';
+import { noFlowEdit, noLook, noTerminal, type Api } from '../lib/api';
 import { browserSettings } from '../lib/settings';
 import type { Preview } from '../lib/types';
 import { createStudio } from './studio';
@@ -21,7 +21,7 @@ const memory = () => {
 
 function studio(openPreviewWindow?: Parameters<typeof createStudio>[0]['openPreviewWindow']) {
 	const chrome = createChromeStore(browserSettings(memory()));
-	const api = { ...noTerminal, ...noFlowEdit } as unknown as Api;
+	const api = { ...noTerminal, ...noFlowEdit, ...noLook } as unknown as Api;
 	const nav: Navigator = {
 		go: async () => undefined,
 		current: () => 'preview',

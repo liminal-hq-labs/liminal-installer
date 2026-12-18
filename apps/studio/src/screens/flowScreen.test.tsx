@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
 import { createChromeStore } from '../chrome/chromeStore';
 import { SCREEN_ACTIONS } from '../chrome/menuModel';
-import { StudioError, noMedia, noTerminal, type Api } from '../lib/api';
+import { StudioError, noLook, noMedia, noTerminal, type Api } from '../lib/api';
 import { browserSettings } from '../lib/settings';
 import { tauriViewFixture } from '../lib/tauriFixture';
 import type {
@@ -154,6 +154,7 @@ function fake() {
 		runPreview: async () => preview,
 		getPreview: async () => null,
 		...noTerminal,
+		...noLook,
 		...noMedia,
 		moveStep: async (_f: string, step: string, anchor: string, after: boolean) => {
 			calls.moves.push([step, anchor, after]);

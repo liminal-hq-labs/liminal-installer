@@ -293,6 +293,26 @@ impl Studio {
 		})
 	}
 
+	/// The layout a target draws for the page `name`, and its stage: the theme's own, then the
+	/// theme's `fallback` chain, then the shared layout (as the compiled and running installer do).
+	pub fn get_layout_choice(
+		&self,
+		target: &str,
+		name: &str,
+	) -> Result<crate::layouts::LayoutChoice, StudioError> {
+		self.with_project(|p| {
+			let t = p
+				.installer
+				.targets
+				.iter()
+				.find(|t| t.full_id() == target)
+				.or_else(|| p.installer.targets.iter().find(|t| t.id == target))
+				.ok_or_else(|| StudioError::NotFound(format!("target `{target}`")))?;
+			crate::layouts::choose_layout(&p.layouts, &p.themes, p.theme_for(t).as_deref(), name)
+				.ok_or_else(|| StudioError::NotFound(format!("layout `{name}` for `{target}`")))
+		})
+	}
+
 	pub fn get_layout(&self, id: &str, renderer: Option<&str>) -> Result<Layout, StudioError> {
 		self.with_project(|p| {
 			let layout = p

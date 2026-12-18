@@ -114,3 +114,13 @@ export type { ThemeEdit } from '@liminal-hq/installer-protocol/generated/ThemeEd
 export type { ThemeProblem } from '@liminal-hq/installer-protocol/generated/ThemeProblem';
 export type { ThemeSummary } from '@liminal-hq/installer-protocol/generated/ThemeSummary';
 export type { ThemeView } from '@liminal-hq/installer-protocol/generated/ThemeView';
+export type { CompiledPage } from '@liminal-hq/installer-protocol/generated/CompiledPage';
+export type { CompiledDifference } from '@liminal-hq/installer-protocol/generated/CompiledDifference';
+export type { CompiledWidget } from '@liminal-hq/installer-protocol/generated/CompiledWidget';
+export type { LayoutChoice } from '@liminal-hq/installer-protocol/generated/LayoutChoice';
+export type { RealRenderImage } from '@liminal-hq/installer-protocol/generated/RealRenderImage';
+export type { RealRenderJob } from '@liminal-hq/installer-protocol/generated/RealRenderJob';
+export type { RealRenderKey } from '@liminal-hq/installer-protocol/generated/RealRenderKey';
+export type { RealRenderTool } from '@liminal-hq/installer-protocol/generated/RealRenderTool';
+export type { RenderState } from '@liminal-hq/installer-protocol/generated/RenderState';
+export type { Runtime } from '@liminal-hq/installer-protocol/generated/Runtime';

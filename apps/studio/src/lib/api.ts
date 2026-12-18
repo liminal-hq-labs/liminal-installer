@@ -9,6 +9,7 @@ import type {
 	AssetResult,
 	BindSuggestion,
 	ConditionCheck,
+	CompiledPage,
 	NodeSchema,
 	ChangeEvent,
 	ErrorKind,
@@ -16,6 +17,7 @@ import type {
 	FlowView,
 	HistoryView,
 	Layout,
+	LayoutChoice,
 	LayoutEntry,
 	MediaEdit,
 	MediaInfo,
@@ -26,6 +28,10 @@ import type {
 	Preview,
 	Problem,
 	ProjectSummary,
+	RealRenderImage,
+	RealRenderJob,
+	RealRenderKey,
+	RealRenderTool,
 	ScriptDiagnostic,
 	ScriptReport,
 	TargetInfo,
@@ -72,6 +78,69 @@ export const noTerminal: TuiApi = {
 		throw new StudioError('backend', t('terminal.demoUnavailable'));
 	},
 	tuiSessionClose: async () => undefined,
+};
+
+/**
+ * The compiled look of a page and its real render (D146, D147). The backend compiles, runs the real
+ * flow on the host and runs the real runtime headless; the UI asks, polls and shows the picture it is
+ * given. A picture is a file the backend allows for the asset protocol, so it is shown by address and
+ * never sent through a command as base64.
+ */
+export interface LookApi {
+	/** The layout a target draws for page `name` and the stage around it: its theme's own, the fallback chain, then shared. */
+	getLayoutChoice(target: string, name: string): Promise<LayoutChoice>;
+	/** What the real runtime of a retro target puts on a step's page, with no emulator. */
+	getCompiledPage(
+		target: string,
+		step: string,
+		state?: Record<string, unknown>,
+	): Promise<CompiledPage>;
+	/** Per runtime, whether a real render can run here and what to install when it cannot. */
+	realRenderTools(): Promise<RealRenderTool[]>;
+	/** The key a render of the page has now, and whether its picture is already cached. */
+	realRenderKey(
+		target: string,
+		step: string,
+		state?: Record<string, unknown>,
+	): Promise<RealRenderKey>;
+	/** Starts a job (or answers at once from the cache). */
+	realRenderStart(
+		target: string,
+		step: string,
+		state?: Record<string, unknown>,
+	): Promise<RealRenderJob>;
+	realRenderStatus(job: string): Promise<RealRenderJob>;
+	realRenderCancel(job: string): Promise<RealRenderJob>;
+	/** The address a finished render's picture is shown from. */
+	realRenderImageSrc(image: RealRenderImage): string;
+}
+
+const noLookError = () => new StudioError('backend', t('look.unavailable'));
+
+/** A look API for a backend with none, such as a test double: every call fails with a message. */
+export const noLook: LookApi = {
+	getLayoutChoice: async () => {
+		throw noLookError();
+	},
+	getCompiledPage: async () => {
+		throw noLookError();
+	},
+	realRenderTools: async () => {
+		throw noLookError();
+	},
+	realRenderKey: async () => {
+		throw noLookError();
+	},
+	realRenderStart: async () => {
+		throw noLookError();
+	},
+	realRenderStatus: async () => {
+		throw noLookError();
+	},
+	realRenderCancel: async () => {
+		throw noLookError();
+	},
+	realRenderImageSrc: () => '',
 };
 
 /** The project's media (`[[media]]`): the disks and discs it ships on, and what is on each. */
@@ -249,7 +318,7 @@ export const noThemes: ThemesApi = {
 	assetUrl: (path) => path,
 };
 
-export interface Api extends TuiApi, MediaApi, FlowEditApi, ThemesApi {
+export interface Api extends TuiApi, MediaApi, FlowEditApi, ThemesApi, LookApi {
 	openProject(path: string): Promise<ProjectSummary>;
 	projectSummary(): Promise<ProjectSummary>;
 	listTargets(): Promise<TargetInfo[]>;
@@ -394,6 +463,18 @@ async function tauriApi(): Promise<Api> {
 		tuiSessionResize: (session, cols, rows) =>
 			invoke('tui_session_resize', { session, cols, rows }),
 		tuiSessionClose: (session) => invoke('tui_session_close', { session }),
+		getLayoutChoice: (target, name) => invoke('get_layout_choice', { target, name }),
+		getCompiledPage: (target, step, state) =>
+			invoke('get_compiled_page', { target, stepId: step, pageState: state ?? null }),
+		realRenderTools: () => invoke('real_render_tools'),
+		realRenderKey: (target, step, state) =>
+			invoke('real_render_key', { target, stepId: step, pageState: state ?? null }),
+		realRenderStart: (target, step, state) =>
+			invoke('real_render_start', { target, stepId: step, pageState: state ?? null }),
+		realRenderStatus: (job) => invoke('real_render_status', { job }),
+		realRenderCancel: (job) => invoke('real_render_cancel', { job }),
+		// The backend allows each picture for the asset protocol as it hands the job over.
+		realRenderImageSrc: (image) => convertFileSrc(image.path),
 		listMedia: () => invoke('list_media'),
 		getMediaPlan: (id, overrides) => invoke('get_media_plan', { id, overrides: overrides ?? null }),
 		addMedia: (kind, label) => invoke('add_media', { kind, label }),

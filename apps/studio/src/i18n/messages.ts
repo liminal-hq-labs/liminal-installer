@@ -289,6 +289,74 @@ export const enMessages = {
 	'layouts.nodeProperties': 'Node properties',
 	'layouts.livePreview': 'Live preview',
 	'layouts.previewAs': 'Preview as',
+	// ---- the compiled look and the real render (D146, D147)
+	'look.unavailable':
+		'The compiled look is not available in this build. The browser demo shows sample pictures.',
+	// translator: The runtime that draws a retro target's pages: its own setup program.
+	'runtime.win32': 'Windows 95',
+	'runtime.win16': 'Windows 3.1',
+	'runtime.dos': 'DOS',
+	// translator: Label of a badge naming how close the preview is to the installer, with a link to the checks below.
+	'fidelity.label': 'Fidelity',
+	'fidelity.real': 'Real: the installer’s own terminal',
+	'fidelity.same': 'Same renderer as the installer',
+	// translator: {runtime} is Windows 95, Windows 3.1 or DOS.
+	'fidelity.approximate': 'Approximate — the {runtime} setup program lays this out itself',
+	'fidelity.open': 'Compare with what the setup program draws',
+	'compiled.title': 'Compiled content',
+	// translator: {runtime} is Windows 95, Windows 3.1 or DOS.
+	'compiled.intro':
+		'What the {runtime} setup program puts on this page, read from its own flow with no emulator.',
+	'compiled.loading': 'Compiling the page…',
+	// translator: {message} is the reason the page could not be compiled.
+	'compiled.failed': 'Could not compile the page: {message}',
+	// translator: {number} and {total} are step numbers.
+	'compiled.stepOf': 'Step {number} of {total}',
+	'compiled.widgets': 'On the page',
+	'compiled.noWidgets': 'The runtime puts nothing on this page.',
+	'compiled.disabled': 'disabled',
+	'compiled.checked': 'ticked',
+	'compiled.unchecked': 'not ticked',
+	'compiled.selected': 'chosen',
+	'compiled.differences': 'In the layout, not on the page',
+	'compiled.noDifferences': 'Everything in the layout is on the page.',
+	'compiled.warnings': 'The compiler says',
+	'compiled.cells': 'Screen cells (exact text)',
+	// translator: {compile} and {run} are numbers of milliseconds.
+	'compiled.timing': 'Compiled in {compile} ms and run in {run} ms.',
+	'real.title': 'Real render',
+	'real.compare': 'Compare',
+	'real.compare.live': 'Live look',
+	'real.compare.real': 'Real render',
+	'real.compare.side': 'Side by side',
+	'real.compareHelp': 'Left and Right arrows change the view.',
+	'real.render': 'Render',
+	'real.renderAgain': 'Render again',
+	'real.cancel': 'Cancel',
+	'real.auto': 'Render again after edits',
+	'real.stale': 'Stale — render again',
+	'real.fresh': 'Matches the page now',
+	// translator: {runtime} is Windows 95, Windows 3.1 or DOS; {seconds} is a time.
+	'real.running': 'Running the {runtime} setup program… {seconds} s',
+	'real.queued': 'Waiting for a turn…',
+	'real.cancelled': 'Cancelled.',
+	// translator: {message} is the reason a render failed.
+	'real.failed': 'The render failed: {message}',
+	// translator: {seconds} is the time the run took.
+	'real.took': 'Made in {seconds} s.',
+	'real.tookCached': 'From the cache; first made in {seconds} s.',
+	// translator: {missing} lists tools such as wine and xvfb-run; {hint} says what to install.
+	'real.missing': 'Cannot render here: {missing} not found. {hint}',
+	'real.noStep': 'This layout is not a step of the flow, so there is no page to run.',
+	// translator: {runtime} is Windows 95, Windows 3.1 or DOS; {step} is a step id.
+	'real.alt': 'The {runtime} setup program’s own picture of {step}',
+	'real.liveCaption': 'Live look',
+	'real.realCaption': 'Real render',
+	'real.notVerified':
+		'This is the program run under Wine or DOSBox on this computer, not real Windows or DOS hardware.',
+	// translator: {layout} is a layout id such as fizz-win95/welcome; {target} is a target id.
+	'layouts.usingLayout': 'Showing {layout}, the layout the {target} target draws.',
+	'layouts.openIt': 'Open it',
 	// translator: {look} is the name of a visual look: dos, win31, win95, afterglow, neutral or win11.
 	'layouts.look': '{look} look',
 	'layouts.hasOverride': 'Has an override for {renderer}',

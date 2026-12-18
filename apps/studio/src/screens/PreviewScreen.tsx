@@ -17,6 +17,10 @@ import {
 } from '../preview/TerminalPreview';
 import { hasSchemes, lookFor, type Scheme } from '@liminal-hq/installer-renderer';
 import { SchemeSwitch } from '../preview/SchemeSwitch';
+import { CompiledPanel } from '../preview/CompiledPanel';
+import { FidelityBadge } from '../preview/FidelityBadge';
+import { RealRender } from '../preview/RealRender';
+import { runtimeFor } from '../preview/useRealRender';
 import { useChromeState, usePreview, useProject, useStudio } from '../app/StudioContext';
 import { cx } from '../ui/cx';
 import text from '../ui/text.module.css';
@@ -90,6 +94,10 @@ export function PreviewScreen() {
 			? shown.layout_tree.props.style
 			: undefined;
 	const real = isTui && view === 'terminal' && pv && shown?.layout && !shown.skipped;
+	// A retro target's own setup program draws its pages: its compiled content and a real render of the step.
+	const history = useProject((s) => s.history);
+	const [compiledOpen, setCompiledOpen] = useState(false);
+	const retro = pv !== null && runtimeFor(renderer) !== null && shown && !shown.skipped;
 
 	return (
 		<div className={ui.screen}>
@@ -125,6 +133,13 @@ export function PreviewScreen() {
 				{isTui ? <TerminalViewSwitch value={view} onChange={setView} /> : null}
 				{hasSchemes(lookFor(renderer, pv?.theme ?? targetInfo?.theme, treeStyle)) ? (
 					<SchemeSwitch value={scheme} onChange={setScheme} />
+				) : null}
+				{pv ? (
+					<FidelityBadge
+						renderer={renderer}
+						terminal={Boolean(real)}
+						onOpen={retro ? () => setCompiledOpen(true) : undefined}
+					/>
 				) : null}
 				{pv ? (
 					<span className={stale ? cx(ui.chip, styles.stale) : cx(text.dim, text.small)}>
@@ -206,15 +221,31 @@ export function PreviewScreen() {
 									className={styles.host}
 									aria-label={t('preview.screenOfStep', { id: shown.id })}
 								>
-									<RunStage
-										pv={pv}
-										step={shown}
-										run={run}
-										components={summary.components}
-										renderer={renderer}
-										theme={pv.theme ?? targetInfo?.theme}
-										scheme={scheme}
-									/>
+									{(() => {
+										const live = (
+											<RunStage
+												pv={pv}
+												step={shown}
+												run={run}
+												components={summary.components}
+												renderer={renderer}
+												theme={pv.theme ?? targetInfo?.theme}
+												scheme={scheme}
+											/>
+										);
+										return retro ? (
+											<RealRender
+												api={studio.api}
+												target={pv.target}
+												step={shown.id}
+												renderer={renderer}
+												refreshKey={history}
+												live={live}
+											/>
+										) : (
+											live
+										);
+									})()}
 								</div>
 								<PlaybackBar run={run} step={shown} />
 							</>
@@ -224,6 +255,23 @@ export function PreviewScreen() {
 								<p className={text.muted}>{shown ? t('preview.noScreen') : ''}</p>
 							</>
 						)}
+						{retro ? (
+							<details
+								open={compiledOpen}
+								onToggle={(e) => setCompiledOpen((e.currentTarget as HTMLDetailsElement).open)}
+							>
+								<summary>{t('compiled.title')}</summary>
+								{compiledOpen ? (
+									<CompiledPanel
+										api={studio.api}
+										target={pv.target}
+										step={shown.id}
+										renderer={renderer}
+										refreshKey={history}
+									/>
+								) : null}
+							</details>
+						) : null}
 						{skippedCount > 0 ? (
 							<p className={cx(text.dim, text.small)}>{tn('preview.skippedNote', skippedCount)}</p>
 						) : null}

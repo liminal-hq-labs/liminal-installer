@@ -21,6 +21,7 @@ import { demoMedia } from './demoMedia';
 import { demoThemes, type DemoAsset, type DemoThemeState, type DemoThemes } from './demoThemes';
 import { MEDIA_DOC } from './media';
 import { demoTauri } from './demoTauri';
+import { demoLook } from './demoLook';
 import { demoTerminal } from './demoTerminal';
 import type {
 	ChangeEvent,
@@ -460,6 +461,24 @@ export function demoApi(): Api {
 		getPreview: async () => preview,
 		// The renderer is Rust, so the browser demo draws a stand-in screen.
 		...demoTerminal(),
+		// The compiled look and the real render are made by Rust and the real runtimes; the demo has samples.
+		...demoLook({
+			choose: (target, name) => {
+				const theme = targets().find((x) => x.full_id === target)?.theme ?? null;
+				const own = (n: string) => (theme && layouts.has(`${theme}/${n}`) ? `${theme}/${n}` : null);
+				const id = own(name) ?? name;
+				const stage = name === 'stage' ? null : own('stage');
+				return {
+					id,
+					...(stage ? { stage } : {}),
+					...(id.includes('/') ? { theme: id.split('/')[0]! } : {}),
+				};
+			},
+			layout: (id) => layouts.get(id),
+			steps: () => flows.get('install')?.steps.map((x) => x.id) ?? [],
+			revision: () => String(entries.length * 1000 + cursor),
+			rendererOf: (target) => target.split(':')[1] ?? '',
+		}),
 		checkProject: async () =>
 			[...flows.values()].flatMap((f) => demoFlowProblems(f, componentIds())),
 		history: async () => view(),

@@ -105,3 +105,11 @@
 	gap: 6px;
 	align-items: center;
 }
+
+.compiled {
+	margin-top: 12px;
+}
+.compiled > summary {
+	cursor: pointer;
+	font-weight: 600;
+}
