@@ -30,6 +30,11 @@ pub enum DocKey {
 	/// A theme's whole folder, `themes/<id>/`: `theme.toml`, its layouts and its assets. Added or
 	/// removed as one document, so a new theme is one undo.
 	Theme(String),
+	/// A theme's `theme.toml` alone, so an edit to it never restores or drops the theme's other files.
+	ThemeToml(String),
+	/// One file of a theme other than `theme.toml` and its layouts: a path relative to `installer/`,
+	/// such as `themes/fizz-win95/side.bmp`. Its document is the file's bytes.
+	Asset(String),
 }
 
 /// The text of the files a Tauri import or settings change writes.
@@ -51,6 +56,10 @@ pub enum Doc {
 	/// The text of `installer.toml`.
 	Media(String),
 	Theme(ThemeFiles),
+	/// The text of a theme's `theme.toml`.
+	ThemeToml(String),
+	/// The bytes of one theme asset.
+	Asset(Vec<u8>),
 }
 
 /// Every file of a theme's folder, by path below `themes/<id>/`, with `/` separators.
@@ -65,7 +74,8 @@ impl Doc {
 		match self {
 			Doc::Flow(f) => serde_json::to_vec(f).map_or(0, |v| v.len()),
 			Doc::Layout(l) => serde_json::to_vec(l).map_or(0, |v| v.len()),
-			Doc::Script(s) | Doc::Media(s) => s.len(),
+			Doc::Script(s) | Doc::Media(s) | Doc::ThemeToml(s) => s.len(),
+			Doc::Asset(bytes) => bytes.len(),
 			Doc::Tauri(t) => {
 				t.installer_toml.len()
 					+ t.components_toml.len()
@@ -129,7 +139,8 @@ impl DocKey {
 			DocKey::Flow(id) => safe_id(id) && !id.contains('/'),
 			DocKey::Layout(id) => safe_id(id),
 			DocKey::Script(path) => safe_script(path),
-			DocKey::Theme(id) => safe_segment(id),
+			DocKey::Theme(id) | DocKey::ThemeToml(id) => safe_segment(id),
+			DocKey::Asset(path) => asset_theme(path).is_some(),
 			DocKey::Tauri | DocKey::Media => true,
 		};
 		if ok {
@@ -148,9 +159,24 @@ impl DocKey {
 			},
 			DocKey::Script(path) => path.clone(),
 			DocKey::Theme(id) => format!("themes/{id}"),
+			DocKey::ThemeToml(id) => format!("themes/{id}/theme.toml"),
+			DocKey::Asset(path) => path.clone(),
 			DocKey::Tauri | DocKey::Media => "installer.toml".to_owned(),
 		}
 	}
+}
+
+/// The theme an asset path belongs to: `themes/<id>/<name>` with a safe `id` and a safe `name` that
+/// is neither the manifest nor one of the theme's layouts.
+pub fn asset_theme(path: &str) -> Option<(&str, &str)> {
+	let rest = path.strip_prefix("themes/")?;
+	let (id, name) = rest.split_once('/')?;
+	(safe_segment(id) && is_asset_name(name)).then_some((id, name))
+}
+
+/// A path below a theme's folder that is an asset: safe, not `theme.toml`, not under `layouts/`.
+pub fn is_asset_name(name: &str) -> bool {
+	safe_theme_path(name) && name != "theme.toml" && !name.starts_with("layouts/")
 }
 
 /// A path below a theme's folder: relative, no `..`, no backslash or colon.
@@ -294,6 +320,15 @@ impl Project {
 				read_tree(&self.root.join("themes").join(id), "", &mut files);
 				Some(Doc::Theme(ThemeFiles { files }))
 			}
+			DocKey::ThemeToml(id) => {
+				if !self.themes.contains_key(id) {
+					return None;
+				}
+				fs::read_to_string(self.root.join("themes").join(id).join("theme.toml"))
+					.ok()
+					.map(Doc::ThemeToml)
+			}
+			DocKey::Asset(path) => fs::read(self.root.join(path)).ok().map(Doc::Asset),
 			DocKey::Media => fs::read_to_string(self.root.join("installer.toml"))
 				.ok()
 				.map(Doc::Media),
@@ -318,6 +353,12 @@ impl Project {
 		}
 		if let DocKey::Theme(id) = key {
 			return self.put_theme(id, doc);
+		}
+		if let DocKey::ThemeToml(id) = key {
+			return self.put_theme_toml(id, doc);
+		}
+		if let DocKey::Asset(asset) = key {
+			return self.put_asset(asset, doc);
 		}
 		let path = self.root.join(key.relative_path());
 		match doc {
@@ -354,7 +395,11 @@ impl Project {
 						};
 						self.scripts.insert(p.clone(), s).map(drop)
 					}
-					Doc::Tauri(_) | Doc::Media(_) | Doc::Theme(_) => None,
+					Doc::Tauri(_)
+					| Doc::Media(_)
+					| Doc::Theme(_)
+					| Doc::ThemeToml(_)
+					| Doc::Asset(_) => None,
 				};
 			}
 			None => {
@@ -365,7 +410,11 @@ impl Project {
 					DocKey::Flow(id) => self.flows.remove(id).map(drop),
 					DocKey::Layout(id) => self.layouts.remove(id).map(drop),
 					DocKey::Script(p) => self.scripts.remove(p).map(drop),
-					DocKey::Tauri | DocKey::Media | DocKey::Theme(_) => None,
+					DocKey::Tauri
+					| DocKey::Media
+					| DocKey::Theme(_)
+					| DocKey::ThemeToml(_)
+					| DocKey::Asset(_) => None,
 				};
 			}
 		}
@@ -440,6 +489,57 @@ impl Project {
 			self.layouts.insert(layout.id.clone(), layout);
 		}
 		Ok(())
+	}
+
+	fn put_theme_toml(&mut self, id: &str, doc: Option<Doc>) -> Result<(), StudioError> {
+		let Some(Doc::ThemeToml(text)) = doc else {
+			return Err(StudioError::invalid(
+				"document",
+				"theme.toml cannot be removed on its own",
+			));
+		};
+		if !self.themes.contains_key(id) {
+			return Err(StudioError::NotFound(format!("theme `{id}`")));
+		}
+		// Parse first, so a refused change leaves the file as it was.
+		let theme: ThemeFile =
+			toml::from_str(&text).map_err(|e| StudioError::invalid("theme.toml", e))?;
+		if theme.theme.id != id {
+			return Err(StudioError::invalid(
+				"theme.toml",
+				format!("its id is `{}`, not `{id}`", theme.theme.id),
+			));
+		}
+		let path = self.root.join("themes").join(id).join("theme.toml");
+		fs::write(&path, &text).map_err(|e| StudioError::io(&path, e))?;
+		self.themes.insert(id.to_owned(), theme);
+		Ok(())
+	}
+
+	fn put_asset(&mut self, asset: &str, doc: Option<Doc>) -> Result<(), StudioError> {
+		let (id, _) = asset_theme(asset).ok_or_else(|| StudioError::invalid("asset", asset))?;
+		if !self.themes.contains_key(id) {
+			return Err(StudioError::NotFound(format!("theme `{id}`")));
+		}
+		let path = self.root.join(asset);
+		match doc {
+			Some(Doc::Asset(bytes)) => {
+				if let Some(parent) = path.parent() {
+					fs::create_dir_all(parent).map_err(|e| StudioError::io(parent, e))?;
+				}
+				fs::write(&path, bytes).map_err(|e| StudioError::io(&path, e))
+			}
+			Some(_) => Err(StudioError::invalid(
+				"document",
+				"the document does not match its name",
+			)),
+			None => {
+				if path.is_file() {
+					fs::remove_file(&path).map_err(|e| StudioError::io(&path, e))?;
+				}
+				Ok(())
+			}
+		}
 	}
 
 	fn put_media(&mut self, doc: Option<Doc>) -> Result<(), StudioError> {

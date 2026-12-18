@@ -794,7 +794,7 @@ fn writes_of(
 					replaces,
 				));
 			}
-			Some(Doc::Media(t)) | Some(Doc::Script(t)) => {
+			Some(Doc::Media(t)) | Some(Doc::Script(t)) | Some(Doc::ThemeToml(t)) => {
 				out.push(text_write(key.relative_path(), t.clone(), replaces))
 			}
 			Some(Doc::Theme(t)) => {
@@ -807,6 +807,12 @@ fn writes_of(
 					});
 				}
 			}
+			Some(Doc::Asset(bytes)) => out.push(TemplateWrite {
+				path: key.relative_path(),
+				text: None,
+				bytes: bytes.len(),
+				replaces,
+			}),
 			Some(Doc::Tauri(_)) | None => {}
 		}
 	}

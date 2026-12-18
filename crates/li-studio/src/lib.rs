@@ -31,6 +31,7 @@ pub mod screens;
 pub mod studio;
 pub mod tauri;
 pub mod templates;
+pub mod theme_edit;
 pub mod tui;
 
 pub use backend::{
@@ -53,4 +54,8 @@ pub use realrender::{
 };
 pub use studio::{ChangeEvent, Studio};
 pub use tauri::{TauriImportResult, TauriSettingsChange, TauriView};
+pub use theme_edit::{
+	AssetInfo, AssetKind, AssetResult, PageRow, SideImageInfo, SideLimits, ThemeEdit, ThemeProblem,
+	ThemeSummary, ThemeView,
+};
 pub use tui::{TuiFrame, TuiKey, TuiKeyResult, TuiOpened, TuiOutcome};

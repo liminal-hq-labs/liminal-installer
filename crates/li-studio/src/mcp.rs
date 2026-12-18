@@ -70,6 +70,11 @@ pub fn tool_list() -> Value {
 		{"name": "check_template", "description": "Check the `params` of a template request, without an open project: every answer that does not fit its parameter, one per parameter with `param`, `kind` (`invalid_param`, `missing_param` or `unknown_param`) and `message`. An empty list means `plan_template` and `apply_template` accept the answers.", "inputSchema": schema(json!({"kind": {"type": "string", "enum": ["project", "page", "theme"]}, "id": id, "params": {"type": "object"}}), &["kind", "id"])},
 		{"name": "preview_template", "description": "The first page of the project a `project` template would make: the step its `preview.json` names, run for its target with a normal preview (`layout_tree`, vars and the target's renderer and theme). Answers that are missing or do not fit are replaced by samples, so it works while a form is half filled. Writes nothing and needs no open project.", "inputSchema": schema(json!({"id": id, "params": {"type": "object"}}), &["id"])},
 		{"name": "new_theme", "description": "Make a theme from a theme template: `template`, the new theme's `id` and optional `name`, any template `params`, and `use_for` (`project` or a target's os-arch:renderer) to switch to it. One undoable change.", "inputSchema": schema(json!({"template": id, "id": id, "name": {"type": "string"}, "params": {"type": "object"}, "use_for": {"type": "string"}, "label": label}), &["template", "id"])},
+		{"name": "list_themes", "description": "List the project's themes: id, name, renderers, fallback, the targets that use each, whether it is the default or has a stage, its side picture, layouts, asset count and finding count.", "inputSchema": schema(json!({}), &[])},
+		{"name": "get_theme", "description": "Read one theme: its `theme.toml` as written (comments kept), its pages, music, assets (name, kind, size, pixel size, what uses each), the Win32 side picture with the wizard's size and how light its foot is, and the findings (`bad-side-image`, `light-foot`, `missing-music`, `missing-layout`).", "inputSchema": schema(json!({"id": id}), &["id"])},
+		{"name": "update_theme", "description": "Change a theme's `theme.toml` with a format-keeping edit: `name`, `renderers`, `fallback`, `pages` (the whole [pages] table as rows of id, layout, before, after, skippable), `music` and `side_image` (an empty string clears `fallback`, `music` and `side_image`), or `toml` to replace the whole file. One undoable change; returns the theme.", "inputSchema": schema(json!({"id": id, "name": {"type": "string"}, "renderers": {"type": "array", "items": {"type": "string"}}, "fallback": {"type": "string"}, "pages": {"type": "array", "items": {"type": "object"}}, "music": {"type": "string"}, "side_image": {"type": "string"}, "toml": {"type": "string"}, "label": label}), &["id"])},
+		{"name": "import_asset", "description": "Copy the file at `source` into a theme as `name` (default `assets/<file name>`), replacing an asset of that name. A replacement of the theme's side picture must be a usable bitmap, or it is refused as `bad-side-image`. One undoable change up to 1 MiB; a larger file is written with no undo entry and the result says `undoable: false`.", "inputSchema": schema(json!({"theme": id, "source": {"type": "string"}, "name": {"type": "string"}, "label": label}), &["theme", "source"])},
+		{"name": "remove_asset", "description": "Remove an asset (a path below the theme's folder, as `get_theme` lists it). One undoable change up to 1 MiB.", "inputSchema": schema(json!({"theme": id, "name": {"type": "string"}, "label": label}), &["theme", "name"])},
 		{"name": "get_history", "description": "The undo history: each entry's label, source and every document it changed, and whether it is applied. A template or a new theme is one entry.", "inputSchema": schema(json!({}), &[])},
 		{"name": "check_condition", "description": "Check a condition (a step's `when`, a branch's `when` or a button's `enabled_when`) with the engine's own parser: whether it reads, the span of the error as UTF-16 offsets into `text`, components it names that the project lacks, and what could be typed next (target fields, components, the state the flow's layouts bind, system facts). `flow` (optional) limits the state to that flow's layouts.", "inputSchema": schema(json!({"text": {"type": "string"}, "flow": id}), &["text"])},
 		{"name": "move_step", "description": "Move a step of a flow just before or after another (`after` true for after), rewiring the `next` links of the run it leaves and the run it joins. Refused with a reason across a branch or the commit step, for a step with several ways in, and for a branch, commit or finish step. Returns the flow, its problems and its steps in walk order.", "inputSchema": schema(json!({"flow": id, "step": id, "anchor": id, "after": {"type": "boolean"}, "label": label}), &["flow", "step", "anchor"])},
@@ -433,6 +438,40 @@ pub fn call_tool(studio: &Studio, name: &str, args: &Value) -> Result<Value, Stu
 			to_value(&studio.new_theme(
 				&theme,
 				Some(text.as_deref().unwrap_or(&default)),
+				Source::Mcp,
+			)?)
+		}
+		"list_themes" => to_value(&studio.list_themes()?),
+		"get_theme" => to_value(&studio.get_theme(str_arg(args, "id")?)?),
+		"update_theme" => {
+			let id = str_arg(args, "id")?;
+			let edit: crate::theme_edit::ThemeEdit = parse(args, "arguments")?;
+			to_value(&studio.update_theme(
+				id,
+				&edit,
+				&label(format!("Agent: change theme `{id}`")),
+				Source::Mcp,
+			)?)
+		}
+		"import_asset" => {
+			let theme = str_arg(args, "theme")?;
+			let source = str_arg(args, "source")?;
+			let name = args.get("name").and_then(Value::as_str);
+			to_value(&studio.import_asset(
+				theme,
+				std::path::Path::new(source),
+				name,
+				&label(format!("Agent: import an asset into theme `{theme}`")),
+				Source::Mcp,
+			)?)
+		}
+		"remove_asset" => {
+			let theme = str_arg(args, "theme")?;
+			let name = str_arg(args, "name")?;
+			to_value(&studio.remove_asset(
+				theme,
+				name,
+				&label(format!("Agent: remove `{name}` from theme `{theme}`")),
 				Source::Mcp,
 			)?)
 		}
@@ -820,6 +859,11 @@ mod tests {
 				"check_template",
 				"preview_template",
 				"new_theme",
+				"list_themes",
+				"get_theme",
+				"update_theme",
+				"import_asset",
+				"remove_asset",
 				"get_history",
 				"check_condition",
 				"move_step",

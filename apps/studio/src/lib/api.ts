@@ -3,8 +3,10 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+import { convertFileSrc } from '@tauri-apps/api/core';
 import { t } from '../i18n/messages';
 import type {
+	AssetResult,
 	BindSuggestion,
 	ConditionCheck,
 	NodeSchema,
@@ -20,6 +22,7 @@ import type {
 	MediaKind,
 	MediaPlan,
 	McpInfo,
+	NewTheme,
 	Preview,
 	Problem,
 	ProjectSummary,
@@ -34,6 +37,9 @@ import type {
 	TemplatePreview,
 	TemplateProblem,
 	TemplateRequest,
+	ThemeEdit,
+	ThemeSummary,
+	ThemeView,
 	TuiFrame,
 	TuiKey,
 	TuiKeyResult,
@@ -189,7 +195,61 @@ export const noFlowEdit: FlowEditApi = {
 	},
 };
 
-export interface Api extends TuiApi, MediaApi, FlowEditApi {
+/**
+ * The project's themes: `theme.toml` read and edited by the backend, the asset list, the side picture's
+ * findings and New theme. The rules (what `bad-side-image` is, how light a foot may be) are the backend's;
+ * the screen only shows what these answer.
+ */
+export interface ThemesApi {
+	listThemes(): Promise<ThemeSummary[]>;
+	/** One theme. The shell also lets the web view load each of its files (see `assetUrl`). */
+	getTheme(id: string): Promise<ThemeView>;
+	/** Changes `theme.toml` in place, keeping its comments and order; `label` names the history entry. */
+	updateTheme(id: string, edit: ThemeEdit, label: string): Promise<ThemeView>;
+	/** Copies the file at `source` into the theme as `name` (default `assets/<file name>`), replacing one of that name. */
+	importAsset(
+		theme: string,
+		source: string,
+		name: string | null,
+		label: string,
+	): Promise<AssetResult>;
+	removeAsset(theme: string, name: string, label: string): Promise<AssetResult>;
+	/** Asks the person for a file to import; null if cancelled or unsupported. */
+	pickAsset(startIn?: string): Promise<string | null>;
+	/** The theme templates New theme offers. */
+	listThemeTemplates(): Promise<TemplateInfo[]>;
+	/** Makes a theme from a template, and may switch targets to it, as one undoable change. */
+	newTheme(theme: NewTheme, label: string): Promise<TemplatePlan>;
+	/** The URL the page loads a theme file from: Tauri's asset protocol in the shell. `version` busts the cache after a replacement. */
+	assetUrl(path: string, version?: string): string;
+}
+
+/** A themes API for a backend that has none, such as test doubles. */
+export const noThemes: ThemesApi = {
+	listThemes: async () => {
+		throw new StudioError('backend', t('themes.unavailable'));
+	},
+	getTheme: async () => {
+		throw new StudioError('backend', t('themes.unavailable'));
+	},
+	updateTheme: async () => {
+		throw new StudioError('backend', t('themes.unavailable'));
+	},
+	importAsset: async () => {
+		throw new StudioError('backend', t('themes.unavailable'));
+	},
+	removeAsset: async () => {
+		throw new StudioError('backend', t('themes.unavailable'));
+	},
+	pickAsset: async () => null,
+	listThemeTemplates: async () => [],
+	newTheme: async () => {
+		throw new StudioError('backend', t('themes.unavailable'));
+	},
+	assetUrl: (path) => path,
+};
+
+export interface Api extends TuiApi, MediaApi, FlowEditApi, ThemesApi {
 	openProject(path: string): Promise<ProjectSummary>;
 	projectSummary(): Promise<ProjectSummary>;
 	listTargets(): Promise<TargetInfo[]>;
@@ -348,6 +408,27 @@ async function tauriApi(): Promise<Api> {
 				...(startIn ? { defaultPath: startIn } : {}),
 			});
 			return typeof picked === 'string' ? picked : null;
+		},
+		listThemes: () => invoke('list_themes'),
+		getTheme: (id) => invoke('get_theme', { id }),
+		updateTheme: (id, edit, label) => invoke('update_theme', { id, edit, label }),
+		importAsset: (theme, source, name, label) =>
+			invoke('import_asset', { theme, source, name, label }),
+		removeAsset: (theme, name, label) => invoke('remove_asset', { theme, name, label }),
+		pickAsset: async (startIn) => {
+			const { open } = await import('@tauri-apps/plugin-dialog');
+			const picked = await open({
+				directory: false,
+				title: t('api.pickAssetTitle'),
+				...(startIn ? { defaultPath: startIn } : {}),
+			});
+			return typeof picked === 'string' ? picked : null;
+		},
+		listThemeTemplates: () => invoke('list_templates', { kind: 'theme' }),
+		newTheme: (theme, label) => invoke('new_theme', { theme, label }),
+		assetUrl: (path, version) => {
+			const url = convertFileSrc(path);
+			return version ? `${url}?v=${encodeURIComponent(version)}` : url;
 		},
 		checkProject: () => invoke('check_project'),
 		history: () => invoke('history'),

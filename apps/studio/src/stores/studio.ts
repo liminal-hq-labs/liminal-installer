@@ -19,12 +19,13 @@ import type { Flow, Layout } from '../lib/types';
 import type { TerminalView } from '../preview/TerminalPreview';
 import { createPreviewStore, type PreviewStore } from './preview';
 import { createMedia, type Media } from './media';
+import { createThemes, type Themes } from './themes';
 import { createProjectStore, type ProjectStore } from './project';
 import { createScriptStore, initialScriptState, type ScriptStore } from './script';
 import { createTauri, type Tauri } from './tauri';
 import { createToastStore, type ToastStore } from './toasts';
 
-/** Moves between the seven screens. The router implements it; tests may stand in. */
+/** Moves between the eight screens. The router implements it; tests may stand in. */
 export interface Navigator {
 	go(screen: Screen): Promise<void>;
 	current(): Screen;
@@ -40,6 +41,7 @@ export const SCREEN_TITLE: Record<Screen, Parameters<typeof t>[0]> = {
 	preview: 'nav.dryRun',
 	tauri: 'nav.tauri',
 	media: 'nav.media',
+	themes: 'nav.themes',
 };
 
 /** What the shell drives the app with. */
@@ -86,6 +88,8 @@ export interface Studio {
 	readonly tauri: Tauri;
 	/** The project's media and their plans. */
 	readonly media: Media;
+	/** The project's themes and the one picked. */
+	readonly themes: Themes;
 	/** The live editor, registered by the Scripts screen while it is on screen. */
 	readonly editor: { current: ScriptEditor | null };
 	readonly settings: () => Settings;
@@ -99,6 +103,10 @@ export interface Studio {
 	runPreview(target: string): Promise<void>;
 	/** Removes a medium after the person confirms it in a window of its own. True when it was removed. */
 	removeMedia(id: string): Promise<boolean>;
+	/** Removes an asset of the picked theme after the person confirms it in a window of its own. True when it was removed. */
+	removeThemeAsset(name: string): Promise<boolean>;
+	/** Opens one of a theme's layouts on the Layouts screen. */
+	openThemeLayout(id: string): Promise<void>;
 	openProject(): Promise<void>;
 	openPath(path: string): Promise<void>;
 	showChecks(): void;
@@ -125,6 +133,7 @@ export function createStudio(options: StudioOptions): Studio {
 	const toasts = createToastStore();
 	const tauri = createTauri(api);
 	const media = createMedia(api);
+	const themes = createThemes(api);
 	const editor: Studio['editor'] = { current: null };
 	const disposers: (() => void)[] = [];
 
@@ -357,6 +366,7 @@ export function createStudio(options: StudioOptions): Studio {
 		preview.setState({ previewTarget: '', previewStep: 0, preview: null });
 		tauri.clear();
 		media.clear();
+		themes.clear();
 	}
 
 	/** Reloads whatever the current project and screen show. A dirty script is kept. A selection the project no longer has falls back to its first. */
@@ -371,6 +381,7 @@ export function createStudio(options: StudioOptions): Studio {
 		await tauri.load();
 		// Media are read when the screen is first shown; after that a change from anywhere, an undo included, reads them again.
 		await media.refresh();
+		await themes.refresh();
 		if (!summary.targets.some((x) => x.full_id === pv().previewTarget))
 			preview.setState({ previewTarget: defaultTarget(summary.targets.map((x) => x.full_id)) });
 		const current = await api.getPreview();
@@ -429,6 +440,7 @@ export function createStudio(options: StudioOptions): Studio {
 		if (screen === 'layouts' && !s.layout && s.layoutId) await loadLayout(s.layoutId);
 		if (screen === 'tauri' && !tauri.store.getState().view) await tauri.load();
 		if (screen === 'media' && !media.store.getState().loaded) await media.load();
+		if (screen === 'themes' && !themes.store.getState().loaded) await themes.load();
 		if (screen === 'script' && !sc().scriptPath && s.summary?.scripts[0])
 			await scriptActions.loadScript(s.summary.scripts[0]);
 	}
@@ -578,6 +590,7 @@ export function createStudio(options: StudioOptions): Studio {
 		toasts,
 		tauri,
 		media,
+		themes,
 		editor,
 		settings,
 		run,
@@ -609,6 +622,32 @@ export function createStudio(options: StudioOptions): Studio {
 				],
 			});
 			return answer === 'remove' && (await media.remove(id));
+		},
+		removeThemeAsset: async (name) => {
+			const view = themes.store.getState().view;
+			const found = view?.assets.find((a) => a.name === name);
+			if (!view || !found || !options.confirm) return false;
+			const answer = await options.confirm({
+				kind: 'confirm',
+				title: t('themes.removeAsset.title'),
+				message: t('themes.removeAsset.message', { name, theme: view.summary.id }),
+				detail:
+					found.used_by.length > 0
+						? t('themes.removeAsset.inUse', { users: found.used_by.join(', ') })
+						: t('themes.removeAsset.detail'),
+				buttons: [
+					{ id: 'remove', label: t('themes.removeAsset.confirm'), danger: true },
+					{ id: 'cancel', label: t('common.cancel') },
+				],
+			});
+			if (answer !== 'remove') return false;
+			const result = await themes.removeAsset(name);
+			if (result && !result.undoable) toasts.show(t('themes.notUndoable', { name }), false, 6000);
+			return result !== null;
+		},
+		openThemeLayout: async (id) => {
+			await loadLayout(id);
+			await goTo('layouts');
 		},
 		openProject: async () => {
 			const path = await api.pickProject(settings().projectsFolder || undefined);

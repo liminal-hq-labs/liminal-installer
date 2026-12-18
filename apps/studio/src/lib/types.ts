@@ -101,3 +101,16 @@ export type { TemplateProblem } from '@liminal-hq/installer-protocol/generated/T
 export type { TemplateRequest } from '@liminal-hq/installer-protocol/generated/TemplateRequest';
 export type { TemplateValue } from '@liminal-hq/installer-protocol/generated/TemplateValue';
 export type { TemplateWrite } from '@liminal-hq/installer-protocol/generated/TemplateWrite';
+
+// The Themes screen's wire types.
+export type { AssetInfo } from '@liminal-hq/installer-protocol/generated/AssetInfo';
+export type { AssetKind } from '@liminal-hq/installer-protocol/generated/AssetKind';
+export type { AssetResult } from '@liminal-hq/installer-protocol/generated/AssetResult';
+export type { NewTheme } from '@liminal-hq/installer-protocol/generated/NewTheme';
+export type { PageRow } from '@liminal-hq/installer-protocol/generated/PageRow';
+export type { SideImageInfo } from '@liminal-hq/installer-protocol/generated/SideImageInfo';
+export type { SideLimits } from '@liminal-hq/installer-protocol/generated/SideLimits';
+export type { ThemeEdit } from '@liminal-hq/installer-protocol/generated/ThemeEdit';
+export type { ThemeProblem } from '@liminal-hq/installer-protocol/generated/ThemeProblem';
+export type { ThemeSummary } from '@liminal-hq/installer-protocol/generated/ThemeSummary';
+export type { ThemeView } from '@liminal-hq/installer-protocol/generated/ThemeView';
