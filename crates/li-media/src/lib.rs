@@ -13,14 +13,22 @@
 //! The types derive `ts_rs::TS` behind the `ts` feature, and their TypeScript is generated into
 //! `packages/protocol` by `scripts/generate-protocol-bindings.sh`.
 
+mod edit;
 mod plan;
+mod planner;
 mod types;
 mod validate;
 mod warning;
 
+pub use edit::{EditError, add_media, read_media, remove_media, set_media};
 pub use plan::{
 	ComponentSize, DiskEntry, EntryDest, EntryRole, FileSize, MediaPlan, MediaTargetPlan,
 	PackEntryPlan, PackSummary, PackWhich, ReadmePlan, VolumePlan,
+};
+pub use planner::{
+	CD_CAPACITY, CD_SECTOR, CHUNK_4K, CHUNK_32K, Content, ExtraFile, FLOPPY_CAPACITY,
+	FLOPPY_CLUSTER, LEGACY_SERIAL, PlanComponent, PlanFile, PlanInput, PlanTarget, SetupExe,
+	auto_serial, generated_readme, plan,
 };
 pub use types::{CommonMode, MediaEdit, MediaInfo, MediaKind, MediaTarget, Overflow};
 pub use validate::{

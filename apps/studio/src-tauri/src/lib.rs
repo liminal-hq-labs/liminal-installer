@@ -16,6 +16,7 @@ use std::sync::Arc;
 use agent::Agent;
 use li_model::{Flow, Layout};
 use li_studio::mcp::McpInfo;
+use li_studio::media::{MediaEdit, MediaInfo, MediaKind, MediaPlan};
 use li_studio::studio::{FlowView, HistoryView, ProjectSummary, TargetInfo};
 use li_studio::{
 	EngineBackend, ErrorKind, Preview, Problem, ScriptDiagnostic, ScriptReport, Source, Studio,
@@ -200,6 +201,40 @@ fn set_tauri_settings(
 }
 
 #[tauri::command]
+fn list_media(state: State<AppState>) -> Res<Vec<MediaInfo>> {
+	state.studio.list_media()
+}
+
+/// Async, so compressing the project's files runs off the thread that draws the window. It takes
+/// the app handle, not `State`, because a borrowed `State` needs a lifetime the contract test's
+/// parser does not read.
+#[tauri::command]
+async fn get_media_plan(
+	app: tauri::AppHandle,
+	id: String,
+	overrides: Option<MediaEdit>,
+) -> Res<MediaPlan> {
+	app.state::<AppState>()
+		.studio
+		.media_plan(&id, overrides.as_ref())
+}
+
+#[tauri::command]
+fn add_media(state: State<AppState>, kind: MediaKind, label: String) -> Res<MediaInfo> {
+	state.studio.add_media(kind, &label, Source::Ui)
+}
+
+#[tauri::command]
+fn set_media(state: State<AppState>, id: String, edit: MediaEdit, label: String) -> Res<MediaInfo> {
+	state.studio.set_media(&id, &edit, &label, Source::Ui)
+}
+
+#[tauri::command]
+fn remove_media(state: State<AppState>, id: String, label: String) -> Res<()> {
+	state.studio.remove_media(&id, &label, Source::Ui)
+}
+
+#[tauri::command]
 fn history(state: State<AppState>) -> HistoryView {
 	state.studio.history()
 }
@@ -377,6 +412,11 @@ pub fn run() {
 			get_tauri,
 			import_tauri,
 			set_tauri_settings,
+			list_media,
+			get_media_plan,
+			add_media,
+			set_media,
+			remove_media,
 			history,
 			undo,
 			redo,

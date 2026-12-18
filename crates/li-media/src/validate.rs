@@ -448,6 +448,6 @@ mod tests {
 		for c in MediaWarningCode::ALL {
 			assert!(seen.insert(c));
 		}
-		assert_eq!(seen.len(), 10);
+		assert_eq!(seen.len(), 11);
 	}
 }

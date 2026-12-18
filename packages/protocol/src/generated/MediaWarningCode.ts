@@ -3,4 +3,4 @@
 /**
  * What a [`MediaWarning`] is about. The Studio picks the tab that fixes it from this code.
  */
-export type MediaWarningCode = "does_not_fit" | "below_reserve" | "default_on_later_disk" | "win16_window" | "label" | "dir_not_8_3" | "autorun_target" | "runtime_estimated" | "runtime_lacks" | "name_83";
+export type MediaWarningCode = "does_not_fit" | "below_reserve" | "default_on_later_disk" | "win16_window" | "label" | "dir_not_8_3" | "autorun_target" | "runtime_estimated" | "runtime_lacks" | "name_83" | "file_missing";

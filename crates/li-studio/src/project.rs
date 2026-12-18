@@ -24,6 +24,9 @@ pub enum DocKey {
 	/// The Tauri import and its settings: `installer.toml`, `components.toml` and `tauri.json`
 	/// change together, so they are one document in the undo history.
 	Tauri,
+	/// The project's `[[media]]` entries: the document is `installer.toml`, which a Tauri change
+	/// also writes, so the history keeps each one's whole text.
+	Media,
 }
 
 /// The text of the files a Tauri import or settings change writes.
@@ -42,6 +45,8 @@ pub enum Doc {
 	Layout(Layout),
 	Script(String),
 	Tauri(TauriFiles),
+	/// The text of `installer.toml`.
+	Media(String),
 }
 
 /// An `installer/` directory loaded into memory.
@@ -97,7 +102,7 @@ impl DocKey {
 			DocKey::Flow(id) => safe_id(id) && !id.contains('/'),
 			DocKey::Layout(id) => safe_id(id),
 			DocKey::Script(path) => safe_script(path),
-			DocKey::Tauri => true,
+			DocKey::Tauri | DocKey::Media => true,
 		};
 		if ok {
 			Ok(())
@@ -114,7 +119,7 @@ impl DocKey {
 				None => format!("layouts/{id}.layout.json"),
 			},
 			DocKey::Script(path) => path.clone(),
-			DocKey::Tauri => "installer.toml".to_owned(),
+			DocKey::Tauri | DocKey::Media => "installer.toml".to_owned(),
 		}
 	}
 }
@@ -223,6 +228,9 @@ impl Project {
 			DocKey::Flow(id) => self.flows.get(id).cloned().map(Doc::Flow),
 			DocKey::Layout(id) => self.layouts.get(id).cloned().map(Doc::Layout),
 			DocKey::Script(path) => self.scripts.get(path).cloned().map(Doc::Script),
+			DocKey::Media => fs::read_to_string(self.root.join("installer.toml"))
+				.ok()
+				.map(Doc::Media),
 			DocKey::Tauri => Some(Doc::Tauri(TauriFiles {
 				installer_toml: fs::read_to_string(self.root.join("installer.toml")).ok()?,
 				components_toml: fs::read_to_string(self.root.join("components.toml"))
@@ -238,6 +246,9 @@ impl Project {
 		key.validate()?;
 		if *key == DocKey::Tauri {
 			return self.put_tauri(doc);
+		}
+		if *key == DocKey::Media {
+			return self.put_media(doc);
 		}
 		let path = self.root.join(key.relative_path());
 		match doc {
@@ -274,7 +285,7 @@ impl Project {
 						};
 						self.scripts.insert(p.clone(), s).map(drop)
 					}
-					Doc::Tauri(_) => None,
+					Doc::Tauri(_) | Doc::Media(_) => None,
 				};
 			}
 			None => {
@@ -285,10 +296,26 @@ impl Project {
 					DocKey::Flow(id) => self.flows.remove(id).map(drop),
 					DocKey::Layout(id) => self.layouts.remove(id).map(drop),
 					DocKey::Script(p) => self.scripts.remove(p).map(drop),
-					DocKey::Tauri => None,
+					DocKey::Tauri | DocKey::Media => None,
 				};
 			}
 		}
+		Ok(())
+	}
+
+	fn put_media(&mut self, doc: Option<Doc>) -> Result<(), StudioError> {
+		let Some(Doc::Media(text)) = doc else {
+			return Err(StudioError::invalid(
+				"document",
+				"installer.toml cannot be removed",
+			));
+		};
+		// Parse first, so a refused change leaves the file as it was.
+		let installer: InstallerFile =
+			toml::from_str(&text).map_err(|e| StudioError::invalid("installer.toml", e))?;
+		let path = self.root.join("installer.toml");
+		fs::write(&path, &text).map_err(|e| StudioError::io(&path, e))?;
+		self.installer = installer;
 		Ok(())
 	}
 

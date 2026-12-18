@@ -69,8 +69,7 @@ const unquote = (s: string | undefined) => (s ?? '').replace(/^"|"$/g, '');
 const list = (s: string | undefined) => [...(s ?? '').matchAll(/"([^"]*)"/g)].map((m) => m[1]!);
 
 type Doc = DocKey;
-/** The media document has no variant in the generated `DocKey` yet (D84). */
-const isMedia = (d: Doc): boolean => (d as { type: string }).type === 'media';
+const isMedia = (d: Doc): d is { type: 'media' } => d.type === 'media';
 interface Entry extends HistoryEntry {
 	before: string | undefined;
 	after: string | undefined;

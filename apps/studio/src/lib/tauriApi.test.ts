@@ -58,4 +58,41 @@ describe('the Tauri commands', () => {
 		);
 		expect(await api.pickTauriConfig()).toBeNull();
 	});
+
+	it('lists, plans, adds, changes and removes media by the names the shell registers', async () => {
+		const api = await createApi();
+		await api.listMedia();
+		expect(invoke).toHaveBeenLastCalledWith('list_media', undefined);
+		await api.getMediaPlan('floppy');
+		expect(invoke).toHaveBeenLastCalledWith('get_media_plan', { id: 'floppy', overrides: null });
+		await api.getMediaPlan('floppy', { exclude: ['dicts'] });
+		expect(invoke).toHaveBeenLastCalledWith('get_media_plan', {
+			id: 'floppy',
+			overrides: { exclude: ['dicts'] },
+		});
+		await api.addMedia('cdrom', 'Add CD');
+		expect(invoke).toHaveBeenLastCalledWith('add_media', { kind: 'cdrom', label: 'Add CD' });
+		await api.setMedia('cd', { label: 'QUILL' }, 'Rename');
+		expect(invoke).toHaveBeenLastCalledWith('set_media', {
+			id: 'cd',
+			edit: { label: 'QUILL' },
+			label: 'Rename',
+		});
+		await api.removeMedia('cd', 'Remove cd');
+		expect(invoke).toHaveBeenLastCalledWith('remove_media', { id: 'cd', label: 'Remove cd' });
+	});
+
+	it('picks a README with a text filter', async () => {
+		open.mockResolvedValueOnce('/p/media/README.TXT').mockResolvedValueOnce(null);
+		const api = await createApi();
+		expect(await api.pickReadme('/p')).toBe('/p/media/README.TXT');
+		expect(open).toHaveBeenCalledWith(
+			expect.objectContaining({
+				directory: false,
+				defaultPath: '/p',
+				filters: [expect.objectContaining({ extensions: ['txt'] })],
+			}),
+		);
+		expect(await api.pickReadme()).toBeNull();
+	});
 });

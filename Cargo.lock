@@ -1148,9 +1148,12 @@ dependencies = [
 name = "li-media"
 version = "0.1.0"
 dependencies = [
+ "li-lpk",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "toml",
+ "toml_edit",
  "ts-rs",
 ]
 
@@ -1286,10 +1289,13 @@ dependencies = [
  "axum",
  "getrandom 0.3.4",
  "li-engine",
+ "li-lpk",
+ "li-media",
  "li-model",
  "li-render-tui",
  "li-render-web",
  "li-retro",
+ "li-retro-build",
  "li-script",
  "ratatui",
  "serde",
@@ -2701,6 +2707,7 @@ dependencies = [
  "indexmap",
  "toml_datetime 1.1.3+spec-1.1.0",
  "toml_parser",
+ "toml_writer",
  "winnow 1.0.5",
 ]
 

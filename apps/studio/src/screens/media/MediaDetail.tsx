@@ -42,6 +42,7 @@ const WARNING_TITLE: Record<MediaWarningCode, MessageId> = {
 	runtime_estimated: 'media.warn.runtime_estimated',
 	runtime_lacks: 'media.warn.runtime_lacks',
 	name_83: 'media.warn.name_83',
+	file_missing: 'media.warn.file_missing',
 };
 
 export interface MediaDetailProps {

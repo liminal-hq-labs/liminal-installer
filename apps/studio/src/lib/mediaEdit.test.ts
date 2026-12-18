@@ -70,6 +70,7 @@ describe('the tab a warning opens', () => {
 			runtime_estimated: 'targets',
 			runtime_lacks: 'targets',
 			name_83: 'map',
+			file_missing: 'label',
 		});
 	});
 });

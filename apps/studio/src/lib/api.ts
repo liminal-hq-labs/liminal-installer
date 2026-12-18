@@ -76,8 +76,9 @@ export interface MediaApi {
 }
 
 /**
- * A media API for backends that cannot plan a medium: the desktop shell until `li-media`'s planner is
- * wired in (D84). Every call fails with a message the screen shows.
+ * A media API for a backend that cannot plan a medium. The desktop shell and the browser demo both can
+ * (D84, D137), so it is for test doubles and any future backend without a planner. Every call fails with a
+ * message the screen shows.
  */
 export const noMedia: MediaApi = {
 	listMedia: async () => {
@@ -234,7 +235,21 @@ async function tauriApi(): Promise<Api> {
 		tuiSessionResize: (session, cols, rows) =>
 			invoke('tui_session_resize', { session, cols, rows }),
 		tuiSessionClose: (session) => invoke('tui_session_close', { session }),
-		...noMedia,
+		listMedia: () => invoke('list_media'),
+		getMediaPlan: (id, overrides) => invoke('get_media_plan', { id, overrides: overrides ?? null }),
+		addMedia: (kind, label) => invoke('add_media', { kind, label }),
+		setMedia: (id, edit, label) => invoke('set_media', { id, edit, label }),
+		removeMedia: (id, label) => invoke('remove_media', { id, label }),
+		pickReadme: async (startIn) => {
+			const { open } = await import('@tauri-apps/plugin-dialog');
+			const picked = await open({
+				directory: false,
+				title: t('api.pickReadmeTitle'),
+				filters: [{ name: t('api.readmeFilter'), extensions: ['txt'] }],
+				...(startIn ? { defaultPath: startIn } : {}),
+			});
+			return typeof picked === 'string' ? picked : null;
+		},
 		checkProject: () => invoke('check_project'),
 		history: () => invoke('history'),
 		undo: () => invoke('undo'),

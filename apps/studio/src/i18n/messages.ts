@@ -721,6 +721,8 @@ export const enMessages = {
 	'api.needsShell': 'The Studio needs its desktop shell.',
 	'api.pickTauriTitle': 'Choose tauri.conf.json',
 	'api.tauriFilter': 'Tauri configuration',
+	'api.pickReadmeTitle': 'Choose a README for the medium',
+	'api.readmeFilter': 'Text files',
 	// translator: Sidebar and title-bar name of the screen for a project that wraps a Tauri app. Tauri is a product name.
 	'nav.tauri': 'Tauri',
 	'menu.viewTauri': 'Tauri',
@@ -1064,6 +1066,7 @@ export const enMessages = {
 	'media.warn.runtime_estimated': 'Runtime estimated',
 	'media.warn.runtime_lacks': 'Runtime too old',
 	'media.warn.name_83': 'Name too long',
+	'media.warn.file_missing': 'File not found',
 	'media.warn.open': 'Open {tab}',
 	'history.mediaToggleOff': 'Leave {component} off medium {id}',
 	'history.mediaToggleOn': 'Put {component} on medium {id}',

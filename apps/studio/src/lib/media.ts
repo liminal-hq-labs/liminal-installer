@@ -126,11 +126,8 @@ export function nextMediaId(kind: MediaKind, existing: readonly MediaInfo[]): st
 	for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
 }
 
-/**
- * The document a media edit belongs to in the history. The generated `DocKey` has no media variant until
- * `li-studio` stores media (D84), so the demo and the fakes name it with this stand-in.
- */
-export const MEDIA_DOC = { type: 'media' } as unknown as DocKey;
+/** The document a media edit belongs to in the history: `installer.toml`, which holds the `[[media]]` entries. */
+export const MEDIA_DOC: DocKey = { type: 'media' };
 
 // ---- the capacity meter
 
