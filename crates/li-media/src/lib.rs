@@ -22,7 +22,7 @@ mod warning;
 
 pub use edit::{EditError, add_media, read_media, remove_media, set_media};
 pub use plan::{
-	ComponentSize, DiskEntry, EntryDest, EntryRole, FileSize, MediaPlan, MediaTargetPlan,
+	ComponentSize, DiskEntry, EntryDest, EntryRole, FileSize, MediaFit, MediaPlan, MediaTargetPlan,
 	PackEntryPlan, PackSummary, PackWhich, ReadmePlan, VolumePlan,
 };
 pub use planner::{

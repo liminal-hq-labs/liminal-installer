@@ -759,9 +759,26 @@ export function planFromFixture(info: MediaInfo): MediaPlan {
 		components,
 		files: layout.files,
 		warnings,
+		...fitOfDemo(warnings),
 		readme,
 		...(autorun === undefined ? {} : { autorun_text: autorun }),
 	};
+}
+
+/** The demo's stand-in for the planner's `fit`: the real one is worked out in `li-media`, never here. */
+function fitOfDemo(warnings: MediaWarning[]): Pick<MediaPlan, 'fit' | 'fit_because'> {
+	const blocking = warnings
+		.filter(
+			(w) =>
+				w.severity === 'error' && (w.code === 'runtime_estimated' || w.code === 'runtime_lacks'),
+		)
+		.map((w) => w.code);
+	if (blocking.length > 0) return { fit: 'cannot_plan', fit_because: [...new Set(blocking)] };
+	if (warnings.some((w) => w.code === 'does_not_fit'))
+		return { fit: 'does_not_fit', fit_because: ['does_not_fit'] };
+	if (warnings.some((w) => w.code === 'below_reserve'))
+		return { fit: 'tight', fit_because: ['below_reserve'] };
+	return { fit: 'fits', fit_because: [] };
 }
 
 /** The bytes the shared pack would save with a 32 KiB window instead of 4 KiB: what Windows 3.x costs. */

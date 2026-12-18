@@ -1,4 +1,5 @@
-// A template's first page drawn by the shared renderer, in the look of the target its preview.json names.
+// A template's first page drawn by the shared renderer, in the look of the target its preview.json names,
+// scaled whole into its box from the stage size the look declares.
 //
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
@@ -38,7 +39,7 @@ export function Thumbnail({
 						theme: shown.preview.theme,
 						vars: shown.preview.vars,
 						state: step.state ?? {},
-						fit: 'width',
+						fit: 'contain',
 						badge: false,
 					}}
 				/>

@@ -144,7 +144,11 @@ async function boot(): Promise<void> {
 				const answer = await dialogs.open({ kind: 'new-project', title: t('dialog.newProject') })
 					.result;
 				const created = parseCreated(answer);
-				if (created && (await app?.openPath(created.folder)) && created.thenImport)
+				if (
+					created &&
+					(await app?.openPath(created.folder, { overview: true })) &&
+					created.thenImport
+				)
 					await app?.importTauri(created.thenImport);
 			} else if (id === 'file.quit') {
 				// In the desktop window the close request asks about unsaved edits; a tab has no such request.

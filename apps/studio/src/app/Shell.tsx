@@ -3,6 +3,7 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+import { MessageText } from '../ui/MessageText';
 import { Outlet } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { Screen } from '../chrome/menuModel';
@@ -138,7 +139,7 @@ function Toast() {
 			data-testid="toast"
 			data-error={toast.error}
 		>
-			{toast.text}
+			<MessageText message={toast.text} />
 		</div>
 	);
 }

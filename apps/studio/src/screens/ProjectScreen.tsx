@@ -3,6 +3,7 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+import { MessageText } from '../ui/MessageText';
 import { useEffect, useRef } from 'react';
 import { t, tn } from '../i18n/messages';
 import { errorCount, targetStatus } from '../lib/format';
@@ -202,7 +203,8 @@ export function ProjectScreen() {
 					<ul className={ui.problems}>
 						{problems.map((p, i) => (
 							<li key={i} className={p.severity === 'error' ? ui.error : undefined}>
-								<span className={cx(text.mono, text.small)}>{p.scope}</span> {p.message}
+								<span className={cx(text.mono, text.small)}>{p.scope}</span>{' '}
+								<MessageText message={p.message} />
 							</li>
 						))}
 					</ul>

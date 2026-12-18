@@ -31,7 +31,7 @@ export const enMessages = {
 	'editor.doc.syntax': 'Syntax',
 	'editor.doc.example': 'Example',
 	// translator: {capability} is a capability name such as net.
-	'editor.doc.needs': 'Needs the `{capability}` capability',
+	'editor.doc.needs': 'Needs the “{capability}” capability',
 	'editor.doc.popup': 'Documentation',
 	// translator: Cursor position in the editor's status line.
 	'editor.status.position': 'Ln {line}, Col {column}',
@@ -541,7 +541,7 @@ export const enMessages = {
 	'script.cap.fs': 'Read anywhere; write only through the plan',
 	'script.cap.ui': 'Notes and dialogs',
 	'script.cap.plan': 'Add plan operations',
-	'script.cap.net': 'Network access; needs the `net` capability',
+	'script.cap.net': 'Network access; needs the “net” capability',
 	'script.cap.sound': 'Sound probing; retro targets only',
 	'script.cap.video': 'Video modes; retro targets only',
 	'script.unknownModule': 'Unknown module',
@@ -654,7 +654,7 @@ export const enMessages = {
 	'agent.hideToken': 'Hide token',
 	'agent.sampleHeading': 'Sample client configuration',
 	'agent.sampleNote':
-		'For a client that reads an `mcpServers` block, such as Claude Code or Claude Desktop. Copying it puts the real token in.',
+		'For a client that reads an “mcpServers” block, such as Claude Code or Claude Desktop. Copying it puts the real token in.',
 	'agent.copyConfiguration': 'Copy configuration',
 	'newProject.name': 'Name',
 	'newProject.namePlaceholder': 'Fizz Level',
@@ -668,7 +668,7 @@ export const enMessages = {
 	'newProject.browse': 'Browse…',
 	// translator: {folder} is the folder the new project's files are written to.
 	'newProject.filesGoIn': 'The files go in {folder}.',
-	'newProject.sameFiles': 'Writes the same starting files as `liminst init`.',
+	'newProject.sameFiles': 'Choose a folder; the files go in its installer folder.',
 	'newProject.creating': 'Creating…',
 	'newProject.create': 'Create project',
 	'newProject.templates': 'Templates',
@@ -829,11 +829,11 @@ export const enMessages = {
 	'prefs.runner.label': 'Runner',
 	'prefs.runner.title': 'Choose liminal-engine',
 	'prefs.runner.desc':
-		'The `liminal-engine` runner that builds use. It must answer `--version` before the path is saved. Builds from the Studio are not available yet.',
+		'The liminal-engine runner that builds use. It must answer --version before the path is saved. Builds from the Studio are not available yet.',
 	'prefs.docker.label': 'Docker (optional)',
 	'prefs.docker.title': 'Choose docker',
 	'prefs.docker.desc':
-		'Used for the retro and Linux package checks. It must answer `--version` before the path is saved.',
+		'Used for the retro and Linux package checks. It must answer --version before the path is saved.',
 	'prefs.group.files': 'Files',
 	'prefs.settingsFile.label': 'Settings file',
 	'prefs.settingsFile.desc': 'Where your preferences are kept.',
@@ -1061,9 +1061,15 @@ export const enMessages = {
 	'media.list.warnings.one': '{count} warning',
 	'media.list.warnings.other': '{count} warnings',
 	// translator: How a medium stands, in a pill: it fits, it fits with little room, or it does not fit.
-	'media.fit.ok': 'Fits',
-	'media.fit.warning': 'Tight',
-	'media.fit.error': 'Does not fit',
+	'media.fit.fits': 'Fits',
+	'media.fit.tight': 'Tight',
+	'media.fit.does_not_fit': 'Does not fit',
+	'media.fit.cannot_plan.programs': 'Cannot plan: programs not built',
+	'media.fit.cannot_plan.files': 'Cannot plan: files missing',
+	'media.fit.cannot_plan.why':
+		'The sizes below leave out what is missing, so they say nothing about whether the medium fits.',
+	'media.fit.cannot_plan.open': 'Open the Overview',
+	'media.list.freeWithout': '{free} bytes free without the missing programs',
 	'media.detail.summary': '{kind} · {label} · {targets}',
 	'media.detail.targets.one': '{count} target',
 	'media.detail.targets.other': '{count} targets',

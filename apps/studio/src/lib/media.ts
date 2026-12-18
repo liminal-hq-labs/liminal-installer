@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 import { formatLocale } from '../i18n/active';
+import type { MessageId } from '../i18n/messages';
 import type {
 	DiskEntry,
 	DocKey,
@@ -12,7 +13,6 @@ import type {
 	MediaPlan,
 	MediaSeverity,
 	MediaWarning,
-	MediaWarningCode,
 	PackEntryPlan,
 	VolumePlan,
 } from './types';
@@ -93,15 +93,22 @@ export function isoVolumeId(label: string): string {
 export const jolietLabel = (label: string): string =>
 	[...label].slice(0, MAX_JOLIET_LABEL).join('');
 
-/** How a medium stands, for its pill: fits, fits with a warning, or does not fit. */
-export type Fit = 'ok' | 'warning' | 'error';
-
-const FIT_CODES: ReadonlySet<MediaWarningCode> = new Set(['does_not_fit']);
-const TIGHT_CODES: ReadonlySet<MediaWarningCode> = new Set(['below_reserve']);
-
-export function fitOf(plan: MediaPlan): Fit {
-	if (plan.warnings.some((w) => w.severity === 'error' || FIT_CODES.has(w.code))) return 'error';
-	return plan.warnings.some((w) => TIGHT_CODES.has(w.code)) ? 'warning' : 'ok';
+/** The pill's wording for a plan's `fit`, which the backend's planner works out. */
+export function fitMessage(plan: MediaPlan): MessageId {
+	switch (plan.fit) {
+		case 'fits':
+			return 'media.fit.fits';
+		case 'tight':
+			return 'media.fit.tight';
+		case 'does_not_fit':
+			return 'media.fit.does_not_fit';
+		case 'cannot_plan':
+			// A missing program is the usual reason; a missing file is the other.
+			return plan.fit_because.includes('runtime_estimated') ||
+				plan.fit_because.includes('runtime_lacks')
+				? 'media.fit.cannot_plan.programs'
+				: 'media.fit.cannot_plan.files';
+	}
 }
 
 /** The most serious severity among warnings, or null with none. */

@@ -44,12 +44,18 @@ export const SCREEN_TITLE: Record<Screen, Parameters<typeof t>[0]> = {
 	themes: 'nav.themes',
 };
 
+/** How a project is opened. */
+export interface OpenOptions {
+	/** Show the Overview once it is open, as for a project that was just made. Opening an existing one stays on the page it was on. */
+	overview?: boolean;
+}
+
 /** What the shell drives the app with. */
 export interface App {
 	/** Runs the action a menu item or shortcut names. Resolves once it is done, true when it succeeded; an error shows as a toast. */
 	dispatch(id: ActionId): Promise<boolean>;
 	/** Opens the project in a folder, as the Open recent menu does. Resolves true when it opened. */
-	openPath(path: string): Promise<boolean>;
+	openPath(path: string, options?: OpenOptions): Promise<boolean>;
 	/** Imports a `tauri.conf.json` into the open project, as the Tauri screen does. When it cannot, the import stays pending there. */
 	importTauri(config: string): Promise<boolean>;
 	/** Throws away unsaved script edits. */
@@ -108,7 +114,7 @@ export interface Studio {
 	/** Opens one of a theme's layouts on the Layouts screen. */
 	openThemeLayout(id: string): Promise<void>;
 	openProject(): Promise<void>;
-	openPath(path: string): Promise<void>;
+	openPath(path: string, options?: OpenOptions): Promise<void>;
 	showChecks(): void;
 	loadScript(path: string): Promise<void>;
 	selectScript(path: string): Promise<void>;
@@ -414,7 +420,7 @@ export function createStudio(options: StudioOptions): Studio {
 		} else if (scriptPath && !scriptDirty) await scriptActions.loadScript(scriptPath);
 	}
 
-	async function openPath(path: string): Promise<void> {
+	async function openPath(path: string, options: OpenOptions = {}): Promise<void> {
 		try {
 			const previous = p().summary?.root;
 			const opened = await api.openProject(path);
@@ -431,6 +437,7 @@ export function createStudio(options: StudioOptions): Studio {
 		}
 		await refresh();
 		await chrome.recordProject(p().summary!.root).catch(() => undefined);
+		if (options.overview) await goTo('project');
 	}
 
 	/** Shows a screen and loads the document it needs first. */
@@ -666,7 +673,7 @@ export function createStudio(options: StudioOptions): Studio {
 				const action = actions[id];
 				return action ? run(action) : Promise.resolve(false);
 			},
-			openPath: (path) => run(() => openPath(path)),
+			openPath: (path, options) => run(() => openPath(path, options)),
 			importTauri: (config) =>
 				run(async () => {
 					if (await tauri.importConfig(config)) return;

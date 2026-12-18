@@ -4,10 +4,11 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 import { t, tn, type MessageId } from '../../i18n/messages';
-import { formatBytes } from '../../lib/media';
+import { fitMessage, formatBytes } from '../../lib/media';
 import { toggleChange, warningTab, type Change } from '../../lib/mediaEdit';
 import type { MediaInfo, MediaPlan, MediaWarningCode } from '../../lib/types';
 import { kindMessage, type MediaTab } from '../../stores/media';
+import { MessageText } from '../../ui/MessageText';
 import { cx } from '../../ui/cx';
 import text from '../../ui/text.module.css';
 import ui from '../../ui/ui.module.css';
@@ -56,6 +57,8 @@ export interface MediaDetailProps {
 	onChange(change: Change): void;
 	/** Asks for a file to use as the README. */
 	onPickReadme(): void;
+	/** Shows the Overview, where the missing programs and files are listed. */
+	onOpenOverview(): void;
 }
 
 export function MediaDetail({
@@ -67,6 +70,7 @@ export function MediaDetail({
 	onRemove,
 	onChange,
 	onPickReadme,
+	onOpenOverview,
 }: MediaDetailProps) {
 	/** Opens the tab that fixes a warning and moves focus to it. */
 	const open = (next: MediaTab) => {
@@ -106,6 +110,16 @@ export function MediaDetail({
 							/>
 						</div>
 					) : null}
+					{plan.fit === 'cannot_plan' ? (
+						<div className={ui.card} role="status" data-testid="media-cannot-plan">
+							<p>
+								<strong>{t(fitMessage(plan))}</strong> {t('media.fit.cannot_plan.why')}{' '}
+								<button type="button" className={ui.linklike} onClick={onOpenOverview}>
+									{t('media.fit.cannot_plan.open')}
+								</button>
+							</p>
+						</div>
+					) : null}
 					{plan.warnings.length > 0 ? (
 						<div className={ui.card}>
 							<h3>{t('media.detail.warnings')}</h3>
@@ -115,7 +129,8 @@ export function MediaDetail({
 									const tabSpec = TABS.find((x) => x.id === link);
 									return (
 										<li key={i} className={w.severity === 'error' ? ui.error : undefined}>
-											<strong>{t(WARNING_TITLE[w.code])}</strong> {w.message}{' '}
+											<strong>{t(WARNING_TITLE[w.code])}</strong>{' '}
+											<MessageText message={w.message} />{' '}
 											{link && tabSpec ? (
 												<button type="button" className={ui.linklike} onClick={() => open(link)}>
 													{t('media.warn.open', { tab: t(tabSpec.label) })}
