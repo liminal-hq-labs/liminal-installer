@@ -11,6 +11,7 @@ import { noMedia, noTerminal, type Api } from '../lib/api';
 import { fakeMedia, type FakeMedia } from '../lib/fakeMedia';
 import { browserSettings } from '../lib/settings';
 import { tauriViewFixture } from '../lib/tauriFixture';
+import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
 import type { MediaInfo, ProjectSummary } from '../lib/types';
 import { startApp, type App } from './startApp';
 
@@ -52,6 +53,7 @@ export async function mountMedia(initial: MediaInfo[] = [], options: MountOption
 		getFlow: async () => ({ flow: { id: 'x', steps: [] }, errors: [] }),
 		getLayout: async () => ({ id: 'x' }),
 		getPreview: async () => null,
+		getNodeSchema: async () => NODE_SCHEMA,
 		...noTerminal,
 		checkProject: async () => [],
 		mcpInfo: async () => null,

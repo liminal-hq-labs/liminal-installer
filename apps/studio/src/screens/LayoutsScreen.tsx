@@ -97,7 +97,15 @@ function LayoutPicker() {
 
 export function LayoutsScreen() {
 	const layout = useProject((s) => s.layout);
-	if (!layout) return <p className={text.muted}>{t('common.loading')}</p>;
+	const schema = useProject((s) => s.nodeSchema);
+	const schemaError = useProject((s) => s.nodeSchemaError);
+	if (schemaError)
+		return (
+			<p className={text.muted} role="alert">
+				{t('layouts.schemaFailed', { message: schemaError })}
+			</p>
+		);
+	if (!layout || !schema) return <p className={text.muted}>{t('common.loading')}</p>;
 	return (
 		<div className={ui.screen}>
 			<div className={ui.screenHead}>

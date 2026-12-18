@@ -201,6 +201,7 @@ export const enMessages = {
 	'terminal.demoUnavailable':
 		'The real terminal needs the Studio app. The browser demo cannot run it.',
 	'layouts.title': 'Layouts',
+	'layouts.schemaFailed': 'The node schema could not be read: {message}',
 	'layouts.intro':
 		'A tree of nodes. A renderer uses its override where one exists and the base node otherwise.',
 	'layouts.layout': 'Layout',

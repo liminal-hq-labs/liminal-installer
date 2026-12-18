@@ -73,6 +73,11 @@ fn list_layouts(
 }
 
 #[tauri::command]
+fn get_node_schema(state: State<AppState>) -> Res<li_model::NodeSchema> {
+	Ok(state.studio.get_node_schema())
+}
+
+#[tauri::command]
 fn list_binds(state: State<AppState>, kind: String) -> Res<Vec<li_studio::BindSuggestion>> {
 	state.studio.list_binds(&kind)
 }
@@ -421,6 +426,7 @@ pub fn run() {
 			list_targets,
 			list_layouts,
 			list_binds,
+			get_node_schema,
 			get_flow,
 			set_flow,
 			get_layout,

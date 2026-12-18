@@ -6,6 +6,7 @@
 import { t } from '../i18n/messages';
 import type {
 	BindSuggestion,
+	NodeSchema,
 	ChangeEvent,
 	ErrorKind,
 	Flow,
@@ -109,6 +110,8 @@ export interface Api extends TuiApi, MediaApi {
 	listLayouts(flow?: string): Promise<LayoutEntry[]>;
 	/** The binds a node of `kind` can take, from the engine's own state names and the project's layouts. */
 	listBinds(kind: string): Promise<BindSuggestion[]>;
+	/** The layout node schema from the backend: each kind, what it reads and what it accepts. Needs no open project. */
+	getNodeSchema(): Promise<NodeSchema>;
 	getLayout(id: string, renderer?: string): Promise<Layout>;
 	setLayout(id: string, layout: Layout, label: string): Promise<Layout>;
 	readScript(path: string): Promise<string>;
@@ -214,6 +217,7 @@ async function tauriApi(): Promise<Api> {
 		setFlow: (id, flow, label) => invoke('set_flow', { id, flow, label }),
 		listLayouts: (flow) => invoke('list_layouts', { flow: flow ?? null }),
 		listBinds: (kind) => invoke('list_binds', { kind }),
+		getNodeSchema: () => invoke('get_node_schema'),
 		getLayout: (id, renderer) => invoke('get_layout', { id, renderer: renderer ?? null }),
 		setLayout: (id, layout, label) => invoke('set_layout', { id, layout, label }),
 		readScript: (path) => invoke('read_script', { path }),

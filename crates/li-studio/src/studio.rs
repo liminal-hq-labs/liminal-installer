@@ -253,6 +253,12 @@ impl Studio {
 		self.with_project(|p| Ok(crate::layouts::list_binds(&p.layouts, kind)))
 	}
 
+	/// The node schema: every layout node kind, what it reads and what it accepts. It does not
+	/// depend on the project, so it needs none open.
+	pub fn get_node_schema(&self) -> li_model::NodeSchema {
+		li_model::node_schema().clone()
+	}
+
 	pub fn list_targets(&self) -> Result<Vec<TargetInfo>, StudioError> {
 		self.with_project(|p| Ok(target_infos(p)))
 	}

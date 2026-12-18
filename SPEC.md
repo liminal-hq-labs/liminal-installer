@@ -187,7 +187,7 @@ A node's `bind` names the state it reads and writes. The Studio suggests the val
 
 In the Studio's Layouts screen a theme's layouts are grouped under the theme and the project's shared layouts under their own heading, each in the order the open flow shows them from its start (layouts the flow does not show come last, marked), and the screen names the file of the open layout and the other groups that define the same id.
 
-Nodes read these properties, all optional. A renderer ignores any it does not know. `li-model` holds both tables as data (`node_schema()`: each kind, the properties it reads with their types and help, and the children a container accepts), the Studio's inspector and palette read it, and `check` in the Studio warns `unknown-property` for a property a node's kind does not read, such as `lable` for `label`.
+Nodes read these properties, all optional. A renderer ignores any it does not know. `li-model` holds both tables as data (`node_schema()`: each kind, the properties it reads with their types and help, and the children a container accepts), the Studio's inspector and palette read it from the backend (`get_node_schema`, §13), and `check` in the Studio warns `unknown-property` for a property a node's kind does not read, such as `lable` for `label`.
 
 | Property | On | Meaning |
 |---|---|---|
@@ -371,6 +371,7 @@ The Studio serves MCP on `127.0.0.1`, protected by a token, as the Planboard ser
 | `get_flow`, `update_flow` | Read and patch a flow graph |
 | `get_layout`, `update_layout` | Read and patch a layout, for one renderer or all |
 | `list_layouts` | Every layout in the order a flow shows them (shared first, then each theme), with its file below `installer/`, its step position, whether it is a theme's stage, and the other layouts of the same name |
+| `get_node_schema` | The layout node schema: every kind, the properties each reads and the children each container accepts; needs no open project |
 | `list_binds` | The binds a node of one kind can take, each with a one-line description; the node's `bind` is free text, so any other value is also accepted |
 | `read_script`, `write_script`, `test_script` | Work on scripts and run their tests, optionally against one target |
 | `check_script_syntax` | Check Lua source without running it: syntax errors and warnings |

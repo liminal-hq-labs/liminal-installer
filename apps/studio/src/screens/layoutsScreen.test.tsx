@@ -16,6 +16,7 @@ import { resetActiveLocale, setActiveLocale } from '../i18n/active';
 import { enMessages } from '../i18n/messages';
 import { accentMessage, pseudoCatalogue } from '../i18n/pseudo';
 import type { BindSuggestion, Flow, Layout, LayoutEntry, ProjectSummary } from '../lib/types';
+import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -103,6 +104,7 @@ function fake() {
 			asked.push(kind);
 			return suggestions[kind] ?? [];
 		},
+		getNodeSchema: async () => NODE_SCHEMA,
 		getFlow: async () => ({ flow, errors: [] }),
 		getLayout: async () => layout,
 		setLayout: async (_id: string, next: Layout, label: string) => {

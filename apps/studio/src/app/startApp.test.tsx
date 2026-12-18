@@ -20,6 +20,7 @@ import type {
 	Problem,
 	ProjectSummary,
 } from '../lib/types';
+import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
 
 const flowOf = (id: string): Flow => ({
 	version: 1,
@@ -101,6 +102,7 @@ function fakeApi(overrides: Partial<Api> = {}): Fake {
 		listTargets: async () => need().targets,
 		listLayouts: async () => [],
 		listBinds: async () => [],
+		getNodeSchema: async () => NODE_SCHEMA,
 		getFlow: async (id) => {
 			calls.push(`getFlow:${id}`);
 			return { flow: flowOf(id), errors: [] };
@@ -187,6 +189,34 @@ async function boot(fake: Fake) {
 
 afterEach(() => {
 	document.body.replaceChildren();
+});
+
+describe('the node schema', () => {
+	it('is read once at start and kept across projects', async () => {
+		let reads = 0;
+		const fake = fakeApi({
+			getNodeSchema: async () => {
+				reads += 1;
+				return NODE_SCHEMA;
+			},
+		});
+		const { app } = await boot(fake);
+		await app.openPath('/a');
+		await app.openPath('/b');
+		expect(reads).toBe(1);
+	});
+
+	it('shows the backend error on the Layouts screen when it cannot be read', async () => {
+		const fake = fakeApi({
+			getNodeSchema: async () => {
+				throw { kind: 'backend', message: 'no schema today' };
+			},
+		});
+		const { app, root } = await boot(fake);
+		await app.openPath('/a');
+		await app.dispatch('view.layouts');
+		expect(root.querySelector('[role="alert"]')?.textContent).toContain('no schema today');
+	});
 });
 
 describe('opening another project', () => {

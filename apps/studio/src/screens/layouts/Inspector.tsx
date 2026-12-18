@@ -21,13 +21,24 @@ import {
 import { BindPicker } from '../BindPicker';
 import { METER_SOURCES, meterLabel } from '../../lib/palette';
 import { attachStage, detachStage, isStageId } from '@liminal-hq/installer-renderer';
-import type { BindSuggestion, Layout, LayoutNode } from '../../lib/types';
+import type { BindSuggestion, Layout, LayoutNode, NodeSchema } from '../../lib/types';
 import { useProject, useStudio } from '../../app/StudioContext';
 import { cx } from '../../ui/cx';
 import text from '../../ui/text.module.css';
 import ui from '../../ui/ui.module.css';
 import styles from '../LayoutsScreen.module.css';
 import { useScreenParts } from './useScreenParts';
+
+/** The node kinds the backend's schema lists, in the order the editor shows them. */
+const kindsOf = (schema: NodeSchema | null): string[] => {
+	const order = (k: string) => {
+		const at = (NODE_KINDS as readonly string[]).indexOf(k);
+		return at < 0 ? NODE_KINDS.length : at;
+	};
+	return schema
+		? schema.kinds.map((x) => x.kind).sort((x, y) => order(x) - order(y))
+		: [...NODE_KINDS];
+};
 
 /** The Bind field: the backend's suggestions for the node's kind, read again when the layout changes. */
 function BindField({
@@ -64,6 +75,7 @@ export function Inspector() {
 	const { page, stage, step, openIsStage, active, activeScope } = useScreenParts();
 	const layout = active;
 	const r = useProject((s) => s.overrideRenderer);
+	const schema = useProject((s) => s.nodeSchema);
 	const [newKey, setNewKey] = useState('');
 	if (!layout) return <p className={text.muted}>{t('layouts.selectNode')}</p>;
 	const base = getNode(layout.root, layoutPath);
@@ -157,7 +169,7 @@ export function Inspector() {
 						)
 					}
 				>
-					{NODE_KINDS.map((k) => (
+					{kindsOf(schema).map((k) => (
 						<option key={k} value={k}>
 							{k}
 						</option>

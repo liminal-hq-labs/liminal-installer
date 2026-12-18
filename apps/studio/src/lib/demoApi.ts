@@ -7,6 +7,7 @@ import { lex } from '../editor/luaLex';
 import { validateFlow } from './flowEdit';
 import { resolveForRenderer } from './layoutEdit';
 import { composeScreen } from '@liminal-hq/installer-renderer';
+import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
 import type { Api } from './api';
 import { demoListBinds, demoListLayouts } from './demoLayouts';
 import { demoMedia } from './demoMedia';
@@ -239,6 +240,8 @@ export function demoApi(): Api {
 		listTargets: async () => targets(),
 		listLayouts: async (flow) => demoListLayouts(layouts, flows, flow),
 		listBinds: async (kind) => demoListBinds(layouts, kind),
+		// The demo has no backend, so it serves the schema the bindings test generates from Rust.
+		getNodeSchema: async () => NODE_SCHEMA,
 		getFlow: async (id) => {
 			const flow = flows.get(id);
 			if (!flow) throw new Error(`flow "${id}" not found`);

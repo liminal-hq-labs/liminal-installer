@@ -40,6 +40,7 @@ pub fn tool_list() -> Value {
 		{"name": "update_layout", "description": "Replace a layout (`layout`), patch it (`patch`), or replace the node at `path` (child indexes) with `node`. With `renderer`, `node` becomes that renderer's override of the node; with `renderer` and no `node`, the override is removed.", "inputSchema": schema(json!({"id": id, "layout": {"type": "object"}, "patch": {"type": "object"}, "path": {"type": "array", "items": {"type": "integer"}}, "renderer": {"type": "string"}, "node": {"type": "object"}, "label": label}), &["id"])},
 		{"name": "list_layouts", "description": "List the project's layouts in the order the flow (default `install`) shows them: id, theme group, file below installer/, the step position (absent when the flow does not use it), whether it is a stage, and the other layouts with the same name.", "inputSchema": schema(json!({"flow": id}), &[])},
 		{"name": "list_binds", "description": "List the binds a layout node of `kind` can take, such as engine.meter.file for a meter or components.selected for a checklist, each with a one-line description. Any other value is also accepted.", "inputSchema": schema(json!({"kind": {"type": "string"}}), &["kind"])},
+		{"name": "get_node_schema", "description": "Read the layout node schema: every node kind, the properties each reads (type, accepted values, renderers, help) and the children each container accepts. Needs no open project.", "inputSchema": schema(json!({}), &[])},
 		{"name": "read_script", "description": "Read a Lua script by its path under installer/, such as scripts/sound-setup.lua.", "inputSchema": schema(json!({"path": {"type": "string"}}), &["path"])},
 		{"name": "write_script", "description": "Create or replace a Lua script.", "inputSchema": schema(json!({"path": {"type": "string"}, "source": {"type": "string"}, "label": label}), &["path", "source"])},
 		{"name": "test_script", "description": "Run a script's tests; `source` tests unsaved text instead of the file, and `target` (os-arch:renderer) runs them against that target's machine and components.", "inputSchema": schema(json!({"path": {"type": "string"}, "source": {"type": "string"}, "target": {"type": "string"}}), &["path"])},
@@ -236,6 +237,7 @@ pub fn call_tool(studio: &Studio, name: &str, args: &Value) -> Result<Value, Stu
 		)?),
 		"list_layouts" => to_value(&studio.list_layouts(args.get("flow").and_then(Value::as_str))?),
 		"list_binds" => to_value(&studio.list_binds(str_arg(args, "kind")?)?),
+		"get_node_schema" => to_value(&studio.get_node_schema()),
 		"update_layout" => {
 			let id = str_arg(args, "id")?;
 			let label = label(format!("Agent: update layout `{id}`"));
@@ -691,6 +693,7 @@ mod tests {
 				"update_layout",
 				"list_layouts",
 				"list_binds",
+				"get_node_schema",
 				"read_script",
 				"write_script",
 				"test_script",
@@ -802,6 +805,22 @@ mod tests {
 		assert_eq!(binds[0]["origin"], "engine");
 		let (err, _) = call(&s, "list_binds", json!({}));
 		assert!(err);
+	}
+
+	#[test]
+	fn the_node_schema_is_served_to_agents() {
+		let (_d, s, _r) = open_example("lt-fizz");
+		let (err, schema) = call(&s, "get_node_schema", json!({}));
+		assert!(!err);
+		let kinds = schema["kinds"].as_array().unwrap();
+		assert!(kinds.iter().any(|k| k["kind"] == "button"));
+		assert!(
+			schema["common"]
+				.as_array()
+				.unwrap()
+				.iter()
+				.any(|p| p["name"] == "label")
+		);
 	}
 
 	#[test]

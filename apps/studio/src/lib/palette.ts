@@ -3,11 +3,9 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
-import type { NodeKindSpec } from '@liminal-hq/installer-protocol/generated/NodeKindSpec';
 import { t } from '../i18n/messages';
 import type { Scope } from '@liminal-hq/installer-renderer';
-import type { LayoutNode } from './types';
+import type { LayoutNode, NodeKindSpec, NodeSchema } from './types';
 
 export type PaletteGroup = 'containers' | 'content' | 'controls' | 'status' | 'special';
 
@@ -438,18 +436,19 @@ export const paletteItem = (id: string): PaletteItem | undefined =>
 	PALETTE.find((p) => p.id === id);
 
 /** The schema's entry for a node kind, which says what it reads and what it accepts. */
-export const kindSpec = (kind: string): NodeKindSpec | undefined =>
-	NODE_SCHEMA.kinds.find((k) => k.kind === kind);
+export const kindSpec = (schema: NodeSchema, kind: string): NodeKindSpec | undefined =>
+	schema.kinds.find((k) => k.kind === kind);
 
 /** Whether a node of this kind holds children. */
-export const isContainer = (kind: string): boolean => (kindSpec(kind)?.accepts.length ?? 0) > 0;
+export const isContainer = (schema: NodeSchema, kind: string): boolean =>
+	(kindSpec(schema, kind)?.accepts.length ?? 0) > 0;
 
 /** Whether a `parent` node accepts a `child` node, by the node schema. */
-export const acceptsChild = (parent: string, child: string): boolean =>
-	kindSpec(parent)?.accepts.includes(child) ?? false;
+export const acceptsChild = (schema: NodeSchema, parent: string, child: string): boolean =>
+	kindSpec(schema, parent)?.accepts.includes(child) ?? false;
 
 /** Whether everything an item builds may sit directly inside a node of the `parent` kind. */
-export const paletteFits = (itemId: string, parent: string): boolean => {
+export const paletteFits = (schema: NodeSchema, itemId: string, parent: string): boolean => {
 	const item = paletteItem(itemId);
-	return Boolean(item) && item!.build().every((n) => acceptsChild(parent, n.kind));
+	return Boolean(item) && item!.build().every((n) => acceptsChild(schema, parent, n.kind));
 };

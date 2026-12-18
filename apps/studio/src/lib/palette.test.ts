@@ -127,22 +127,25 @@ describe('the node schema in the palette', () => {
 			const withKid: Layout = { ...layout, root: { kind: 'dialog', children: [{ kind }] } };
 			const result = insertNodes(withKid, [0], [{ kind: 'text' }]);
 			const insideIt = (result.layout.root.children?.[0]?.children?.length ?? 0) === 1;
-			expect(insideIt, kind).toBe(isContainer(kind));
+			expect(insideIt, kind).toBe(isContainer(NODE_SCHEMA, kind));
 		}
 	});
 
 	it('accepts what the spec lets a container hold', () => {
-		expect(acceptsChild('backdrop', 'dialog')).toBe(true);
-		expect(acceptsChild('dialog', 'backdrop')).toBe(false);
-		expect(acceptsChild('button', 'text')).toBe(false);
-		expect(kindSpec('nope')).toBeUndefined();
+		expect(acceptsChild(NODE_SCHEMA, 'backdrop', 'dialog')).toBe(true);
+		expect(acceptsChild(NODE_SCHEMA, 'dialog', 'backdrop')).toBe(false);
+		expect(acceptsChild(NODE_SCHEMA, 'button', 'text')).toBe(false);
+		expect(kindSpec(NODE_SCHEMA, 'nope')).toBeUndefined();
 	});
 
 	it('lets every palette item but the backdrop sit in a dialog, or on a backdrop for the screen-level pieces', () => {
 		for (const p of PALETTE.filter((x) => x.id !== 'backdrop'))
-			expect(paletteFits(p.id, 'dialog') || paletteFits(p.id, 'backdrop'), p.id).toBe(true);
-		expect(paletteFits('button', 'dialog')).toBe(true);
-		expect(paletteFits('dialog', 'dialog')).toBe(false);
-		expect(paletteFits('missing', 'dialog')).toBe(false);
+			expect(
+				paletteFits(NODE_SCHEMA, p.id, 'dialog') || paletteFits(NODE_SCHEMA, p.id, 'backdrop'),
+				p.id,
+			).toBe(true);
+		expect(paletteFits(NODE_SCHEMA, 'button', 'dialog')).toBe(true);
+		expect(paletteFits(NODE_SCHEMA, 'dialog', 'dialog')).toBe(false);
+		expect(paletteFits(NODE_SCHEMA, 'missing', 'dialog')).toBe(false);
 	});
 });
