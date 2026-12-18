@@ -63,6 +63,10 @@ export interface Settings {
 	/** How the Flow screen lists a flow: the graph, or the Steps list. */
 	flowView: FlowViewSetting;
 
+	// Live view
+	/** Whether the live view rail shows beside the Overview, Scripts and Tauri screens. */
+	liveRail: boolean;
+
 	// Agents
 	mcpEnabled: boolean;
 	/** 0 picks a free port. */
@@ -105,6 +109,7 @@ export const defaultSettings: Settings = {
 	previewAutoRun: false,
 	showSkippedSteps: true,
 	flowView: 'graph',
+	liveRail: true,
 	// The desktop shell decides this one (on in development, off in a release build); the page only shows it.
 	mcpEnabled: false,
 	mcpPort: 0,
@@ -154,6 +159,7 @@ const CHECKS: { [K in Exclude<SettingKey, 'version'>]: [(v: unknown) => boolean,
 	previewAutoRun: [bool, 'must be on or off'],
 	showSkippedSteps: [bool, 'must be on or off'],
 	flowView: [oneOf(FLOW_VIEWS), 'unknown flow view'],
+	liveRail: [bool, 'must be on or off'],
 	mcpEnabled: [bool, 'must be on or off'],
 	mcpPort: [inRange(LIMITS.mcpPort), 'the port must be between 0 and 65535'],
 	projectsFolder: [text, 'not a valid path'],

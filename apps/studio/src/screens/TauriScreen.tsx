@@ -12,6 +12,8 @@ import text from '../ui/text.module.css';
 import ui from '../ui/ui.module.css';
 import styles from './TauriScreen.module.css';
 import { IdentityCard, UpdatesCard, WindowsCard, Webview2Card } from './TauriSettings';
+import { RailLayout } from '../ui/LiveRail';
+import { TauriRail } from './rails/TauriRail';
 
 const DRIFT_KIND: Record<'changed' | 'added' | 'removed', MessageId> = {
 	changed: 'tauri.drift.changed',
@@ -198,7 +200,7 @@ function ProblemsCard({ view }: { view: TauriView }) {
 	);
 }
 
-export function TauriScreen() {
+function TauriScreenBody() {
 	const studio = useStudio();
 	const summary = useProject((s) => s.summary)!;
 	const view = useTauri((s) => s.view);
@@ -258,5 +260,14 @@ export function TauriScreen() {
 				</>
 			)}
 		</div>
+	);
+}
+
+/** The screen with its live view rail beside it. */
+export function TauriScreen() {
+	return (
+		<RailLayout screen="tauri" title={t('rail.title.tauri')} rail={<TauriRail />}>
+			<TauriScreenBody />
+		</RailLayout>
 	);
 }

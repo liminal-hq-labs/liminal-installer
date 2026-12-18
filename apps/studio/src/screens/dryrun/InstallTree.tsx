@@ -21,7 +21,7 @@ import text from '../../ui/text.module.css';
 import ui from '../../ui/ui.module.css';
 import styles from './InstallTree.module.css';
 
-const KIND_MESSAGE: Record<TreeRegKind, MessageId> = {
+export const KIND_MESSAGE: Record<TreeRegKind, MessageId> = {
 	shortcut: 'tree.kind.shortcut',
 	file_type: 'tree.kind.file_type',
 	url_scheme: 'tree.kind.url_scheme',

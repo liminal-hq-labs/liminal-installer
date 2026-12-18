@@ -74,6 +74,10 @@ pub struct Settings {
 	/// How the Flow screen lists a flow: `graph` or `steps`.
 	pub flow_view: String,
 
+	// Live view
+	/// Whether the live view rail shows beside the Overview, Scripts and Tauri screens.
+	pub live_rail: bool,
+
 	// Agents
 	pub mcp_enabled: bool,
 	/// 0 picks a free port.
@@ -120,6 +124,7 @@ impl Default for Settings {
 			preview_auto_run: false,
 			show_skipped_steps: true,
 			flow_view: "graph".into(),
+			live_rail: true,
 			// On while developing; a release build serves nothing until it is asked to.
 			mcp_enabled: cfg!(debug_assertions),
 			mcp_port: 0,
@@ -538,6 +543,7 @@ mod tests {
 		assert_eq!((s.recent_limit, s.text_size, s.tab_width), (10, 100, 4));
 		assert_eq!(s.theme, "afterglow");
 		assert_eq!(s.flow_view, "graph");
+		assert!(s.live_rail);
 		assert_eq!(s.mcp_enabled, cfg!(debug_assertions));
 		assert_eq!(s.mcp_port, 0);
 		assert!(s.validate().is_ok());

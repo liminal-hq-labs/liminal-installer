@@ -1,0 +1,82 @@
+/*
+ * (c) Copyright 2026 Liminal HQ, Scott Morris
+ * SPDX-License-Identifier: Apache-2.0 OR MIT
+ */
+
+.layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 320px;
+	gap: 16px;
+	align-items: start;
+	max-width: 1720px;
+}
+.layout.folded {
+	grid-template-columns: minmax(0, 1fr) 40px;
+}
+.main {
+	min-width: 0;
+}
+.rail {
+	position: sticky;
+	top: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	min-width: 0;
+	max-height: calc(100vh - 120px);
+	overflow-y: auto;
+	border: 1px solid var(--lis-border-subtle);
+	border-radius: var(--lis-radius-lg);
+	background: var(--lis-bg-card);
+	padding: 10px 12px;
+}
+.folded .rail {
+	padding: 6px;
+	align-items: center;
+}
+.head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.title {
+	flex: 1;
+	margin: 0;
+	font-size: 14px;
+}
+.fold {
+	min-width: 28px;
+	padding-inline: 6px;
+}
+.body {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	min-width: 0;
+}
+.alone {
+	position: relative;
+}
+.bring {
+	display: flex;
+	justify-content: flex-end;
+	margin-bottom: 8px;
+}
+.note {
+	margin: 0;
+	font-size: 12px;
+	color: var(--lis-text-muted);
+}
+.error {
+	color: var(--lis-colour-error);
+}
+@media (max-width: 1100px) {
+	.layout,
+	.layout.folded {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.rail {
+		position: static;
+		max-height: none;
+	}
+}

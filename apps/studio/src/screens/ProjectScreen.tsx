@@ -12,6 +12,8 @@ import { cx } from '../ui/cx';
 import text from '../ui/text.module.css';
 import ui from '../ui/ui.module.css';
 import './ProjectScreen.module.css';
+import { RailLayout } from '../ui/LiveRail';
+import { OverviewRail } from './rails/OverviewRail';
 
 const STATUS_LABEL = {
 	ok: 'project.status.ok',
@@ -31,7 +33,7 @@ function Stat({ label, value, note }: { label: string; value: string | number; n
 	);
 }
 
-export function ProjectScreen() {
+function ProjectScreenBody() {
 	const studio = useStudio();
 	const summary = useProject((s) => s.summary)!;
 	const problems = useProject((s) => s.problems);
@@ -225,5 +227,14 @@ export function ProjectScreen() {
 				)}
 			</section>
 		</div>
+	);
+}
+
+/** The screen with its live view rail beside it. */
+export function ProjectScreen() {
+	return (
+		<RailLayout screen="project" title={t('rail.title.overview')} rail={<OverviewRail />}>
+			<ProjectScreenBody />
+		</RailLayout>
 	);
 }
