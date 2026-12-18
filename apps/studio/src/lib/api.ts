@@ -10,6 +10,12 @@ import type {
 	BindSuggestion,
 	ConditionCheck,
 	CompiledPage,
+	ArtPreset,
+	FileKind,
+	PickableFile,
+	PlaceholderInfo,
+	PropCheck,
+	Swatch,
 	NodeSchema,
 	ChangeEvent,
 	ErrorKind,
@@ -65,6 +71,18 @@ export interface TuiApi {
 	tuiSessionResize(session: string, cols: number, rows: number): Promise<TuiFrame>;
 	tuiSessionClose(session: string): Promise<void>;
 }
+
+/** Pickers that offer nothing, for test fakes that draw no inspector fields. A check accepts every value. */
+export const noInspector: Pick<
+	Api,
+	'listPickableFiles' | 'listArtPresets' | 'listSwatches' | 'listPlaceholders' | 'checkProp'
+> = {
+	listPickableFiles: async () => [],
+	listArtPresets: async () => [],
+	listSwatches: async () => [],
+	listPlaceholders: async () => [],
+	checkProp: async () => ({ ok: true, notes: [] }),
+};
 
 /** A terminal API for backends with no renderer to run, such as the browser demo and test fakes. */
 export const noTerminal: TuiApi = {
@@ -330,6 +348,16 @@ export interface Api extends TuiApi, MediaApi, FlowEditApi, ThemesApi, LookApi {
 	listBinds(kind: string): Promise<BindSuggestion[]>;
 	/** The layout node schema from the backend: each kind, what it reads and what it accepts. Needs no open project. */
 	getNodeSchema(): Promise<NodeSchema>;
+	/** The project's pictures or text files below `installer/`, for a node's `source`. */
+	listPickableFiles(kind: FileKind): Promise<PickableFile[]>;
+	/** The pixel art an image can start from. */
+	listArtPresets(): Promise<ArtPreset[]>;
+	/** The colours a look offers: the 16 VGA colours on a DOS renderer. */
+	listSwatches(renderer?: string): Promise<Swatch[]>;
+	/** The `{placeholders}` a text may hold. */
+	listPlaceholders(): Promise<PlaceholderInfo[]>;
+	/** Whether `value` suits the property `name` of a node of `kind` drawn in `renderer`, with the notes to show. */
+	checkProp(kind: string, name: string, value: unknown, renderer?: string): Promise<PropCheck>;
 	getLayout(id: string, renderer?: string): Promise<Layout>;
 	setLayout(id: string, layout: Layout, label: string): Promise<Layout>;
 	readScript(path: string): Promise<string>;
@@ -442,6 +470,12 @@ async function tauriApi(): Promise<Api> {
 		listLayouts: (flow) => invoke('list_layouts', { flow: flow ?? null }),
 		listBinds: (kind) => invoke('list_binds', { kind }),
 		getNodeSchema: () => invoke('get_node_schema'),
+		listPickableFiles: (kind) => invoke('list_pickable_files', { kind }),
+		listArtPresets: () => invoke('list_art_presets'),
+		listSwatches: (renderer) => invoke('list_swatches', { renderer: renderer ?? null }),
+		listPlaceholders: () => invoke('list_placeholders'),
+		checkProp: (kind, name, value, renderer) =>
+			invoke('check_prop', { kind, name, value, renderer: renderer ?? null }),
 		getLayout: (id, renderer) => invoke('get_layout', { id, renderer: renderer ?? null }),
 		setLayout: (id, layout, label) => invoke('set_layout', { id, layout, label }),
 		readScript: (path) => invoke('read_script', { path }),

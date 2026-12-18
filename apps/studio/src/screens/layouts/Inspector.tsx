@@ -3,7 +3,7 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { t, tn } from '../../i18n/messages';
 import {
 	NODE_KINDS,
@@ -27,7 +27,17 @@ import { cx } from '../../ui/cx';
 import text from '../../ui/text.module.css';
 import ui from '../../ui/ui.module.css';
 import styles from '../LayoutsScreen.module.css';
+import fieldStyles from './pickers/pickers.module.css';
 import { useScreenParts } from './useScreenParts';
+import { PROP_GROUPS, groupOf } from './pickers/groups';
+import { PropField } from './pickers/PropField';
+
+const GROUP_TITLES = {
+	content: 'layouts.group.content',
+	layout: 'layouts.group.layout',
+	behaviour: 'layouts.group.behaviour',
+	renderer: 'layouts.group.renderer',
+} as const;
 
 /** The node kinds the backend's schema lists, in the order the editor shows them. */
 const kindsOf = (schema: NodeSchema | null): string[] => {
@@ -76,6 +86,7 @@ export function Inspector() {
 	const layout = active;
 	const r = useProject((s) => s.overrideRenderer);
 	const schema = useProject((s) => s.nodeSchema);
+	const layoutRenderer = useProject((s) => s.layoutRenderer);
 	const [newKey, setNewKey] = useState('');
 	if (!layout) return <p className={text.muted}>{t('layouts.selectNode')}</p>;
 	const base = getNode(layout.root, layoutPath);
@@ -91,7 +102,20 @@ export function Inspector() {
 	const editR = overridden ? r : null;
 	const save = (next: Layout, label: string) =>
 		void studio.run(() => studio.saveLayout(next, label));
-	const props = Object.entries(node.props ?? {});
+	const kindSpec = schema?.kinds.find((k) => k.kind === node.kind);
+	// The meter's own box below draws these, so the generic list leaves them out.
+	const handled = node.kind === 'meter' ? ['source', 'label', 'low_below', 'place', 'region'] : [];
+	const specs = [...(kindSpec?.props ?? []), ...(schema?.common ?? [])].filter(
+		(p, i, all) =>
+			p.name !== 'bind' &&
+			!handled.includes(p.name) &&
+			all.findIndex((q) => q.name === p.name) === i,
+	);
+	const known = new Set([...specs.map((p) => p.name), ...handled]);
+	// What the node carries that its kind does not read stays editable as plain text, so a typo can be fixed or removed.
+	const props = Object.entries(node.props ?? {}).filter(([k]) => !known.has(k));
+	const look = editR ?? layoutRenderer;
+	const showBind = !schema || kindSpec?.props.some((p) => p.name === 'bind') || Boolean(node.bind);
 	return (
 		<div>
 			{hasStage && activeScope === 'stage' ? (
@@ -176,14 +200,16 @@ export function Inspector() {
 					))}
 				</select>
 			</label>
-			<BindField
-				kind={node.kind}
-				layout={layout}
-				value={node.bind ?? ''}
-				onCommit={(next) =>
-					save(setBind(layout, layoutPath, next, editR), t('history.bindNode', { id: layout.id }))
-				}
-			/>
+			{showBind ? (
+				<BindField
+					kind={node.kind}
+					layout={layout}
+					value={node.bind ?? ''}
+					onCommit={(next) =>
+						save(setBind(layout, layoutPath, next, editR), t('history.bindNode', { id: layout.id }))
+					}
+				/>
+			) : null}
 			{node.kind === 'meter' ? (
 				<MeterFields
 					node={node}
@@ -191,7 +217,46 @@ export function Inspector() {
 					id={layout.id}
 				/>
 			) : null}
-			<h3>{t('layouts.properties')}</h3>
+			{PROP_GROUPS.map((group) => {
+				const inGroup = specs.filter((p) => groupOf(p) === group);
+				if (inGroup.length === 0) return null;
+				return (
+					<Fragment key={group}>
+						<h3 className={fieldStyles.group}>{t(GROUP_TITLES[group])}</h3>
+						{inGroup.map((spec) => {
+							const value = node.props?.[spec.name];
+							const baseValue = base.props?.[spec.name];
+							const differs = editR !== null && JSON.stringify(value) !== JSON.stringify(baseValue);
+							return (
+								<PropField
+									key={`${layoutId}:${layoutPath.join('.')}:${editR ?? ''}:${spec.name}`}
+									spec={spec}
+									differs={differs}
+									onReset={() =>
+										save(
+											setProp(layout, layoutPath, spec.name, structuredClone(baseValue), editR),
+											t('history.resetProp', { prop: spec.name, id: layout.id }),
+										)
+									}
+									ctx={{
+										kind: node.kind,
+										name: spec.name,
+										look,
+										editR,
+										value,
+										commit: (next) =>
+											save(
+												setProp(layout, layoutPath, spec.name, next, editR),
+												t('history.editProp', { prop: spec.name, id: layout.id }),
+											),
+									}}
+								/>
+							);
+						})}
+					</Fragment>
+				);
+			})}
+			<h3 className={fieldStyles.group}>{t('layouts.properties')}</h3>
 			{props.map(([k, v]) => (
 				<div key={k} className={ui.propRow}>
 					<label className={cx(ui.propKey, text.mono, text.small)} htmlFor={`prop-${k}`}>

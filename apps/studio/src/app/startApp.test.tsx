@@ -14,6 +14,8 @@ import {
 	noFlowEdit,
 	noMedia,
 	noLook,
+	noInspector,
+	noMedia,
 	noTerminal,
 	noThemes,
 	type Api,
@@ -111,6 +113,7 @@ function fakeApi(overrides: Partial<Api> = {}): Fake {
 		listLayouts: async () => [],
 		listBinds: async () => [],
 		getNodeSchema: async () => NODE_SCHEMA,
+		...noInspector,
 		getFlow: async (id) => {
 			calls.push(`getFlow:${id}`);
 			return { flow: flowOf(id), errors: [], rows: [] };
