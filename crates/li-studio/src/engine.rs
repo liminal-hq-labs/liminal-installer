@@ -314,31 +314,6 @@ fn walk_install(
 	steps
 }
 
-/// `li-build`'s findings with its `missing-layout` for a flow step swapped for the engine's own
-/// `unknown-layout`. The CLI's check treats the built-in `plain` as a theme the project lacks and
-/// errors, where the engine knows a chain that leaves the project cannot be judged and says
-/// nothing; a build that refuses on the first would refuse a theme the runtime draws.
-fn layout_findings(
-	eng: &li_engine::Project,
-	built: Vec<li_build::Diagnostic>,
-) -> Vec<li_build::Diagnostic> {
-	let mut out: Vec<li_build::Diagnostic> = built
-		.into_iter()
-		.filter(|d| {
-			!(d.code == "missing-layout" && d.at.as_ref().is_some_and(|a| a.step.is_some()))
-		})
-		.collect();
-	out.extend(
-		li_engine::check(eng)
-			.into_iter()
-			.filter(|d| d.code == "unknown-layout" && d.location.starts_with("flow "))
-			.map(|d| {
-				li_build::Diagnostic::error(d.code, format!("{} ({})", d.message, d.location))
-			}),
-	);
-	out
-}
-
 impl StudioBackend for EngineBackend {
 	/// One set of checks (D161): the engine's rule for a source that matches nothing, then the CLI's
 	/// own checks and the engine's, worded as `liminst check` words them, then the Studio's
@@ -359,7 +334,8 @@ impl StudioBackend for EngineBackend {
 			})
 			.collect();
 		findings.extend(
-			layout_findings(&eng, report.diagnostics)
+			report
+				.diagnostics
 				.iter()
 				.map(|d| crate::checks::problem_of(project, d)),
 		);

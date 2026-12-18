@@ -269,6 +269,30 @@ fn check_components(project: &Project, targets: &[&Target], d: &mut Vec<Diagnost
 	}
 }
 
+/// Whether the target's theme chain ends at a fallback the project does not have, such as the
+/// built-in `plain`. A layout the project's themes lack may then be one that theme draws, so it
+/// cannot be called missing (the engine's check makes the same call).
+fn chain_leaves_project(project: &Project, t: &Target) -> bool {
+	let mut next = project
+		.theme_id_for(t)
+		.and_then(|id| project.themes.get(id));
+	let mut hops = 0;
+	while let Some(theme) = next {
+		let Some(fallback) = theme.file.theme.fallback.as_deref() else {
+			return false;
+		};
+		hops += 1;
+		if hops >= 16 {
+			return false;
+		}
+		match project.themes.get(fallback) {
+			Some(found) => next = Some(found),
+			None => return true,
+		}
+	}
+	false
+}
+
 fn has_theme(project: &Project, t: &Target) -> bool {
 	project
 		.theme_id_for(t)
@@ -335,7 +359,10 @@ fn check_flows(project: &Project, targets: &[&Target], d: &mut Vec<Diagnostic>) 
 				),
 				(Some(layout), _) => {
 					for t in targets {
-						if has_theme(project, t) && project.layout_for(t, layout).is_none() {
+						if has_theme(project, t)
+							&& project.layout_for(t, layout).is_none()
+							&& !chain_leaves_project(project, t)
+						{
 							d.push(
 								Diagnostic::error(
 									"missing-layout",
