@@ -14,6 +14,7 @@ rust-version.workspace = true
 
 [dependencies]
 li-model = { workspace = true, features = ["ts"] }
+li-build.workspace = true
 li-engine.workspace = true
 li-script = { workspace = true, features = ["ts"] }
 li-render-tui = { workspace = true, features = ["ts"] }

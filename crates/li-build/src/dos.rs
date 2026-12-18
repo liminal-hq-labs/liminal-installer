@@ -19,13 +19,14 @@
 //! `LIMINST_DOS_RUNTIME` variable, a `dos/dist/SETUP.EXE` found by walking up from the current
 //! folder, or a build with `dos/build.sh` when the DOS tools are present.
 
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::path::Path;
 
 use li_package::PackageError;
 use li_package::dos::{DosImageError, floppy_1440, zip};
 
 use crate::build::{BuildError, BuildRequest, BuiltArtefact};
+use crate::progress::{Cancel, Phase, Progress};
+use crate::runtimes::{self, RuntimeHints};
 
 /// Which runtime a target is built for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,15 +36,37 @@ pub enum Flavour {
 	Win16,
 }
 
+/// The retro runtime a target is built for: DOS for `tui-retro`, Windows 3.1 for `win16`, and
+/// Win32 for a `win32-classic` target of `windows-x86`. Any other target is built as a native
+/// package.
+pub fn flavour_for(target: &li_model::Target) -> Option<Flavour> {
+	match target.renderer.as_str() {
+		"win32-classic" if target.id == "windows-x86" => Some(Flavour::Win32),
+		"win16" => Some(Flavour::Win16),
+		"tui-retro" => Some(Flavour::Dos),
+		_ => None,
+	}
+}
+
+impl From<li_retro_build::Flavour> for Flavour {
+	fn from(f: li_retro_build::Flavour) -> Flavour {
+		match f {
+			li_retro_build::Flavour::Dos => Flavour::Dos,
+			li_retro_build::Flavour::Win32 => Flavour::Win32,
+			li_retro_build::Flavour::Win16 => Flavour::Win16,
+		}
+	}
+}
+
 impl Flavour {
-	fn folder(self) -> &'static str {
+	pub(crate) fn folder(self) -> &'static str {
 		match self {
 			Flavour::Dos => "dos",
 			Flavour::Win32 => "win32",
 			Flavour::Win16 => "win16",
 		}
 	}
-	fn label(self) -> &'static str {
+	pub(crate) fn label(self) -> &'static str {
 		match self {
 			Flavour::Dos => "DOS",
 			Flavour::Win32 => "Win32",
@@ -56,94 +79,29 @@ fn other(m: impl Into<String>) -> BuildError {
 	BuildError::Other(m.into())
 }
 
-/// Finds the runtime's folder (`dos/` or `win32/`) by walking up from `start`. A folder counts
-/// only when it has this repository's layout, a `build.sh` and a `setup/Cargo.toml`, so a
-/// product repository's own `dos/build.sh` is never run.
-fn find_dos_dir(start: &Path, flavour: Flavour) -> Option<PathBuf> {
-	start
-		.ancestors()
-		.map(|d| d.join(flavour.folder()))
-		.find(|d| d.join("build.sh").is_file() && d.join("setup/Cargo.toml").is_file())
-}
-
-/// The runtime, `SETUP.EXE`: the named file, or one found or built.
-fn runtime(req: &BuildRequest, flavour: Flavour) -> Result<Vec<u8>, BuildError> {
-	let (var, named, label) = match flavour {
-		Flavour::Dos => ("LIMINST_DOS_RUNTIME", &req.dos_runtime, "DOS"),
-		Flavour::Win32 => ("LIMINST_WIN32_RUNTIME", &req.win32_runtime, "Win32"),
-		Flavour::Win16 => ("LIMINST_WIN16_RUNTIME", &req.win16_runtime, "Windows 3.1"),
+/// The runtime to carry, found as [`crate::runtimes::find`] does. The Windows 3.1 runtime is
+/// optional: with none found the outputs say so and the floppy image is refused.
+fn runtime(
+	req: &BuildRequest,
+	flavour: Flavour,
+	cancel: &Cancel,
+) -> Result<Option<Vec<u8>>, BuildError> {
+	let named = match flavour {
+		Flavour::Dos => &req.dos_runtime,
+		Flavour::Win32 => &req.win32_runtime,
+		Flavour::Win16 => &req.win16_runtime,
 	};
-	let from_env = std::env::var_os(var).map(PathBuf::from);
-	if let Some(p) = named.clone().or(from_env) {
-		return std::fs::read(&p).map_err(|e| {
-			other(format!(
-				"cannot read the {label} runtime {}: {e}",
-				p.display()
-			))
-		});
+	let hints = RuntimeHints {
+		named: named.clone(),
+		search_from: RuntimeHints::from_environment(&req.project.root),
+		allow_build: req.allow_runtime_build,
+		cancel: cancel.clone(),
+	};
+	match runtimes::find(flavour, &hints) {
+		Ok(found) => Ok(Some(found.bytes)),
+		Err(BuildError::RuntimeMissing(_)) if flavour == Flavour::Win16 => Ok(None),
+		Err(e) => Err(e),
 	}
-	let mut starts = vec![
-		std::env::current_dir().unwrap_or_default(),
-		req.project.root.clone(),
-	];
-	if let Ok(exe) = std::env::current_exe() {
-		starts.extend(exe.parent().map(Path::to_path_buf));
-	}
-	for s in &starts {
-		if let Some(dos) = find_dos_dir(s, flavour) {
-			let setup = dos.join("dist/SETUP.EXE");
-			if !setup.is_file() {
-				let status = Command::new("bash").arg(dos.join("build.sh")).status();
-				match status {
-					Ok(s) if s.success() => {}
-					_ => {
-						return Err(other(format!(
-							"the {label} runtime is not built and {} could not build it; build it with `{0}/build.sh`, or pass --{1}-runtime PATH to a prebuilt SETUP.EXE",
-							dos.join("build.sh").display(),
-							flavour.folder()
-						)));
-					}
-				}
-			}
-			return std::fs::read(&setup).map_err(|e| other(format!("{}: {e}", setup.display())));
-		}
-	}
-	Err(other(format!(
-		"no {label} runtime: pass --{0}-runtime PATH to a prebuilt SETUP.EXE, set {var}, or run from a checkout that has {0}/build.sh and {0}/setup",
-		flavour.folder()
-	)))
-}
-
-/// The Windows 3.1 runtime, if there is one: the named file, else `retro/win16/out/SETUP.EXE`
-/// found by walking up. `SETUP.EXE` is built by `retro/win16/build.sh`; without one `build` says so.
-fn win16_runtime(req: &BuildRequest) -> Result<Option<Vec<u8>>, BuildError> {
-	let from_env = std::env::var_os("LIMINST_WIN16_RUNTIME").map(PathBuf::from);
-	if let Some(p) = req.win16_runtime.clone().or(from_env) {
-		return std::fs::read(&p).map(Some).map_err(|e| {
-			other(format!(
-				"cannot read the Windows 3.1 runtime {}: {e}",
-				p.display()
-			))
-		});
-	}
-	let mut starts = vec![
-		std::env::current_dir().unwrap_or_default(),
-		req.project.root.clone(),
-	];
-	if let Ok(exe) = std::env::current_exe() {
-		starts.extend(exe.parent().map(Path::to_path_buf));
-	}
-	for s in &starts {
-		for d in s.ancestors() {
-			let p = d.join("retro/win16/out/SETUP.EXE");
-			if p.is_file() {
-				return std::fs::read(&p)
-					.map(Some)
-					.map_err(|e| other(format!("{}: {e}", p.display())));
-			}
-		}
-	}
-	Ok(None)
 }
 
 fn readme(name: &str, version: &str, flavour: Flavour) -> String {
@@ -172,8 +130,10 @@ pub fn build(
 	req: &BuildRequest,
 	outputs: &[String],
 	dir: &Path,
+	progress: &dyn Progress,
+	cancel: &Cancel,
 ) -> Result<Vec<BuiltArtefact>, BuildError> {
-	build_for(req, outputs, dir, Flavour::Dos)
+	build_for(req, outputs, dir, Flavour::Dos, progress, cancel)
 }
 
 /// Builds the outputs of a `tui-retro` (DOS) or `win32-classic` (Win32) target.
@@ -182,7 +142,11 @@ pub fn build_for(
 	outputs: &[String],
 	dir: &Path,
 	flavour: Flavour,
+	progress: &dyn Progress,
+	cancel: &Cancel,
 ) -> Result<Vec<BuiltArtefact>, BuildError> {
+	cancel.check()?;
+	progress.phase(Phase::Compile, &req.target.id);
 	let compiled = match flavour {
 		Flavour::Dos => li_retro_build::compile(req.project, &req.target.id, &req.version),
 		Flavour::Win32 => li_retro_build::compile_win32(req.project, &req.target.id, &req.version),
@@ -191,11 +155,9 @@ pub fn build_for(
 	.map_err(|e| other(e.to_string()))?;
 	let dat = compiled.lpk().map_err(|e| other(e.to_string()))?;
 	let pack_len = dat.len();
-	let exe = if flavour == Flavour::Win16 {
-		win16_runtime(req)?
-	} else {
-		Some(runtime(req, flavour)?)
-	};
+	cancel.check()?;
+	progress.phase(Phase::Runtime, "SETUP.EXE");
+	let exe = runtime(req, flavour, cancel)?;
 	if flavour == Flavour::Win16 && exe.is_none() && outputs.iter().any(|o| o == "floppy-1440") {
 		return Err(other(
 			"the floppy-1440 output needs the Windows 3.1 runtime, and none was found: build it with retro/win16/build.sh and pass --win16-runtime PATH (or set LIMINST_WIN16_RUNTIME)",
@@ -208,6 +170,8 @@ pub fn build_for(
 	}
 	files.push(("SETUP.LPK".to_owned(), dat));
 	files.push(("README.TXT".to_owned(), readme));
+	cancel.check()?;
+	progress.phase(Phase::Write, flavour.folder());
 	let has_exe = files.iter().any(|(n, _)| n == "SETUP.EXE");
 	let loose = dir.join(flavour.folder());
 	std::fs::create_dir_all(&loose).map_err(|e| PackageError::io(&loose, e))?;
@@ -243,6 +207,8 @@ pub fn build_for(
 	}
 	let base = format!("{}-{}-{}", slug(req), req.version, req.target.id);
 	for name in outputs {
+		cancel.check()?;
+		progress.phase(Phase::Package, name);
 		match name.as_str() {
 			"zip" => {
 				let out = dir.join(format!("{base}.zip"));

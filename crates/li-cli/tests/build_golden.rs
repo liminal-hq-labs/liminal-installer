@@ -175,3 +175,54 @@ fn startup_helper() {
 fn tauri_notes() {
 	check("tauri-notes");
 }
+
+#[test]
+fn json_report_matches_the_files_and_the_text() {
+	let project = examples().join("lt-fizz");
+	let tmp = tempfile::tempdir().unwrap();
+	let runtime = tmp.path().join("SETUP.EXE");
+	std::fs::write(&runtime, vec![0x4du8; 140_000]).unwrap();
+	let out = tmp.path().join("out");
+	let o = liminst(
+		&project,
+		&[
+			"build",
+			"-t",
+			"dos-x86",
+			"--version",
+			"1.2.3",
+			"--json",
+			"--dos-runtime",
+			&runtime.to_string_lossy(),
+			"-o",
+		],
+		&[&out],
+	);
+	assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+	let text = String::from_utf8(o.stdout).unwrap();
+	assert!(
+		text.contains("\n\t\"artefacts\": ["),
+		"tab-indented: {text}"
+	);
+	let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+	assert_eq!(json["target"], "dos-x86:tui-retro");
+	assert_eq!(json["version"], "1.2.3");
+	assert_eq!(json["warnings"].as_array().unwrap().len(), 3);
+	let artefacts = json["artefacts"].as_array().unwrap();
+	let kinds: Vec<&str> = artefacts
+		.iter()
+		.map(|a| a["kind"].as_str().unwrap())
+		.collect();
+	assert_eq!(kinds, ["files", "floppy-1440", "zip"]);
+	for a in artefacts {
+		let path = Path::new(a["path"].as_str().unwrap());
+		assert!(path.starts_with(&out));
+		if path.is_file() {
+			let bytes = std::fs::read(path).unwrap();
+			assert_eq!(a["bytes"], bytes.len());
+			assert_eq!(a["sha256"], format!("{:x}", Sha256::digest(&bytes)));
+		} else {
+			assert!(a.get("sha256").is_none(), "a folder has no hash");
+		}
+	}
+}

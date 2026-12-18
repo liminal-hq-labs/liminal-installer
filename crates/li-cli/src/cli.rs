@@ -9,8 +9,8 @@ use std::process::ExitCode;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use li_render_tui::Look;
 
-use crate::build::{BuildRequest, Builder, NativeBuilder, resolve_version};
-use crate::check::{DefaultChecker, EngineChecker, ProjectChecker, check_project};
+use crate::build::{BuildRequest, NativeBuilder, resolve_version};
+use crate::check::{DefaultChecker, EngineChecker, ProjectChecker, check_project, gate};
 use crate::lpk::LpkCommand;
 use crate::plan::EnginePlanner;
 use crate::preview::{Only, PreviewOptions, preview};
@@ -18,6 +18,7 @@ use crate::project::{self, Project};
 use crate::scaffold::{self, InitOptions};
 use crate::util::to_json_tabs;
 use crate::{CliError, CliResult, feed, keygen, lpk, theme_pack};
+use li_build::{Cancel, NoProgress, build_target};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -224,6 +225,9 @@ pub struct BuildArgs {
 	/// The `SETUP.EXE` Windows 3.1 runtime to carry in a `win16` target's outputs; without it none is carried (see docs/retro-win16.md)
 	#[arg(long, value_name = "PATH")]
 	pub win16_runtime: Option<PathBuf>,
+	/// Print the build report as JSON (artefacts with sizes and SHA-256, warnings, findings) instead of lines
+	#[arg(long)]
+	pub json: bool,
 }
 
 #[derive(Debug, Subcommand)]
@@ -441,9 +445,9 @@ pub fn execute(cli: &Cli) -> CliResult<u8> {
 		Command::Build(a) => {
 			let project = load(cli)?;
 			let target = find_target(&project, &a.target)?;
-			let report = check_project(&project, std::slice::from_ref(&a.target), CHECKERS);
-			if !report.ok {
-				eprint!("{}", report.render_text());
+			let checked = gate(&project, &a.target);
+			if !checked.ok {
+				eprint!("{}", checked.render_text());
 				eprintln!("Not building: fix the errors above (run `liminst check`).");
 				return Ok(1);
 			}
@@ -465,16 +469,15 @@ pub fn execute(cli: &Cli) -> CliResult<u8> {
 				build_web_runner: a.build_web_runner,
 				win32_runtime: a.win32_runtime.clone(),
 				win16_runtime: a.win16_runtime.clone(),
+				allow_runtime_build: true,
 			};
-			let built = NativeBuilder
-				.build(&req)
+			let mut built = build_target(&NativeBuilder, &req, &NoProgress, &Cancel::new())
 				.map_err(|e| CliError::new(e.to_string()))?;
-			for b in &built {
-				match (&b.path, &b.note) {
-					(Some(p), None) => println!("{}: {}", b.kind, p.display()),
-					(Some(p), Some(n)) => println!("{}: {} ({n})", b.kind, p.display()),
-					(None, n) => println!("{}: {}", b.kind, n.as_deref().unwrap_or("skipped")),
-				}
+			built.diagnostics = checked.diagnostics;
+			if a.json {
+				print!("{}", to_json_tabs(&built));
+			} else {
+				print!("{}", built.render_text());
 			}
 			Ok(0)
 		}

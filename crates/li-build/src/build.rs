@@ -12,6 +12,8 @@ use li_package::{
 	Content, Entry, PackageError, PackageInfo, arch, deb, freebsd, macos, msix, rpm, run, wix,
 };
 
+use crate::catalogue::is_native_output;
+use crate::progress::{Cancel, Phase, Progress};
 use crate::project::Project;
 
 #[derive(Debug, thiserror::Error)]
@@ -20,6 +22,13 @@ pub enum BuildError {
 	Package(#[from] PackageError),
 	#[error("{0}")]
 	Other(String),
+	/// The build was stopped by its [`Cancel`] token. Nothing it wrote is left in the output
+	/// folder.
+	#[error("the build was cancelled")]
+	Cancelled,
+	/// No runtime `SETUP.EXE` was found, and the message names the ways to supply one.
+	#[error("{0}")]
+	RuntimeMissing(String),
 }
 
 /// Everything a builder needs to write one target.
@@ -46,6 +55,9 @@ pub struct BuildRequest<'a> {
 	pub win32_runtime: Option<PathBuf>,
 	/// The `SETUP.EXE` to carry in a `win16` target's outputs (see `crate::dos`).
 	pub win16_runtime: Option<PathBuf>,
+	/// Whether a missing runtime may be built from a checkout's `build.sh`. The CLI sets it; the
+	/// Studio does not, and a missing runtime is an error that names the ways to supply one.
+	pub allow_runtime_build: bool,
 }
 
 /// One file (or tree) a build wrote, or an output it could not write.
@@ -60,8 +72,17 @@ pub struct BuiltArtefact {
 
 /// Writes a target's outputs. [`NativeBuilder`] is the implementation: it packs the payload with
 /// the engine and uses `li-package` for the formats.
+///
+/// A build reports its stages to `progress`, stops with [`BuildError::Cancelled`] when `cancel`
+/// is set (checked between stages and between files), and ends the process group of any child
+/// tool it started. [`crate::build_target`] adds the partial folder and the report.
 pub trait Builder {
-	fn build(&self, req: &BuildRequest) -> Result<Vec<BuiltArtefact>, BuildError>;
+	fn build(
+		&self,
+		req: &BuildRequest,
+		progress: &dyn Progress,
+		cancel: &Cancel,
+	) -> Result<Vec<BuiltArtefact>, BuildError>;
 }
 
 /// Writes the `.lip` payload, the self-extracting `.run` and the native package outputs. Outputs
@@ -112,33 +133,21 @@ pub fn resolve_version(project: &Project, explicit: Option<&str>) -> Result<Stri
 }
 
 impl Builder for NativeBuilder {
-	fn build(&self, req: &BuildRequest) -> Result<Vec<BuiltArtefact>, BuildError> {
-		if req.target.renderer == "win32-classic" && req.target.id == "windows-x86" {
+	fn build(
+		&self,
+		req: &BuildRequest,
+		progress: &dyn Progress,
+		cancel: &Cancel,
+	) -> Result<Vec<BuiltArtefact>, BuildError> {
+		cancel.check()?;
+		if let Some(flavour) = crate::dos::flavour_for(req.target) {
 			let outputs = if !req.outputs.is_empty() {
 				req.outputs.clone()
 			} else {
 				req.target.outputs.clone()
 			};
 			std::fs::create_dir_all(&req.out_dir).map_err(|e| PackageError::io(&req.out_dir, e))?;
-			return crate::dos::build_for(req, &outputs, &req.out_dir, crate::dos::Flavour::Win32);
-		}
-		if req.target.renderer == "win16" {
-			let outputs = if !req.outputs.is_empty() {
-				req.outputs.clone()
-			} else {
-				req.target.outputs.clone()
-			};
-			std::fs::create_dir_all(&req.out_dir).map_err(|e| PackageError::io(&req.out_dir, e))?;
-			return crate::dos::build_for(req, &outputs, &req.out_dir, crate::dos::Flavour::Win16);
-		}
-		if req.target.renderer == "tui-retro" {
-			let outputs = if !req.outputs.is_empty() {
-				req.outputs.clone()
-			} else {
-				req.target.outputs.clone()
-			};
-			std::fs::create_dir_all(&req.out_dir).map_err(|e| PackageError::io(&req.out_dir, e))?;
-			return crate::dos::build(req, &outputs, &req.out_dir);
+			return crate::dos::build_for(req, &outputs, &req.out_dir, flavour, progress, cancel);
 		}
 		if req.target.renderer == "web" {
 			let outputs = if !req.outputs.is_empty() {
@@ -152,14 +161,14 @@ impl Builder for NativeBuilder {
 			if outputs.iter().any(|o| o == "web") {
 				std::fs::create_dir_all(&req.out_dir)
 					.map_err(|e| PackageError::io(&req.out_dir, e))?;
-				let mut built = crate::web::build(req)?;
+				let mut built = crate::web::build(req, progress, cancel)?;
 				let rest: Vec<String> = outputs.into_iter().filter(|o| o != "web").collect();
 				if !rest.is_empty() {
 					let again = BuildRequest {
 						outputs: rest,
 						..req.clone()
 					};
-					built.extend(NativeBuilder.build(&again)?);
+					built.extend(NativeBuilder.build(&again, progress, cancel)?);
 				}
 				return Ok(built);
 			}
@@ -183,6 +192,8 @@ impl Builder for NativeBuilder {
 		std::fs::create_dir_all(dir).map_err(|e| PackageError::io(dir, e))?;
 		let mut built = Vec::new();
 		for name in &outputs {
+			cancel.check()?;
+			progress.phase(Phase::Package, name);
 			built.extend(build_one(name, &info, req, dir)?);
 		}
 		Ok(built)
@@ -268,6 +279,9 @@ fn build_one(
 	req: &BuildRequest,
 	dir: &Path,
 ) -> Result<Vec<BuiltArtefact>, BuildError> {
+	if !is_native_output(name) {
+		return Ok(vec![not_available(name)]);
+	}
 	if matches!(name, "lip" | "payload") {
 		let out = write_lip(info, req, dir)?;
 		return Ok(vec![done(
@@ -427,10 +441,15 @@ fn build_native(
 				),
 			))
 		}
-		other => Ok(BuiltArtefact {
-			kind: other.to_owned(),
-			path: None,
-			note: Some(format!("`{other}` is not available yet; skipped")),
-		}),
+		other => Ok(not_available(other)),
+	}
+}
+
+/// What a build says for an output name it does not make (see [`is_native_output`]).
+fn not_available(name: &str) -> BuiltArtefact {
+	BuiltArtefact {
+		kind: name.to_owned(),
+		path: None,
+		note: Some(format!("`{name}` is not available yet; skipped")),
 	}
 }

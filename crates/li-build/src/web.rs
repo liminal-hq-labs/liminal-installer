@@ -36,6 +36,8 @@ use li_runner::appended;
 use serde_json::{Value, json};
 
 use crate::build::{BuildError, BuildRequest, BuiltArtefact};
+use crate::proc::{Ended, run_group};
+use crate::progress::{Cancel, Phase, Progress};
 
 fn other(m: impl Into<String>) -> BuildError {
 	BuildError::Other(m.into())
@@ -59,7 +61,7 @@ fn find_runner_app(start: &Path) -> Option<PathBuf> {
 }
 
 /// Builds the runner with Tauri and returns the binary it wrote.
-fn build_runner(req: &BuildRequest) -> Result<PathBuf, BuildError> {
+fn build_runner(req: &BuildRequest, cancel: &Cancel) -> Result<PathBuf, BuildError> {
 	let mut starts = vec![std::env::current_dir().unwrap_or_default()];
 	starts.push(req.project.root.clone());
 	if let Ok(exe) = std::env::current_exe() {
@@ -73,14 +75,21 @@ fn build_runner(req: &BuildRequest) -> Result<PathBuf, BuildError> {
 				"cannot find apps/runner; run `liminst` inside the repository or pass --web-runner PATH",
 			)
 		})?;
-	let status = Command::new("bun")
-		.args(["run", "--cwd"])
-		.arg(&app)
-		.args(["tauri", "build", "--no-bundle"])
-		.status()
-		.map_err(|e| other(format!("cannot run `bun` to build the web runner: {e}")))?;
-	if !status.success() {
-		return Err(other("`tauri build` failed; see its output above"));
+	let ended = run_group(
+		Command::new("bun").args(["run", "--cwd"]).arg(&app).args([
+			"tauri",
+			"build",
+			"--no-bundle",
+		]),
+		cancel,
+	)
+	.map_err(|e| other(format!("cannot run `bun` to build the web runner: {e}")))?;
+	match ended {
+		Ended::Cancelled => return Err(BuildError::Cancelled),
+		Ended::Exited(status) if !status.success() => {
+			return Err(other("`tauri build` failed; see its output above"));
+		}
+		Ended::Exited(_) => {}
 	}
 	let exe = if cfg!(windows) {
 		"liminal-runner.exe"
@@ -109,7 +118,13 @@ fn write(path: &Path, bytes: &[u8]) -> Result<(), BuildError> {
 }
 
 /// Stages the bundle under `<out>/web/`.
-pub fn build(req: &BuildRequest) -> Result<Vec<BuiltArtefact>, BuildError> {
+pub fn build(
+	req: &BuildRequest,
+	progress: &dyn Progress,
+	cancel: &Cancel,
+) -> Result<Vec<BuiltArtefact>, BuildError> {
+	cancel.check()?;
+	progress.phase(Phase::Pack, "payload.lip");
 	let dir = req.out_dir.join("web");
 	if dir.exists() {
 		std::fs::remove_dir_all(&dir).map_err(|e| PackageError::io(&dir, e))?;
@@ -129,13 +144,15 @@ pub fn build(req: &BuildRequest) -> Result<Vec<BuiltArtefact>, BuildError> {
 		}
 	}
 
+	cancel.check()?;
+	progress.phase(Phase::Runtime, "web runner");
 	let named = req
 		.web_runner
 		.clone()
 		.or_else(|| std::env::var_os("LIMINST_WEB_RUNNER").map(PathBuf::from));
 	let runner = match (named, req.build_web_runner) {
 		(Some(p), _) => Some(p),
-		(None, true) => Some(build_runner(req)?),
+		(None, true) => Some(build_runner(req, cancel)?),
 		(None, false) => None,
 	};
 	let (runner_file, runner_note, runner_hash) = match &runner {
@@ -173,6 +190,8 @@ pub fn build(req: &BuildRequest) -> Result<Vec<BuiltArtefact>, BuildError> {
 		}
 	};
 
+	cancel.check()?;
+	progress.phase(Phase::Write, "manifest.json");
 	let p = &req.project.installer.product;
 	let look = look_of(req.project, req.target);
 	let (width, height) = window_size(look);
