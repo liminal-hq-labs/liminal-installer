@@ -1,0 +1,13 @@
+# Page template: Install folder.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+[template]
+format      = 1
+kind        = "page"
+id          = "folder"
+version     = 1
+name        = "Install folder"
+description = "Where the product goes, with a Browse button"
+renderers   = []

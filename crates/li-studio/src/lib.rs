@@ -22,6 +22,7 @@ pub mod scaffold;
 pub mod screens;
 pub mod studio;
 pub mod tauri;
+pub mod templates;
 pub mod tui;
 
 pub use backend::{
@@ -30,7 +31,7 @@ pub use backend::{
 };
 pub use engine::EngineBackend;
 pub use error::{ErrorKind, ErrorPayload, StudioError};
-pub use history::{Entry, EntrySummary, History, Source};
+pub use history::{Change, Entry, EntrySummary, History, Source};
 pub use layouts::{BindOrigin, BindSuggestion, LayoutEntry};
 pub use li_script::check::Diagnostic as ScriptDiagnostic;
 pub use mock::MockBackend;

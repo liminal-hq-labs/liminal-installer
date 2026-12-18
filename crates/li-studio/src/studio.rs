@@ -13,7 +13,7 @@ use serde_json::Value;
 use crate::backend::{Preview, Problem, ScriptReport, StudioBackend};
 use crate::checks::{check_project, flow_problems};
 use crate::error::{ErrorKind, StudioError};
-use crate::history::{Entry, EntrySummary, History, Source};
+use crate::history::{Change, Entry, EntrySummary, History, Source};
 use crate::project::{Doc, DocKey, Project};
 use crate::resolve::{merge_patch, node_at_mut, resolve_for_renderer};
 
@@ -24,7 +24,12 @@ pub struct ChangeEvent {
 	/// `open`, `edit`, `undo` or `redo`.
 	#[ts(type = "'open' | 'edit' | 'undo' | 'redo'")]
 	pub kind: &'static str,
+	/// The first document changed.
 	pub doc: Option<DocKey>,
+	/// Every document changed; more than one for a template or a new theme (D141).
+	#[serde(skip_serializing_if = "Vec::is_empty")]
+	#[ts(optional, as = "Option<Vec<DocKey>>")]
+	pub docs: Vec<DocKey>,
 	pub label: String,
 	pub source: Source,
 	pub can_undo: bool,
@@ -44,6 +49,8 @@ pub struct Studio {
 	pub(crate) backend: Box<dyn StudioBackend>,
 	pub(crate) sessions: Mutex<crate::tui::Sessions>,
 	listeners: Mutex<Vec<Listener>>,
+	/// A folder of the person's own templates, listed after the bundled ones.
+	pub(crate) templates_dir: Mutex<Option<std::path::PathBuf>>,
 }
 
 #[derive(Debug, Clone, Serialize, ts_rs::TS)]
@@ -130,6 +137,7 @@ impl Studio {
 			backend,
 			sessions: Mutex::new(crate::tui::Sessions::default()),
 			listeners: Mutex::new(Vec::new()),
+			templates_dir: Mutex::new(None),
 		}
 	}
 
@@ -163,6 +171,7 @@ impl Studio {
 		self.emit(ChangeEvent {
 			kind: "open",
 			doc: None,
+			docs: Vec::new(),
 			label: format!("Opened {}", path.display()),
 			source: Source::Ui,
 			can_undo: false,
@@ -292,25 +301,47 @@ impl Studio {
 		label: &str,
 		source: Source,
 	) -> Result<bool, StudioError> {
+		self.apply_group(vec![(key, after)], label, source)
+	}
+
+	/// Records and writes changes to several documents as one history entry. A document already as
+	/// asked is left out; with none left, nothing is recorded and the result is false. When a write
+	/// fails, the ones before it are put back and nothing is recorded.
+	pub(crate) fn apply_group(
+		&self,
+		changes: Vec<(DocKey, Option<Doc>)>,
+		label: &str,
+		source: Source,
+	) -> Result<bool, StudioError> {
 		let event = {
 			let mut inner = self.inner.lock().expect("studio");
 			let project = inner.project.as_mut().ok_or(StudioError::NoProject)?;
-			let before = project.get(&key);
-			if before == after {
+			let mut made: Vec<Change> = Vec::new();
+			for (key, after) in changes {
+				let before = project.get(&key);
+				if before == after {
+					continue;
+				}
+				if let Err(e) = project.put(&key, after.clone()) {
+					for done in made.iter().rev() {
+						// Best effort: the project was valid before this call.
+						let _ = project.put(&done.key, done.before.clone());
+					}
+					return Err(e);
+				}
+				made.push(Change { key, before, after });
+			}
+			if made.is_empty() {
 				return Ok(false);
 			}
-			project.put(&key, after.clone())?;
-			inner.history.record(Entry {
-				label: label.to_owned(),
-				source,
-				key: key.clone(),
-				before,
-				after,
-			});
+			let entry = Entry::new(label, source, made);
+			let docs = entry.keys();
+			inner.history.record(entry);
 			inner.preview = None;
 			ChangeEvent {
 				kind: "edit",
-				doc: Some(key),
+				doc: docs.first().cloned(),
+				docs,
 				label: label.to_owned(),
 				source,
 				can_undo: inner.history.can_undo(),
@@ -528,18 +559,39 @@ impl Studio {
 				inner.history.redo().cloned()
 			}
 			.ok_or(StudioError::NothingTo(if undo { "undo" } else { "redo" }))?;
-			let doc = if undo {
-				entry.before.clone()
+			let project = inner.project.as_mut().expect("checked above");
+			// Undo restores the last change first, redo replays the first change first.
+			let order: Vec<&Change> = if undo {
+				entry.changes.iter().rev().collect()
 			} else {
-				entry.after.clone()
+				entry.changes.iter().collect()
 			};
-			let result = inner
-				.project
-				.as_mut()
-				.expect("checked above")
-				.put(&entry.key, doc);
+			let mut result = Ok(());
+			let mut done: Vec<&Change> = Vec::new();
+			for change in order {
+				let doc = if undo {
+					change.before.clone()
+				} else {
+					change.after.clone()
+				};
+				match project.put(&change.key, doc) {
+					Ok(()) => done.push(change),
+					Err(e) => {
+						result = Err(e);
+						break;
+					}
+				}
+			}
 			if let Err(e) = result {
-				// Put the cursor back so history still matches the files.
+				// Put what was restored back and the cursor too, so history still matches the files.
+				for change in done.iter().rev() {
+					let doc = if undo {
+						change.after.clone()
+					} else {
+						change.before.clone()
+					};
+					let _ = project.put(&change.key, doc);
+				}
 				if undo {
 					inner.history.redo();
 				} else {
@@ -550,7 +602,8 @@ impl Studio {
 			inner.preview = None;
 			ChangeEvent {
 				kind: if undo { "undo" } else { "redo" },
-				doc: Some(entry.key),
+				doc: entry.first_key().cloned(),
+				docs: entry.keys(),
 				label: entry.label,
 				source,
 				can_undo: inner.history.can_undo(),

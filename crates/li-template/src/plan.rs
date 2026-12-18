@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use crate::error::{ErrorKind, Result, TemplateError};
 use crate::fill::{is_text_path, render_text};
-use crate::manifest::{Kind, Template, safe_relative};
+use crate::manifest::{Kind, Template, TemplateFile, safe_relative};
 use crate::params::Params;
 
 /// Options for planning and applying.
@@ -99,6 +99,41 @@ pub fn plan(
 		});
 	}
 	Ok(writes)
+}
+
+/// Fills every file of a template folder below `under` (`"files/"` for a theme, `""` for a page,
+/// whose `step.json` and layouts sit at the top), with `{{name}}` replaced and `# template: when`
+/// blocks applied, and returns each file's path relative to `under`. Binary files are copied byte
+/// for byte; a file whose condition is false is left out. Used by the Studio for page and theme
+/// templates, which it applies to an open project.
+pub fn fill_files(template: &Template, params: &Params, under: &str) -> Result<Vec<TemplateFile>> {
+	let mut out = Vec::new();
+	for file in &template.files {
+		let Some(rel) = file.path.strip_prefix(under) else {
+			continue;
+		};
+		if rel.is_empty() || !safe_relative(rel) {
+			return Err(TemplateError::new(
+				ErrorKind::PathEscape,
+				format!("{} would be written outside the folder", file.path),
+			));
+		}
+		let text = is_text_path(rel)
+			.then(|| std::str::from_utf8(&file.bytes).ok())
+			.flatten();
+		let bytes = match text {
+			Some(text) => match render_text(text, params, &file.path)? {
+				Some(filled) => filled.into_bytes(),
+				None => continue,
+			},
+			None => file.bytes.clone(),
+		};
+		out.push(TemplateFile {
+			path: rel.to_owned(),
+			bytes,
+		});
+	}
+	Ok(out)
 }
 
 /// Plans, then writes the files into `dest`, making it if needed. Nothing is written when the plan

@@ -57,6 +57,11 @@ pub fn tool_list() -> Value {
 		{"name": "set_media", "description": "Change one medium: `edit` holds only the fields to change (label, serial, common, exclude, overflow, reserve, readme, extra, autorun, targets as [{target, dir}]); an empty readme or autorun clears it. One undoable change; a label, serial or folder that breaks the rules is refused.", "inputSchema": schema(json!({"id": id, "edit": {"type": "object"}, "label": label}), &["id", "edit"])},
 		{"name": "add_media", "description": "Add a medium of `kind` (floppy-1440 or cdrom) with every retro target of the project in its usual folder. One undoable change; returns the entry.", "inputSchema": schema(json!({"kind": {"type": "string", "enum": ["floppy-1440", "cdrom"]}, "label": label}), &["kind"])},
 		{"name": "remove_media", "description": "Remove a medium and its targets from installer.toml. One undoable change.", "inputSchema": schema(json!({"id": id, "label": label}), &["id"])},
+		{"name": "list_templates", "description": "List the templates: `project` (a new project), `page` (a step with its layouts, added to a flow) and `theme` (a new theme folder), each with its parameters. Without `kind`, all of them.", "inputSchema": schema(json!({"kind": {"type": "string", "enum": ["project", "page", "theme"]}}), &[])},
+		{"name": "plan_template", "description": "Say what a template would write, without writing it: every file with its text, the ids it would rename and the step it would add. A `page` template takes `at` (the step to insert after; default the one before the flow's commit step) and `flow` (default `install`); a `project` template takes `dest`, the folder the project goes in; a `theme` template takes `theme.id` and `theme.name` in `params`, and `use_for` (`project` or a target's os-arch:renderer) to make it that theme. A page the flow cannot take, such as a second commit step or a script hook on a DOS target, is refused with the reason.", "inputSchema": schema(json!({"kind": {"type": "string", "enum": ["project", "page", "theme"]}, "id": id, "params": {"type": "object"}, "at": {"type": "string"}, "flow": id, "dest": {"type": "string"}, "use_for": {"type": "string"}}), &["kind", "id"])},
+		{"name": "apply_template", "description": "Apply a page or theme template to the open project (or make a project from a project template). A page inserts one step after `at`, renames an id the project already uses (`licence` becomes `licence-2`, and its layout follows), and writes its layouts: the shared one, and a theme family's own version into each project theme of that family. A theme writes a new `themes/<id>/` folder. The flow, layouts and theme folder are one undoable change.", "inputSchema": schema(json!({"kind": {"type": "string", "enum": ["project", "page", "theme"]}, "id": id, "params": {"type": "object"}, "at": {"type": "string"}, "flow": id, "dest": {"type": "string"}, "use_for": {"type": "string"}, "label": label}), &["kind", "id"])},
+		{"name": "new_theme", "description": "Make a theme from a theme template: `template`, the new theme's `id` and optional `name`, any template `params`, and `use_for` (`project` or a target's os-arch:renderer) to switch to it. One undoable change.", "inputSchema": schema(json!({"template": id, "id": id, "name": {"type": "string"}, "params": {"type": "object"}, "use_for": {"type": "string"}, "label": label}), &["template", "id"])},
+		{"name": "get_history", "description": "The undo history: each entry's label, source and every document it changed, and whether it is applied. A template or a new theme is one entry.", "inputSchema": schema(json!({}), &[])},
 		{"name": "check_project", "description": "The same checks as `liminst check`.", "inputSchema": schema(json!({}), &[])}
 	])
 }
@@ -334,6 +339,38 @@ pub fn call_tool(studio: &Studio, name: &str, args: &Value) -> Result<Value, Stu
 			)?;
 			Ok(json!({"id": id, "removed": true}))
 		}
+		"list_templates" => {
+			let kind: Option<crate::templates::TemplateKind> = match args.get("kind") {
+				Some(k) if !k.is_null() => Some(parse(k, "kind")?),
+				_ => None,
+			};
+			to_value(&studio.list_templates(kind))
+		}
+		"plan_template" => {
+			let request: crate::templates::TemplateRequest = parse(args, "arguments")?;
+			to_value(&studio.plan_template(&request)?)
+		}
+		"apply_template" => {
+			let request: crate::templates::TemplateRequest = parse(args, "arguments")?;
+			let text = args.get("label").and_then(Value::as_str).map(str::to_owned);
+			let default = format!("Agent: apply template `{}`", request.id);
+			to_value(&studio.apply_template(
+				&request,
+				Some(text.as_deref().unwrap_or(&default)),
+				Source::Mcp,
+			)?)
+		}
+		"new_theme" => {
+			let theme: crate::templates::NewTheme = parse(args, "arguments")?;
+			let text = args.get("label").and_then(Value::as_str).map(str::to_owned);
+			let default = format!("Agent: new theme `{}`", theme.id);
+			to_value(&studio.new_theme(
+				&theme,
+				Some(text.as_deref().unwrap_or(&default)),
+				Source::Mcp,
+			)?)
+		}
+		"get_history" => to_value(&studio.history()),
 		"check_project" => to_value(&studio.check_project()?),
 		"tui_render" => tui_render(studio, args),
 		"tui_key" => tui_key(studio, args),
@@ -671,6 +708,11 @@ mod tests {
 				"set_media",
 				"add_media",
 				"remove_media",
+				"list_templates",
+				"plan_template",
+				"apply_template",
+				"new_theme",
+				"get_history",
 				"check_project"
 			]
 		);
@@ -822,6 +864,45 @@ mod tests {
 		assert_eq!(h.entries[0].label, "Agent empties flow");
 		s.undo(Source::Ui).unwrap();
 		assert!(s.get_flow("install").unwrap().errors.is_empty());
+	}
+
+	#[test]
+	fn an_agent_applies_a_page_template_as_one_history_entry() {
+		let (_d, s, _r) = open_example("lt-fizz");
+		let (err, list) = call(&s, "list_templates", json!({"kind": "page"}));
+		assert!(!err);
+		assert!(
+			list.as_array()
+				.unwrap()
+				.iter()
+				.any(|t| t["id"] == "licence")
+		);
+		let request = json!({"kind": "page", "id": "licence", "at": "welcome"});
+		let (err, plan) = call(&s, "plan_template", request.clone());
+		assert!(!err, "{plan}");
+		assert_eq!(plan["made"], "licence-2");
+		assert!(s.history().entries.is_empty(), "a plan changes nothing");
+		let (err, applied) = call(&s, "apply_template", request);
+		assert!(!err, "{applied}");
+		assert_eq!(applied["renamed"][0]["to"], "licence-2");
+		let (_, history) = call(&s, "get_history", json!({}));
+		let entries = history["entries"].as_array().unwrap();
+		assert_eq!(entries.len(), 1);
+		assert_eq!(entries[0]["source"], "mcp");
+		assert_eq!(entries[0]["label"], "Agent: apply template `licence`");
+		assert_eq!(entries[0]["docs"].as_array().unwrap().len(), 5);
+		let (err, refused) = call(
+			&s,
+			"apply_template",
+			json!({"kind": "page", "id": "copying", "at": "welcome"}),
+		);
+		assert!(err);
+		assert!(
+			refused.as_str().unwrap().contains("already has one"),
+			"{refused}"
+		);
+		s.undo(Source::Ui).unwrap();
+		assert!(s.get_layout("licence-2", None).is_err());
 	}
 
 	#[test]

@@ -1,0 +1,13 @@
+# Page template: Copying files.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+[template]
+format      = 1
+kind        = "page"
+id          = "copying"
+version     = 1
+name        = "Copying files"
+description = "The commit step: progress meters while files are copied"
+renderers   = []

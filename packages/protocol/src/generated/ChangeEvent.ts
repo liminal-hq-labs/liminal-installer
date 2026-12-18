@@ -9,4 +9,12 @@ export type ChangeEvent = {
 /**
  * `open`, `edit`, `undo` or `redo`.
  */
-kind: 'open' | 'edit' | 'undo' | 'redo', doc: DocKey | null, label: string, source: Source, can_undo: boolean, can_redo: boolean, };
+kind: 'open' | 'edit' | 'undo' | 'redo', 
+/**
+ * The first document changed.
+ */
+doc: DocKey | null, 
+/**
+ * Every document changed; more than one for a template or a new theme (D141).
+ */
+docs?: Array<DocKey>, label: string, source: Source, can_undo: boolean, can_redo: boolean, };

@@ -2,7 +2,15 @@
 import type { DocKey } from "./DocKey";
 import type { Source } from "./Source";
 
-export type EntrySummary = { index: number, label: string, source: Source, doc: DocKey, 
+export type EntrySummary = { index: number, label: string, source: Source, 
+/**
+ * The first document the entry changed.
+ */
+doc: DocKey, 
+/**
+ * Every document the entry changed, in order.
+ */
+docs?: Array<DocKey>, 
 /**
  * False for entries that have been undone and can be redone.
  */

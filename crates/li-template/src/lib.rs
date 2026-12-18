@@ -22,7 +22,7 @@ pub use manifest::{
 	FORMAT, Kind, Param, ParamKind, Template, TemplateFile, validate_product_id, validate_text,
 };
 pub use params::{Params, Value};
-pub use plan::{ApplyOptions, TemplateWrite, apply, plan};
+pub use plan::{ApplyOptions, TemplateWrite, apply, fill_files, plan};
 
 mod bundled {
 	include!(concat!(env!("OUT_DIR"), "/bundled.rs"));

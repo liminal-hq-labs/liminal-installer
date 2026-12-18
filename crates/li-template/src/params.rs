@@ -137,6 +137,13 @@ impl Params {
 		Params::resolve(template, typed)
 	}
 
+	/// Adds a value the template did not declare, such as the open project's `product.name` for a
+	/// page template. A name that is already set keeps its value.
+	pub fn with_context(mut self, name: &str, value: Value) -> Params {
+		self.values.entry(name.to_owned()).or_insert(value);
+		self
+	}
+
 	pub fn get(&self, name: &str) -> Option<&Value> {
 		self.values.get(name)
 	}
