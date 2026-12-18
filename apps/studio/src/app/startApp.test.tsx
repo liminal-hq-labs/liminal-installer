@@ -15,7 +15,6 @@ import {
 	noMedia,
 	noLook,
 	noInspector,
-	noMedia,
 	noTerminal,
 	noThemes,
 	type Api,

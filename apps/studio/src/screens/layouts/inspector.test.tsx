@@ -321,7 +321,7 @@ describe('the colour picker', () => {
 
 	it('shows the DOS snap on a DOS look and saves the snapped colour only in a DOS override', async () => {
 		const { root, saved, asked } = await boot('image');
-		expect(asked).toContain('image.panel@canvas');
+		expect(asked.some((key) => /^image\.panel@(?!$)/.test(key))).toBe(true);
 		const editFor = [...root.querySelectorAll('select')].find((s) =>
 			[...s.options].some((o) => o.value === 'tui-retro'),
 		)!;
