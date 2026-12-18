@@ -14,6 +14,7 @@ pub mod error;
 pub mod history;
 pub mod layouts;
 pub mod mcp;
+pub mod media;
 pub mod mock;
 pub mod project;
 pub mod resolve;

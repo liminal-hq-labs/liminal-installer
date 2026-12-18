@@ -20,6 +20,9 @@ li-render-tui = { workspace = true, features = ["ts"] }
 li-render-web.workspace = true
 ratatui.workspace = true
 li-retro.workspace = true
+li-retro-build.workspace = true
+li-lpk = { workspace = true, features = ["writer"] }
+li-media = { workspace = true, features = ["ts"] }
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true

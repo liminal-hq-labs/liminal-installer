@@ -15,6 +15,11 @@ rust-version.workspace = true
 [dependencies]
 serde.workspace = true
 thiserror.workspace = true
+# The pack format's sizes (header, footer, chunk header, directory entry), so a plan counts a pack exactly.
+li-lpk = { workspace = true }
+# Edits `[[media]]` in `installer.toml` and leaves the rest of the file as it was.
+toml_edit = "0.25"
+toml.workspace = true
 # Generates the TypeScript the Studio UI imports (see `packages/protocol`).
 ts-rs = { workspace = true, optional = true }
 

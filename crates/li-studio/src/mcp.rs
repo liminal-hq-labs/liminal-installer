@@ -51,6 +51,12 @@ pub fn tool_list() -> Value {
 		{"name": "get_tauri", "description": "Read the Tauri state: what `tauri.conf.json` was imported, whether it drifted since (and what importing again would change), the product fields and which are overridden, the WebView2 choice with each mode's cost, the Windows install mode (native or wrap) and the update settings.", "inputSchema": schema(json!({}), &[])},
 		{"name": "import_tauri", "description": "Import a Tauri 2 `tauri.conf.json` (default: the one `[tauri] config` names; a relative path is read from installer/): writes tauri.json, fills [product] and the generated components, and returns what changed. One undoable change.", "inputSchema": schema(json!({"config": {"type": "string"}, "label": label}), &[])},
 		{"name": "update_tauri_settings", "description": "Change the project's Tauri settings: `windows` (native or wrap), `overrides` (product fields the project keeps over the import), `webview2` (replaces [tauri.webview2]: mode downloadBootstrapper, embedBootstrapper, offlineInstaller, fixedRuntime or skip, plus silent, path, min_version; {} drops the override) and `updates` (replaces [updates]: mode none, liminal, tauri or both, with feed, channel and check_interval_hours). One undoable change.", "inputSchema": schema(json!({"windows": {"type": "string", "enum": ["native", "wrap"]}, "overrides": {"type": "array", "items": {"type": "string"}}, "webview2": {"type": "object"}, "updates": {"type": "object"}, "label": label}), &[])},
+		{"name": "list_media", "description": "List the project's media (`[[media]]` entries): the floppies and discs it ships on, each with its label, serial, excluded components, overflow rule, reserve and targets.", "inputSchema": schema(json!({}), &[])},
+		{"name": "get_media_layout", "description": "The plan of one medium, worked out from the project's real files: the disks and what is on each (every file's raw, packed and on-disk bytes), how full it is, every component's size and what switching it would change, and the warnings. A SETUP.EXE that is not found is counted at a budget and a target whose files are not staged adds nothing; the warnings say so.", "inputSchema": schema(json!({"id": id}), &["id"])},
+		{"name": "estimate_media", "description": "The plan of one medium with an unsaved change (`overrides`, the same fields as `set_media`'s `edit`) applied. Nothing is written.", "inputSchema": schema(json!({"id": id, "overrides": {"type": "object"}}), &["id"])},
+		{"name": "set_media", "description": "Change one medium: `edit` holds only the fields to change (label, serial, common, exclude, overflow, reserve, readme, extra, autorun, targets as [{target, dir}]); an empty readme or autorun clears it. One undoable change; a label, serial or folder that breaks the rules is refused.", "inputSchema": schema(json!({"id": id, "edit": {"type": "object"}, "label": label}), &["id", "edit"])},
+		{"name": "add_media", "description": "Add a medium of `kind` (floppy-1440 or cdrom) with every retro target of the project in its usual folder. One undoable change; returns the entry.", "inputSchema": schema(json!({"kind": {"type": "string", "enum": ["floppy-1440", "cdrom"]}, "label": label}), &["kind"])},
+		{"name": "remove_media", "description": "Remove a medium and its targets from installer.toml. One undoable change.", "inputSchema": schema(json!({"id": id, "label": label}), &["id"])},
 		{"name": "check_project", "description": "The same checks as `liminst check`.", "inputSchema": schema(json!({}), &[])}
 	])
 }
@@ -289,6 +295,44 @@ pub fn call_tool(studio: &Studio, name: &str, args: &Value) -> Result<Value, Stu
 				&label("Agent: change Tauri settings".to_owned()),
 				Source::Mcp,
 			)?)
+		}
+		"list_media" => to_value(&studio.list_media()?),
+		"get_media_layout" => to_value(&studio.media_plan(str_arg(args, "id")?, None)?),
+		"estimate_media" => {
+			let overrides: Option<li_media::MediaEdit> = match args.get("overrides") {
+				Some(o) if !o.is_null() => Some(parse(o, "overrides")?),
+				_ => None,
+			};
+			to_value(&studio.media_plan(str_arg(args, "id")?, overrides.as_ref())?)
+		}
+		"set_media" => {
+			let id = str_arg(args, "id")?;
+			let edit: li_media::MediaEdit =
+				parse(args.get("edit").unwrap_or(&Value::Null), "edit")?;
+			to_value(&studio.set_media(
+				id,
+				&edit,
+				&label(format!("Agent: change medium `{id}`")),
+				Source::Mcp,
+			)?)
+		}
+		"add_media" => {
+			let kind: li_media::MediaKind =
+				parse(args.get("kind").unwrap_or(&Value::Null), "kind")?;
+			to_value(&studio.add_media(
+				kind,
+				&label("Agent: add a medium".to_owned()),
+				Source::Mcp,
+			)?)
+		}
+		"remove_media" => {
+			let id = str_arg(args, "id")?;
+			studio.remove_media(
+				id,
+				&label(format!("Agent: remove medium `{id}`")),
+				Source::Mcp,
+			)?;
+			Ok(json!({"id": id, "removed": true}))
 		}
 		"check_project" => to_value(&studio.check_project()?),
 		"tui_render" => tui_render(studio, args),
@@ -621,6 +665,12 @@ mod tests {
 				"get_tauri",
 				"import_tauri",
 				"update_tauri_settings",
+				"list_media",
+				"get_media_layout",
+				"estimate_media",
+				"set_media",
+				"add_media",
+				"remove_media",
 				"check_project"
 			]
 		);

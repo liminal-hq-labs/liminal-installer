@@ -41,11 +41,14 @@ pub enum MediaWarningCode {
 	/// A destination path does not suit DOS or Windows 3.x.
 	#[serde(rename = "name_83")]
 	Name83,
+	/// A file the medium names (`readme`, `extra`) or a target's staged payload is not on disk, so
+	/// what it would add is not counted.
+	FileMissing,
 }
 
 impl MediaWarningCode {
 	/// Every code, in the order the Studio's table lists them.
-	pub const ALL: [MediaWarningCode; 10] = [
+	pub const ALL: [MediaWarningCode; 11] = [
 		MediaWarningCode::DoesNotFit,
 		MediaWarningCode::BelowReserve,
 		MediaWarningCode::DefaultOnLaterDisk,
@@ -56,6 +59,7 @@ impl MediaWarningCode {
 		MediaWarningCode::RuntimeEstimated,
 		MediaWarningCode::RuntimeLacks,
 		MediaWarningCode::Name83,
+		MediaWarningCode::FileMissing,
 	];
 }
 

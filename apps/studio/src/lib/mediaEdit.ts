@@ -65,6 +65,7 @@ export function warningTab(code: MediaWarningCode): MediaTab | null {
 		case 'default_on_later_disk':
 			return 'sizes';
 		case 'label':
+		case 'file_missing':
 			return 'label';
 		case 'dir_not_8_3':
 		case 'runtime_estimated':

@@ -17,4 +17,5 @@ export const MediaWarningCodes: readonly MediaWarningCode[] = [
 	'runtime_estimated',
 	'runtime_lacks',
 	'name_83',
+	'file_missing',
 ];
