@@ -1,0 +1,36 @@
+{
+	"$schema": "https://liminal-hq-labs.github.io/liminal-installer/schemas/layout-1.json",
+	"id": "done",
+	"root": {
+		"children": [
+			{
+				"kind": "text",
+				"props": {
+					"text": "{product.name} is installed."
+				}
+			},
+			{
+				"children": [
+					{
+						"kind": "button",
+						"props": {
+							"action": "finish",
+							"default": true,
+							"label": "Finish"
+						}
+					}
+				],
+				"kind": "stack",
+				"props": {
+					"direction": "horizontal",
+					"gap": 2
+				}
+			}
+		],
+		"kind": "window",
+		"props": {
+			"title": "{product.name} Setup"
+		}
+	},
+	"version": 1
+}

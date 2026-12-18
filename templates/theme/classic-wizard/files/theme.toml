@@ -1,0 +1,12 @@
+# The classic wizard: grey dialogs and a picture down the left side.
+
+[theme]
+id        = "{{theme.id}}"
+name      = "{{theme.name}}"
+renderers = ["win16", "win32-classic"]
+fallback  = "plain"
+
+# An 8-bit 164 by 328 bitmap drawn from side.svg by scripts/render-template-art.sh. The step is
+# drawn over its foot, so keep the foot dark.
+[win32]
+side_image = "side.bmp"

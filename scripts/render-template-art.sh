@@ -18,3 +18,7 @@ trap 'rm -rf "$tmp"' EXIT
 rsvg-convert -w 164 -h 328 "$theme/side.svg" -o "$tmp/side.png"
 magick "$tmp/side.png" -alpha off -colors 256 -type Palette -compress None "BMP3:$theme/side.bmp"
 echo "render-template-art: $theme/side.bmp"
+
+# The theme template carries the same picture.
+bash scripts/sync-theme-templates.sh >/dev/null
+echo "render-template-art: templates/theme/classic-wizard/files/side.bmp"

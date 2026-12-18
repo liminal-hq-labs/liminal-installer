@@ -1,0 +1,13 @@
+# Theme template: Neutral.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+[template]
+format      = 1
+kind        = "theme"
+id          = "neutral"
+version     = 1
+name        = "Neutral"
+description = "A plain look that works with every renderer"
+renderers   = ["tui", "tui-retro", "canvas", "web"]

@@ -1,0 +1,7 @@
+# The DOS look: text mode on a blue backdrop.
+
+[theme]
+id        = "{{theme.id}}"
+name      = "{{theme.name}}"
+renderers = ["tui-retro"]
+fallback  = "plain"

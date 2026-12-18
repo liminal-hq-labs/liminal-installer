@@ -1,0 +1,13 @@
+# Theme template: Classic wizard.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+[template]
+format      = 1
+kind        = "theme"
+id          = "classic-wizard"
+version     = 1
+name        = "Classic wizard"
+description = "Grey dialogs and a picture down the left side, for Windows 3.1 and Windows 95 and later"
+renderers   = ["win16", "win32-classic"]

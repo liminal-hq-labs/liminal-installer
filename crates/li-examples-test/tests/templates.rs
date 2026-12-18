@@ -18,6 +18,116 @@ use li_template::{ApplyOptions, Catalog, Kind, Params, Template, Value, apply};
 /// The starter set, in the order the gallery lists it.
 const STARTERS: &[&str] = &["neutral", "windows-wizard", "dos", "game", "tauri-app"];
 
+/// Which project template carries each bundled look, and the theme template made from it.
+const LOOKS: &[(&str, &str)] = &[
+	("neutral", "neutral"),
+	("classic-wizard", "windows-wizard"),
+	("dos-blue", "dos"),
+	("modern", "game"),
+];
+
+/// What `scripts/sync-theme-templates.sh` makes of one file of a project template's theme folder:
+/// the id and name become parameters, `{{product.name}}` becomes the runtime bind, and the game's
+/// Modern look loses its sound-card page and three phrases about "the game".
+fn as_theme_template(theme: &str, path: &str, bytes: &[u8]) -> Option<Vec<u8>> {
+	if theme == "modern" && path == "layouts/sound-card.layout.json" {
+		return None;
+	}
+	if path.ends_with(".layout.json") {
+		let mut text = String::from_utf8(bytes.to_vec())
+			.unwrap()
+			.replace("{{product.name}}", "{product.name}");
+		if theme == "modern" {
+			text = text
+				.replace("install the game on", "install {product.name} on")
+				.replace("The game is required", "{product.name} is required")
+				.replace("Your saved games and settings", "Your settings");
+		}
+		return Some(text.into_bytes());
+	}
+	if path == "theme.toml" {
+		let text = String::from_utf8(bytes.to_vec()).unwrap();
+		let text: Vec<String> = text
+			.lines()
+			.map(|line| {
+				if line.starts_with("id ") {
+					"id        = \"{{theme.id}}\"".to_owned()
+				} else if line.starts_with("name ") {
+					"name      = \"{{theme.name}}\"".to_owned()
+				} else {
+					line.to_owned()
+				}
+			})
+			.collect();
+		return Some((text.join("\n") + "\n").into_bytes());
+	}
+	Some(bytes.to_vec())
+}
+
+#[test]
+fn theme_templates_match_their_project_templates() {
+	let catalog = catalog();
+	let themes: Vec<&str> = catalog
+		.list()
+		.iter()
+		.filter(|t| t.kind == Kind::Theme)
+		.map(|t| t.id.as_str())
+		.collect();
+	assert_eq!(themes, ["classic-wizard", "dos-blue", "modern", "neutral"]);
+	for (theme_id, project_id) in LOOKS {
+		let theme = catalog.get(Kind::Theme, theme_id).unwrap();
+		let project = catalog.get(Kind::Project, project_id).unwrap();
+		let prefix = format!("files/themes/{theme_id}/");
+		let expected: BTreeMap<String, Vec<u8>> = project
+			.files
+			.iter()
+			.filter_map(|f| {
+				let path = f.path.strip_prefix(&prefix)?;
+				let bytes = as_theme_template(theme_id, path, &f.bytes)?;
+				Some((format!("files/{path}"), bytes))
+			})
+			.collect();
+		let actual: BTreeMap<String, Vec<u8>> = theme
+			.files
+			.iter()
+			.map(|f| (f.path.clone(), f.bytes.clone()))
+			.collect();
+		let expected_paths: Vec<_> = expected.keys().collect();
+		let actual_paths: Vec<_> = actual.keys().collect();
+		assert_eq!(
+			actual_paths, expected_paths,
+			"{theme_id} differs from {project_id}; run scripts/sync-theme-templates.sh"
+		);
+		for (path, bytes) in &expected {
+			assert!(
+				actual[path] == *bytes,
+				"{theme_id}/{path} differs from {project_id}; run scripts/sync-theme-templates.sh"
+			);
+		}
+		assert_eq!(
+			theme
+				.params
+				.iter()
+				.map(|p| p.id.as_str())
+				.collect::<Vec<_>>(),
+			Vec::<&str>::new()
+		);
+	}
+}
+
+#[test]
+fn the_classic_wizard_theme_template_carries_its_side_picture() {
+	let catalog = catalog();
+	let theme = catalog.get(Kind::Theme, "classic-wizard").unwrap();
+	let bmp = theme
+		.files
+		.iter()
+		.find(|f| f.path == "files/side.bmp")
+		.unwrap();
+	let side = li_retro::side::Side::parse(&bmp.bytes).unwrap();
+	assert_eq!((side.width, side.height, side.bit_count), (164, 328, 8));
+}
+
 fn catalog() -> Catalog {
 	let catalog = Catalog::bundled();
 	assert!(catalog.problems().is_empty(), "{:?}", catalog.problems());
