@@ -50,7 +50,7 @@ mod interp;
 mod run;
 mod screen;
 
-pub use artboard::{SIDE_WIDTH, flatten_artboard, nearest_vga};
+pub use artboard::{SIDE_WIDTH, flatten_artboard, nearest_vga, vga_rgb};
 pub use bindings::{Bindings, MapBindings};
 pub use cells::{Cell, CellGrid, Colour, Modifiers, render_cells};
 pub use dump::{dump, dump_with_controls};

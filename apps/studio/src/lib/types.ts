@@ -125,3 +125,13 @@ export type { RealRenderKey } from '@liminal-hq/installer-protocol/generated/Rea
 export type { RealRenderTool } from '@liminal-hq/installer-protocol/generated/RealRenderTool';
 export type { RenderState } from '@liminal-hq/installer-protocol/generated/RenderState';
 export type { Runtime } from '@liminal-hq/installer-protocol/generated/Runtime';
+
+// The Layouts inspector's pickers and the check of one property value.
+export type { ArtPreset } from '@liminal-hq/installer-protocol/generated/ArtPreset';
+export type { FileKind } from '@liminal-hq/installer-protocol/generated/FileKind';
+export type { NoteSeverity } from '@liminal-hq/installer-protocol/generated/NoteSeverity';
+export type { PickableFile } from '@liminal-hq/installer-protocol/generated/PickableFile';
+export type { PlaceholderInfo } from '@liminal-hq/installer-protocol/generated/PlaceholderInfo';
+export type { PropCheck } from '@liminal-hq/installer-protocol/generated/PropCheck';
+export type { PropNote } from '@liminal-hq/installer-protocol/generated/PropNote';
+export type { Swatch } from '@liminal-hq/installer-protocol/generated/Swatch';

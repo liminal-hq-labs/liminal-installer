@@ -85,6 +85,42 @@ fn list_binds(state: State<AppState>, kind: String) -> Res<Vec<li_studio::BindSu
 }
 
 #[tauri::command]
+fn list_pickable_files(
+	state: State<AppState>,
+	kind: String,
+) -> Res<Vec<li_studio::PickableFile>> {
+	state.studio.list_pickable_files(&kind)
+}
+
+#[tauri::command]
+fn list_art_presets(state: State<AppState>) -> Res<Vec<li_studio::ArtPreset>> {
+	Ok(state.studio.list_art_presets())
+}
+
+#[tauri::command]
+fn list_swatches(state: State<AppState>, renderer: Option<String>) -> Res<Vec<li_studio::Swatch>> {
+	Ok(state.studio.list_swatches(renderer.as_deref()))
+}
+
+#[tauri::command]
+fn list_placeholders(state: State<AppState>) -> Res<Vec<li_studio::PlaceholderInfo>> {
+	Ok(state.studio.list_placeholders())
+}
+
+#[tauri::command]
+fn check_prop(
+	state: State<AppState>,
+	kind: String,
+	name: String,
+	value: serde_json::Value,
+	renderer: Option<String>,
+) -> Res<li_studio::PropCheck> {
+	state
+		.studio
+		.check_prop(&kind, &name, &value, renderer.as_deref())
+}
+
+#[tauri::command]
 fn get_flow(state: State<AppState>, id: String) -> Res<FlowView> {
 	state.studio.get_flow(&id)
 }
@@ -585,6 +621,11 @@ pub fn run() {
 			list_layouts,
 			list_binds,
 			get_node_schema,
+			list_pickable_files,
+			list_art_presets,
+			list_swatches,
+			list_placeholders,
+			check_prop,
 			get_flow,
 			set_flow,
 			check_condition,

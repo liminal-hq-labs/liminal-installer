@@ -27,11 +27,22 @@ fn schema(props: Value, required: &[&str]) -> Value {
 	json!({"type": "object", "properties": props, "required": required})
 }
 
+/// The tools the Layouts inspector's pickers read (its own list, so the main one stays within the macro's depth).
+fn inspector_tools() -> Vec<Value> {
+	vec![
+		json!({"name": "list_pickable_files", "description": "List the files below installer/ a node property can name: `kind` is `picture` (bitmaps and SVG, for an image's `source`) or `text` (for a text's `source`), each with its path and size.", "inputSchema": schema(json!({"kind": {"type": "string", "enum": ["picture", "text"]}}), &["kind"])}),
+		json!({"name": "list_art_presets", "description": "List the pixel art presets an image can start from, each an `art` value. Needs no open project.", "inputSchema": schema(json!({}), &[])}),
+		json!({"name": "list_swatches", "description": "List the colours a look offers: the 16 VGA colours for `tui-retro` and `tui`, a general set otherwise. Needs no open project.", "inputSchema": schema(json!({"renderer": {"type": "string"}}), &[])}),
+		json!({"name": "list_placeholders", "description": "List the {placeholders} a text may hold, such as product.version, each with what it fills in. Needs no open project.", "inputSchema": schema(json!({}), &[])}),
+		json!({"name": "check_prop", "description": "Check one property value of a node `kind`: its type, accepted choices, a condition's syntax, a file's place in the project, a colour's contrast against the look's panel and what a DOS look draws instead. Returns `ok` (false when it cannot be saved), notes with codes, and the normal form of the value when it differs.", "inputSchema": schema(json!({"kind": {"type": "string"}, "name": {"type": "string"}, "value": {}, "renderer": {"type": "string"}}), &["kind", "name", "value"])}),
+	]
+}
+
 /// The tools of the spec's Table 8, with their input schemas.
 pub fn tool_list() -> Value {
 	let id = json!({"type": "string"});
 	let label = json!({"type": "string", "description": "Name shown in the undo history."});
-	json!([
+	let mut tools = json!([
 		{"name": "get_project", "description": "Read the project: product, targets, components, themes, flows, layouts and scripts.", "inputSchema": schema(json!({}), &[])},
 		{"name": "list_targets", "description": "List the project's targets (variations) with theme, outputs and the components each gets.", "inputSchema": schema(json!({}), &[])},
 		{"name": "get_flow", "description": "Read a flow graph and its validation problems.", "inputSchema": schema(json!({"id": id}), &["id"])},
@@ -80,7 +91,11 @@ pub fn tool_list() -> Value {
 		{"name": "check_condition", "description": "Check a condition (a step's `when`, a branch's `when` or a button's `enabled_when`) with the engine's own parser: whether it reads, the span of the error as UTF-16 offsets into `text`, components it names that the project lacks, and what could be typed next (target fields, components, the state the flow's layouts bind, system facts). `flow` (optional) limits the state to that flow's layouts.", "inputSchema": schema(json!({"text": {"type": "string"}, "flow": id}), &["text"])},
 		{"name": "move_step", "description": "Move a step of a flow just before or after another (`after` true for after), rewiring the `next` links of the run it leaves and the run it joins. Refused with a reason across a branch or the commit step, for a step with several ways in, and for a branch, commit or finish step. Returns the flow, its problems and its steps in walk order.", "inputSchema": schema(json!({"flow": id, "step": id, "anchor": id, "after": {"type": "boolean"}, "label": label}), &["flow", "step", "anchor"])},
 		{"name": "check_project", "description": "The same checks as `liminst check`.", "inputSchema": schema(json!({}), &[])}
-	])
+	]);
+	if let Value::Array(list) = &mut tools {
+		list.extend(inspector_tools());
+	}
+	tools
 }
 
 /// Where the agent server listens. The UI reads it to show the address; the token is a separate request.
@@ -299,6 +314,21 @@ pub fn call_tool(studio: &Studio, name: &str, args: &Value) -> Result<Value, Stu
 		"get_layout_choice" => {
 			to_value(&studio.get_layout_choice(str_arg(args, "target")?, str_arg(args, "name")?)?)
 		}
+		"list_pickable_files" => to_value(&studio.list_pickable_files(str_arg(args, "kind")?)?),
+		"list_art_presets" => to_value(&studio.list_art_presets()),
+		"list_swatches" => {
+			to_value(&studio.list_swatches(args.get("renderer").and_then(Value::as_str)))
+		}
+		"list_placeholders" => to_value(&studio.list_placeholders()),
+		"check_prop" => to_value(
+			&studio.check_prop(
+				str_arg(args, "kind")?,
+				str_arg(args, "name")?,
+				args.get("value")
+					.ok_or_else(|| StudioError::invalid("arguments", "`value` is required"))?,
+				args.get("renderer").and_then(Value::as_str),
+			)?,
+		),
 		"update_layout" => {
 			let id = str_arg(args, "id")?;
 			let label = label(format!("Agent: update layout `{id}`"));
@@ -872,7 +902,12 @@ mod tests {
 				"get_history",
 				"check_condition",
 				"move_step",
-				"check_project"
+				"check_project",
+				"list_pickable_files",
+				"list_art_presets",
+				"list_swatches",
+				"list_placeholders",
+				"check_prop",
 			]
 		);
 	}

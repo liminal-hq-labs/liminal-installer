@@ -17,6 +17,13 @@ import {
 	demoRows,
 } from './demoFlow';
 import { demoListBinds, demoListLayouts } from './demoLayouts';
+import {
+	demoArtPresets,
+	demoCheckProp,
+	demoPickableFiles,
+	demoPlaceholders,
+	demoSwatches,
+} from './demoInspector';
 import { demoMedia } from './demoMedia';
 import { demoThemes, type DemoAsset, type DemoThemeState, type DemoThemes } from './demoThemes';
 import { MEDIA_DOC } from './media';
@@ -314,6 +321,11 @@ export function demoApi(): Api {
 		listBinds: async (kind) => demoListBinds(layouts, kind),
 		// The demo has no backend, so it serves the schema the bindings test generates from Rust.
 		getNodeSchema: async () => NODE_SCHEMA,
+		listPickableFiles: async (kind) => demoPickableFiles(kind),
+		listArtPresets: async () => demoArtPresets(),
+		listSwatches: async (renderer) => demoSwatches(renderer),
+		listPlaceholders: async () => demoPlaceholders(),
+		checkProp: async (kind, name, value, renderer) => demoCheckProp(kind, name, value, renderer),
 		getFlow: async (id) => {
 			const flow = flows.get(id);
 			if (!flow) throw new Error(`flow "${id}" not found`);
