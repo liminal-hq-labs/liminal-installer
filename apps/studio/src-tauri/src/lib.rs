@@ -63,6 +63,19 @@ fn list_targets(state: State<AppState>) -> Res<Vec<TargetInfo>> {
 }
 
 #[tauri::command]
+fn list_layouts(
+	state: State<AppState>,
+	flow: Option<String>,
+) -> Res<Vec<li_studio::LayoutEntry>> {
+	state.studio.list_layouts(flow.as_deref())
+}
+
+#[tauri::command]
+fn list_binds(state: State<AppState>, kind: String) -> Res<Vec<li_studio::BindSuggestion>> {
+	state.studio.list_binds(&kind)
+}
+
+#[tauri::command]
 fn get_flow(state: State<AppState>, id: String) -> Res<FlowView> {
 	state.studio.get_flow(&id)
 }
@@ -344,6 +357,8 @@ pub fn run() {
 			new_project,
 			project_summary,
 			list_targets,
+			list_layouts,
+			list_binds,
 			get_flow,
 			set_flow,
 			get_layout,

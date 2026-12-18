@@ -96,6 +96,18 @@ function fake() {
 		openProject: async () => summary,
 		projectSummary: async () => summary,
 		listTargets: async () => summary.targets,
+		listLayouts: async () => [
+			{
+				id: 'welcome',
+				group: '',
+				name: 'welcome',
+				path: 'layouts/welcome.layout.json',
+				step: 0,
+				stage: false,
+				also_in: [],
+			},
+		],
+		listBinds: async () => [],
 		getFlow: async () => ({ flow, errors: [] }),
 		setFlow: async (_id: string, next: Flow, label: string) => {
 			saved.flow.push(label);

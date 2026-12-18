@@ -99,6 +99,8 @@ function fakeApi(overrides: Partial<Api> = {}): Fake {
 		},
 		projectSummary: async () => need(),
 		listTargets: async () => need().targets,
+		listLayouts: async () => [],
+		listBinds: async () => [],
 		getFlow: async (id) => {
 			calls.push(`getFlow:${id}`);
 			return { flow: flowOf(id), errors: [] };

@@ -12,6 +12,7 @@ pub mod checks;
 pub mod engine;
 pub mod error;
 pub mod history;
+pub mod layouts;
 pub mod mcp;
 pub mod mock;
 pub mod project;
@@ -29,6 +30,7 @@ pub use backend::{
 pub use engine::EngineBackend;
 pub use error::{ErrorKind, ErrorPayload, StudioError};
 pub use history::{Entry, EntrySummary, History, Source};
+pub use layouts::{BindOrigin, BindSuggestion, LayoutEntry};
 pub use li_script::check::Diagnostic as ScriptDiagnostic;
 pub use mock::MockBackend;
 pub use project::{Doc, DocKey, Project};

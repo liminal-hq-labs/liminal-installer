@@ -204,8 +204,25 @@ export const enMessages = {
 	'layouts.intro':
 		'A tree of nodes. A renderer uses its override where one exists and the base node otherwise.',
 	'layouts.layout': 'Layout',
-	'layouts.sharedGroup': 'Shared (plain fallback)',
-	'layouts.themeGroup': 'Theme {theme}',
+	// translator: Heading of a group in the layout list. These layouts are used by every theme that has none of its own.
+	'layouts.sharedGroup': 'Shared by every theme (project layouts/)',
+	// translator: Heading of a group in the layout list. {theme} is a theme id, such as quill-classic.
+	'layouts.themeGroup': 'Theme: {theme} (themes/{theme}/layouts/)',
+	'layouts.sharedName': 'Shared',
+	// translator: {theme} is a theme id.
+	'layouts.themeName': 'theme {theme}',
+	'layouts.groupHelp':
+		"A step is drawn from its theme's layout of that name, then from each theme on the fallback chain, and last from the shared layouts.",
+	// translator: {path} is a file path below the project folder, such as layouts/welcome.layout.json.
+	'layouts.file': 'File: {path}',
+	// translator: {name} is a layout name. The note marks a layout the open flow never shows.
+	'layouts.unusedOption': '{name} (not in this flow)',
+	'layouts.unusedNote': 'Not shown by this flow',
+	'layouts.overridesShared': 'Overrides the shared layout',
+	// translator: {groups} is a list of groups such as "Shared, theme fizz-win95".
+	'layouts.alsoIn': 'Same layout also defined in {groups}',
+	'layouts.bindPlaceholder': 'None',
+	'layouts.bindSuggestions': 'Suggested binds',
 	'layouts.nodes': 'Layout nodes',
 	'layouts.nodeTree': 'Node tree',
 	'layouts.nodeProperties': 'Node properties',

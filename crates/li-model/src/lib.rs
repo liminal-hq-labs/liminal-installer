@@ -26,4 +26,4 @@ pub use tauri::{
 	External, InstallMode, TauriSection, TauriSnapshot, UpdateMode, Updates, Webview2Mode,
 	Webview2Setting,
 };
-pub use theme::{Layout, Node, ThemeFile, Win32Look};
+pub use theme::{Layout, Node, STAGE_LAYOUT, ThemeFile, Win32Look};
