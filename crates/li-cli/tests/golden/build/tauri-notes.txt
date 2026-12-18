@@ -1,0 +1,43 @@
+== check (exit 0)
+warning[updates-native-updater]: with a native Windows install the Tauri updater runs Tauri's own setup over the files the engine placed; the engine catches the receipt up on the next launch or repair, and uninstall leaves the updater's uninstall.exe behind (installer.toml [updates])
+Checked 3 targets: 0 errors, 1 warning.
+== check --json (exit 0)
+{
+	"ok": true,
+	"targets": [
+		"linux-x86_64",
+		"macos-aarch64",
+		"windows-x86_64"
+	],
+	"errors": 0,
+	"warnings": 1,
+	"diagnostics": [
+		{
+			"severity": "warning",
+			"code": "updates-native-updater",
+			"message": "with a native Windows install the Tauri updater runs Tauri's own setup over the files the engine placed; the engine catches the receipt up on the next launch or repair, and uninstall leaves the updater's uninstall.exe behind (installer.toml [updates])"
+		}
+	]
+}
+== build linux-x86_64:canvas (exit 0)
+run: <tmp>/out/plumenotes-1.2.3-linux-x86_64.run
+deb: <tmp>/out/plumenotes_1.2.3_amd64-tree (`dpkg-deb` is not installed; wrote the package tree only. Run `dpkg-deb --root-owner-group --build <tree> <out>.deb`)
+-- files
+7fe52a2294f275d2a1ceb1349aa2c8e2015eba9413ec8cc74ecc851d82af8466       3318  plumenotes-1.2.3-linux-x86_64.run
+b66bd6dccfb2b74a66875a65d0e0be80c93ebb44375db81ec5177879b1f4b8d6        174  plumenotes_1.2.3_amd64-tree/DEBIAN/control
+7c3d3c043f23765998e94efc54c685e91a47505bc2d7ffdf71dcf1ce8c21436b       1272  plumenotes_1.2.3_amd64-tree/opt/plumenotes/.liminal/receipt.json
+ab9ac8b393aa0f601242f14f9e1932adcb535605382ee9d5e3a80cd495f9bab9         18  plumenotes_1.2.3_amd64-tree/opt/plumenotes/assets/sync.json
+d4e81edb5398d9cb86db28cca8030105619a7f6de34a312a35851c514c40b504         18  plumenotes_1.2.3_amd64-tree/opt/plumenotes/assets/theme.json
+c4fc59bbff28112d370a12435c60479b758fabc98827c9ffbb5d98cbacb923a9         43  plumenotes_1.2.3_amd64-tree/opt/plumenotes/licences/NOTICE.txt
+59c7931732c491ba7a1ed71335ba4734e810f7a2867795bdda00672cdc78fdd4        180  plumenotes_1.2.3_amd64-tree/opt/plumenotes/plume-notes
+7ba60100800a3b3c246ebadad535e971506759752cda380a62c5426e057a5ff1        202  plumenotes_1.2.3_amd64-tree/opt/plumenotes/plume-sync
+symlink  plumenotes_1.2.3_amd64-tree/usr/bin/plumenotes -> /opt/plumenotes/plume-notes
+== build macos-aarch64:canvas (exit 0)
+pkg: <tmp>/out/distribution.xml (wrote distribution.xml and Info.plist; build with `pkgbuild` and `productbuild`)
+pkg: <tmp>/out/distribution.xml (wrote distribution.xml and Info.plist; build with `pkgbuild` and `productbuild`)
+-- files
+1042b50a02adbcb81912d17373b53ed57d2f80027f2948838ff272680e878938        865  Info.plist
+6eb8fa399e06e9a90ea0a81f237f8279d4519747637c2cdb05cc8e81635221f7        708  distribution.xml
+== build windows-x86_64:canvas (exit 0)
+setup-exe: `setup-exe` is not available yet; skipped
+-- files

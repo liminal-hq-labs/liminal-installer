@@ -86,32 +86,16 @@ fn default_dir(flavour: Flavour) -> &'static str {
 }
 
 /// Looks for a runtime's `SETUP.EXE` without building anything: the environment variable the
-/// CLI reads, then the folders a checkout builds it in, found by walking up from the project.
+/// CLI reads, then the folders a checkout builds it in, found by walking up from the project
+/// (`li_build::runtimes::find`, which `liminst build` and the real render share).
 fn find_runtime(root: &Path, flavour: Flavour) -> Option<PathBuf> {
-	let var = match flavour {
-		Flavour::Dos => "LIMINST_DOS_RUNTIME",
-		Flavour::Win16 => "LIMINST_WIN16_RUNTIME",
-		Flavour::Win32 => "LIMINST_WIN32_RUNTIME",
+	let hints = li_build::RuntimeHints {
+		search_from: vec![root.to_path_buf()],
+		..li_build::RuntimeHints::default()
 	};
-	if let Some(p) = std::env::var_os(var).map(PathBuf::from)
-		&& p.is_file()
-	{
-		return Some(p);
-	}
-	root.ancestors().find_map(|dir| {
-		let (folder, built) = match flavour {
-			Flavour::Dos => (dir.join("dos"), "dist/SETUP.EXE"),
-			Flavour::Win32 => (dir.join("win32"), "dist/SETUP.EXE"),
-			Flavour::Win16 => {
-				let p = dir.join("retro/win16/out/SETUP.EXE");
-				return p.is_file().then_some(p);
-			}
-		};
-		// Only this repository's runtime folders count, never a product's own `dos/`.
-		let ours = folder.join("build.sh").is_file() && folder.join("setup/Cargo.toml").is_file();
-		let p = folder.join(built);
-		(ours && p.is_file()).then_some(p)
-	})
+	li_build::runtimes::find(flavour.into(), &hints)
+		.ok()
+		.map(|found| found.path)
 }
 
 /// The product's version: a literal, or the latest git tag when it comes from one.

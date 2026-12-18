@@ -22,28 +22,25 @@
 //! Exit codes: 0 means success, 1 means the project has errors, 2 means the command could not
 //! run (no project, bad arguments, an unavailable feature).
 
-pub mod build;
-pub mod check;
+pub use li_build::{build, check, diag, dos, project, web};
+
 pub mod cli;
-pub mod diag;
-pub mod dos;
 pub mod feed;
 pub mod keygen;
 pub mod lpk;
 pub mod plan;
 pub mod preview;
-pub mod project;
 pub mod scaffold;
 pub mod theme_pack;
 pub mod util;
-pub mod web;
 
-pub use build::{BuildError, BuildRequest, Builder, BuiltArtefact, NativeBuilder};
-pub use check::{DefaultChecker, EngineChecker, ProjectChecker, check_project};
 pub use cli::{Cli, run};
-pub use diag::{Diagnostic, Report, Severity};
+pub use li_build::{
+	BuildError, BuildReport, BuildRequest, Builder, BuiltArtefact, DefaultChecker, Diagnostic,
+	EngineChecker, LoadError, NativeBuilder, Project, ProjectChecker, Report, Severity,
+	check_project,
+};
 pub use plan::{EnginePlanner, Planner};
-pub use project::{LoadError, Project};
 
 /// A command failure that stops `liminst` with exit code 2.
 #[derive(Debug, thiserror::Error)]

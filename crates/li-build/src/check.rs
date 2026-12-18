@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 
 use li_model::{Node, StepType, Target};
 
-use crate::diag::{Diagnostic, Report};
+use crate::diag::{Diagnostic, DiagnosticAt, Report};
 use crate::project::{Project, ThemeData};
 
 /// One set of checks over a loaded project. Implementations add their own findings and are run
@@ -24,14 +24,7 @@ pub struct DefaultChecker;
 /// carrying a copy.
 pub const BUILTIN_THEME: &str = "plain";
 
-pub const KNOWN_RENDERERS: &[&str] = &[
-	"tui-retro",
-	"tui",
-	"win16",
-	"win32-classic",
-	"canvas",
-	"web",
-];
+pub use crate::catalogue::KNOWN_RENDERERS;
 
 pub const NODE_KINDS: &[&str] = &[
 	"window",
@@ -72,6 +65,16 @@ pub fn check_project(
 		diags.extend(c.check(project, &targets));
 	}
 	Report::new(targets.iter().map(|t| t.id.clone()).collect(), diags)
+}
+
+/// The checks a build refuses on: [`DefaultChecker`] and [`EngineChecker`] over one target (by
+/// id or `id:renderer`). A report with errors means the build does not start.
+pub fn gate(project: &Project, target: &str) -> Report {
+	check_project(
+		project,
+		&[target.to_owned()],
+		&[&DefaultChecker, &EngineChecker],
+	)
 }
 
 fn file_of(_project: &Project, name: &str) -> String {
@@ -145,7 +148,8 @@ fn check_installer(project: &Project, d: &mut Vec<Diagnostic>) {
 					"duplicate-target",
 					format!("target `{}` is declared twice", t.full_id()),
 				)
-				.in_file(&f),
+				.in_file(&f)
+				.at(DiagnosticAt::target(t.id.clone())),
 			);
 		}
 		if !KNOWN_RENDERERS.contains(&t.renderer.as_str()) {
@@ -159,7 +163,8 @@ fn check_installer(project: &Project, d: &mut Vec<Diagnostic>) {
 						KNOWN_RENDERERS.join(", ")
 					),
 				)
-				.in_file(&f),
+				.in_file(&f)
+				.at(DiagnosticAt::target(t.id.clone())),
 			);
 		}
 		match project.theme_id_for(t) {
@@ -171,7 +176,8 @@ fn check_installer(project: &Project, d: &mut Vec<Diagnostic>) {
 						t.id
 					),
 				)
-				.in_file(&f),
+				.in_file(&f)
+				.at(DiagnosticAt::target(t.id.clone())),
 			),
 			None => d.push(
 				Diagnostic::error(
@@ -181,7 +187,8 @@ fn check_installer(project: &Project, d: &mut Vec<Diagnostic>) {
 						t.id
 					),
 				)
-				.in_file(&f),
+				.in_file(&f)
+				.at(DiagnosticAt::target(t.id.clone())),
 			),
 			_ => {}
 		}
@@ -208,7 +215,8 @@ fn check_components(project: &Project, targets: &[&Target], d: &mut Vec<Diagnost
 					"duplicate-component",
 					format!("component `{}` is declared twice", c.id),
 				)
-				.in_file(&f),
+				.in_file(&f)
+				.at(DiagnosticAt::component(c.id.clone())),
 			);
 		}
 		for t in &c.targets {
@@ -221,7 +229,8 @@ fn check_components(project: &Project, targets: &[&Target], d: &mut Vec<Diagnost
 							c.id
 						),
 					)
-					.in_file(&f),
+					.in_file(&f)
+					.at(DiagnosticAt::component(c.id.clone()).with_target(t.clone())),
 				);
 			}
 		}
@@ -237,7 +246,10 @@ fn check_components(project: &Project, targets: &[&Target], d: &mut Vec<Diagnost
 								c.id, t.id
 							),
 						)
-						.in_file(&f),
+						.in_file(&f)
+						.at(DiagnosticAt::component(c.id.clone())
+							.with_rule(rule.from.clone())
+							.with_target(t.id.clone())),
 					);
 				}
 			}
@@ -250,7 +262,8 @@ fn check_components(project: &Project, targets: &[&Target], d: &mut Vec<Diagnost
 					"no-components-for-target",
 					format!("no component applies to target `{}`", t.id),
 				)
-				.in_file(&f),
+				.in_file(&f)
+				.at(DiagnosticAt::target(t.id.clone())),
 			);
 		}
 	}
@@ -284,7 +297,14 @@ fn check_flows(project: &Project, targets: &[&Target], d: &mut Vec<Diagnostic>) 
 			.map(|p| crate::project::rel(&project.root, p))
 			.unwrap_or_else(|| format!("installer/flows/{name}.flow.json"));
 		for e in flow.validate() {
-			d.push(Diagnostic::error("invalid-flow", e.to_string()).in_file(&f));
+			d.push(
+				Diagnostic::error("invalid-flow", e.to_string())
+					.in_file(&f)
+					.at(DiagnosticAt {
+						flow: Some(name.clone()),
+						..Default::default()
+					}),
+			);
 		}
 		for step in &flow.steps {
 			if let Some(hook) = &step.on_enter {
@@ -295,7 +315,8 @@ fn check_flows(project: &Project, targets: &[&Target], d: &mut Vec<Diagnostic>) 
 							"missing-script",
 							format!("step `{}` runs `{script}`, which does not exist", step.id),
 						)
-						.in_file(&f),
+						.in_file(&f)
+						.at(DiagnosticAt::step(name.clone(), step.id.clone())),
 					);
 				}
 			}
@@ -309,7 +330,8 @@ fn check_flows(project: &Project, targets: &[&Target], d: &mut Vec<Diagnostic>) 
 						"page-without-layout",
 						format!("page step `{}` names no layout", step.id),
 					)
-					.in_file(&f),
+					.in_file(&f)
+					.at(DiagnosticAt::step(name.clone(), step.id.clone())),
 				),
 				(Some(layout), _) => {
 					for t in targets {
@@ -324,7 +346,10 @@ fn check_flows(project: &Project, targets: &[&Target], d: &mut Vec<Diagnostic>) 
 										t.id
 									),
 								)
-								.in_file(&f),
+								.in_file(&f)
+								.at(DiagnosticAt::step(name.clone(), step.id.clone())
+									.with_layout(layout.clone())
+									.with_target(t.id.clone())),
 							);
 						}
 					}
@@ -384,12 +409,12 @@ fn check_themes(project: &Project, targets: &[&Target], d: &mut Vec<Diagnostic>)
 		}
 		for (id, layout) in &theme.layouts {
 			let lf = format!("installer/themes/{name}/layouts/{id}.layout.json");
-			check_node(&layout.root, &lf, d);
+			check_node(&layout.root, &lf, id, d);
 		}
 	}
 	for (id, layout) in &project.layouts {
 		let lf = format!("installer/layouts/{id}.layout.json");
-		check_node(&layout.root, &lf, d);
+		check_node(&layout.root, &lf, id, d);
 	}
 	for t in targets {
 		if let Some(theme) = project
@@ -406,20 +431,22 @@ fn check_themes(project: &Project, targets: &[&Target], d: &mut Vec<Diagnostic>)
 						theme.file.theme.id, t.renderer, t.id
 					),
 				)
-				.in_file("installer/installer.toml"),
+				.in_file("installer/installer.toml")
+				.at(DiagnosticAt::target(t.id.clone())),
 			);
 		}
 	}
 }
 
-fn check_node(node: &Node, file: &str, d: &mut Vec<Diagnostic>) {
+fn check_node(node: &Node, file: &str, layout: &str, d: &mut Vec<Diagnostic>) {
 	if !NODE_KINDS.contains(&node.kind.as_str()) {
 		d.push(
 			Diagnostic::error(
 				"unknown-node",
 				format!("unknown layout node kind `{}`", node.kind),
 			)
-			.in_file(file),
+			.in_file(file)
+			.at(DiagnosticAt::layout(layout)),
 		);
 	}
 	if CONTROLS.contains(&node.kind.as_str()) {
@@ -441,12 +468,13 @@ fn check_node(node: &Node, file: &str, d: &mut Vec<Diagnostic>) {
 							.map_or(String::new(), |b| format!(" bound to `{b}`"))
 					),
 				)
-				.in_file(file),
+				.in_file(file)
+				.at(DiagnosticAt::layout(layout)),
 			);
 		}
 	}
 	for child in &node.children {
-		check_node(child, file, d);
+		check_node(child, file, layout, d);
 	}
 	for (renderer, over) in &node.overrides {
 		if !KNOWN_RENDERERS.contains(&renderer.as_str()) {
@@ -455,9 +483,10 @@ fn check_node(node: &Node, file: &str, d: &mut Vec<Diagnostic>) {
 					"unknown-override",
 					format!("override for unknown renderer `{renderer}`"),
 				)
-				.in_file(file),
+				.in_file(file)
+				.at(DiagnosticAt::layout(layout)),
 			);
 		}
-		check_node(over, file, d);
+		check_node(over, file, layout, d);
 	}
 }

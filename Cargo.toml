@@ -39,6 +39,7 @@ li-render-tui = { path = "crates/li-render-tui" }
 li-render-web = { path = "crates/li-render-web" }
 li-runner = { path = "crates/li-runner" }
 li-package = { path = "crates/li-package" }
+li-build = { path = "crates/li-build" }
 li-studio = { path = "crates/li-studio" }
 li-template = { path = "crates/li-template" }
 li-retro = { path = "crates/li-retro" }

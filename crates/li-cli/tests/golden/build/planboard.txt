@@ -1,0 +1,100 @@
+== check (exit 0)
+Checked 6 targets: 0 errors, 0 warnings.
+== check --json (exit 0)
+{
+	"ok": true,
+	"targets": [
+		"linux-x86_64",
+		"linux-x86_64",
+		"windows-x86_64",
+		"windows-x86",
+		"win16-x86",
+		"macos-aarch64"
+	],
+	"errors": 0,
+	"warnings": 0,
+	"diagnostics": []
+}
+== build linux-x86_64:canvas (exit 0)
+run: <tmp>/out/planboard-1.2.3-linux-x86_64.run
+deb: <tmp>/out/planboard_1.2.3_amd64-tree (`dpkg-deb` is not installed; wrote the package tree only. Run `dpkg-deb --root-owner-group --build <tree> <out>.deb`)
+rpm: <tmp>/out/planboard.spec (wrote the spec and <tmp>/out/planboard-1.2.3.tar.gz; run `rpmbuild -bb` with the tarball in SOURCES)
+-- files
+aa74e8a17ff4b7aa664c03ab0eea02f61458aaad9b8e5b1b4454a6c42711ddbd       3201  planboard-1.2.3-linux-x86_64.run
+b3e231e51da93fd780d3f4c724abf593482a280ded6666441b089d4160f9f43d        845  planboard-1.2.3.tar.gz
+08e0d4554db66b38d8803d7449ac91b6878043a16eb57f66324028ab971bf21d        656  planboard.spec
+5a651a6f53256f24a579e3c6e405511c3d106d6aa89b926aeb950f6176ef5553        171  planboard_1.2.3_amd64-tree/DEBIAN/control
+fa695f8f1a5ca4f95131eab9bb019cfe8da60b1306cb5f1b835cf5c5cbb94813       1096  planboard_1.2.3_amd64-tree/opt/planboard/.liminal/receipt.json
+6701734d6dcb2403a560a7b2673bc3cb4377c7966f91213cf2f732e20a783577        184  planboard_1.2.3_amd64-tree/opt/planboard/bin/pbcli
+4f115ae359a3e3b4464b2cdbf6c2e6cf701e704942a334d35aec7ea405076c74         34  planboard_1.2.3_amd64-tree/opt/planboard/docs/GETTING-STARTED.md
+31f0470764e9d2700abddea7d033eb377fe729a8393299f9fd82b020c3d62948         28  planboard_1.2.3_amd64-tree/opt/planboard/docs/SHORTCUTS.md
+2de011219821bd4d96dd6e097f3cd62f4a4c248561a67c5f262ba106d6824fa2        176  planboard_1.2.3_amd64-tree/opt/planboard/planboard
+symlink  planboard_1.2.3_amd64-tree/usr/bin/planboard -> /opt/planboard/planboard
+== build linux-x86_64:tui (exit 0)
+run: <tmp>/out/planboard-1.2.3-linux-x86_64.run
+-- files
+33b6b996a6444cb95d9b516557ac4d933c5bad985f7e8b2cc7ff11f60b54acb9       3200  planboard-1.2.3-linux-x86_64.run
+== build windows-x86_64:canvas (exit 0)
+setup-exe: `setup-exe` is not available yet; skipped
+msix: <tmp>/out/AppxManifest.xml (wrote the manifest; package and sign with `makeappx` and `signtool`)
+-- files
+3b0ec7bc17ebff332fdb0d4f28476e3a935a686afc8517a96a019ab0836cb6d8       1209  AppxManifest.xml
+== build windows-x86:win32-classic (exit 0)
+files: <tmp>/out/win32 (SETUP.EXE, SETUP.LPK and README.TXT; 142 bytes installed from a 2159-byte pack)
+warning: component `app`: URL schemes and PATH entries have no Windows equivalent and are skipped
+warning: component `cli`: URL schemes and PATH entries have no Windows equivalent and are skipped
+warning: flow `launch` is not used by the Windows runtime, which runs `install` and `uninstall`
+warning: flow `modify` is not used by the Windows runtime, which runs `install` and `uninstall`
+warning: flow `update` is not used by the Windows runtime, which runs `install` and `uninstall`
+floppy-1440: <tmp>/out/planboard-1.2.3-windows-x86-1440.img
+zip: <tmp>/out/planboard-1.2.3-windows-x86.zip
+-- files
+1efca1eb4f720f9cf681ebef25a067e1d65dad626214e951b0ecb66ac9ec7551    1474560  planboard-1.2.3-windows-x86-1440.img
+abd0276cf5719b05661dce6d5e8073887832e3d7a9ae5f3b291d86e8ac010467     142695  planboard-1.2.3-windows-x86.zip
+69236d29871d8f4a8404b7574416e3a9411d26d3eaab224e5a8efbf4b37bc1cf        230  win32/README.TXT
+dc5bb8fd81a2edb07d89a32a7ccb759bada5d7efa85e2594401000d5363483fe     140000  win32/SETUP.EXE
+c1754f9f33ef053480627652fdff238586a93b6991e947b7b05fb63c5425e525       2159  win32/SETUP.LPK
+== build win16-x86:win16 (exit 0)
+files: <tmp>/out/win16 (SETUP.EXE, SETUP.LPK and README.TXT; 252 bytes installed from a 2115-byte pack)
+warning: flow `launch` is not used by the Windows 3.1 runtime, which runs `install` and `uninstall`
+warning: flow `modify` is not used by the Windows 3.1 runtime, which runs `install` and `uninstall`
+warning: flow `update` is not used by the Windows 3.1 runtime, which runs `install` and `uninstall`
+floppy-1440: <tmp>/out/planboard-1.2.3-win16-x86-1440.img
+-- files
+8c7ea810143d682fcf7b2c1ca249b353bbff49f22e6d1398279ffc75947bffde    1474560  planboard-1.2.3-win16-x86-1440.img
+4e5fa2ef542482a81afd2b6bdd2e05b6842d1b48965d0be9d7672d8f81d9bebf        234  win16/README.TXT
+dc5bb8fd81a2edb07d89a32a7ccb759bada5d7efa85e2594401000d5363483fe     140000  win16/SETUP.EXE
+d031ccf67e3b9eaad64b0c4ecb5ff1bbb9290fdc1ca0ff6e44fbf93e0f7a37b4       2115  win16/SETUP.LPK
+== build macos-aarch64:web (exit 0)
+web: <tmp>/out/web (the web runner bundle, no runner yet; build one with `bun run --cwd apps/runner tauri build --no-bundle` and pass --web-runner PATH)
+pkg: <tmp>/out/distribution.xml (wrote distribution.xml and Info.plist; build with `pkgbuild` and `productbuild`)
+pkg: <tmp>/out/distribution.xml (wrote distribution.xml and Info.plist; build with `pkgbuild` and `productbuild`)
+-- files
+2e7884a46b80893e6bd9db6e436caa0fb58ebf3c6fd04bdd544188d5203734f2        860  Info.plist
+e25777321e49b825dd2dde1f920adb1b01db319e9d81d215c2901f86023a757b        688  distribution.xml
+1c54f78d14d8ce322ff3638c2974978ad1ba94763ac767c708b6601023033eab        299  web/liminal-runner.placeholder
+cccdbb2131a6792b872cc17c96f6fa37e6a16034db596f53b6956a6cf2358a32        647  web/manifest.json
+d5e5bfadac6b2b99b5055d51d4c6d97a537109d7e479d5ee37ba9eeef4cb43a2      43524  web/payload.lip
+bd9365d89e75ee7f67657ec582a45bb6e92226517e1f59ba170b7bcf399ee395         65  web/project/feed.pub
+80976beb6cfb99e6a38a5808dab0f11c5b84ca84a5c1d7fbb1268c05f937e0d1        141  web/project/installer/LICENCE.TXT
+9e47a0bbbffeb05b14df8023dda46fc34a9897ee77d192eed928b82ad75abac2       1639  web/project/installer/components.toml
+a9cc0ca72c53c49e0718126bb5ac957c706f3a481fcc455882c21505aa0e10ee        746  web/project/installer/flows/install.flow.json
+8ed512b2a0f175f756fd1e97635335b1feb5c9dd7c88d7aa54cee267bd168f88        752  web/project/installer/flows/launch.flow.json
+201c2f2726dde88081d0bae80df9192af309f45659b7f2695d1773816dfda548        466  web/project/installer/flows/modify.flow.json
+dc265f53e6bf198a7ccd7bb77c2305d00477e930c8b7a6f73ca610b888775481        386  web/project/installer/flows/uninstall.flow.json
+7f058f80e3dd826915d1cd18f7b781a9465c75449acf0e9a178f39e1f31db49d        749  web/project/installer/flows/update.flow.json
+71310381dabf33d4ffceb3267a83c11955521640bfc82ba0c1d8f568bdbf2272       1055  web/project/installer/installer.toml
+81a853ab603365d5118b38f66fb659204ccb029e73befb6dfacf3f4abd08f476       4128  web/project/installer/layouts/components.layout.json
+29db768c61a551bbe1e196c9e81e989d23f5bb0d52b9df59c2f8ff1cb6e6a63e       2710  web/project/installer/layouts/confirm-uninstall.layout.json
+7b2f54fe2fc305e5e622880ce5d211f1fa1e7a9eb9aaeeaf76e560bfcd50976e       5231  web/project/installer/layouts/copying.layout.json
+0a68a1fe9bb981c82ff76f0722ed74b09f38e65b7056b1257ec56371eb1a2741       3194  web/project/installer/layouts/done.layout.json
+5df4cfcb0b369b51fe83263286e8173ee3028e5e997fdcf87b0b2a7bcea82056       3712  web/project/installer/layouts/folder.layout.json
+4ed7ae14f590d85dcde029206af473653bb26623e21cd3d037fbe14eef15e178       3769  web/project/installer/layouts/licence.layout.json
+d85f612350e54405372d2184d2601bb0af782273958ee2f09e85112c3a22cff6       3342  web/project/installer/layouts/ready.layout.json
+0aed627ca985862c00af3ed4673a36c91fa121cfce5e46b46947cd9abb8a3b1e       2561  web/project/installer/layouts/update-offer.layout.json
+5aa603ab099f99e16df0c3afa21c3cfdd1e61c9decbb365e54dc6b5c491defd5       3252  web/project/installer/layouts/welcome.layout.json
+a2d05ad85218c717bb28b7bde7e86d168d2842af1e94af4aa80f6cdf37c87362        460  web/project/installer/themes/afterglow/assets/billboard-1.svg
+b97588a30763b10f3ebb93903aedf3e89973f03aefb611dfdfee540569a3a068        456  web/project/installer/themes/afterglow/assets/billboard-2.svg
+444dcd6180839d0b1573c99293d55fc888bc3f5cb9c464ef45b7fbc95affd53c        292  web/project/installer/themes/afterglow/theme.toml
+73d9cb6730b4540f01473070478a743eba8de770757380324fe94bef58dafd38         14  web/project/target
+d82f34ae9aa41bc4a0cb529a1ac0898fed09d6b479fb1cc44cb66c34f15ee84d          6  web/project/version

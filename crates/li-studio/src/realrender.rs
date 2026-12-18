@@ -73,10 +73,14 @@ impl Runtime {
 	}
 
 	fn env_var(self) -> &'static str {
+		self.flavour().env_var()
+	}
+
+	fn flavour(self) -> li_build::dos::Flavour {
 		match self {
-			Runtime::Win32 => "LIMINST_WIN32_RUNTIME",
-			Runtime::Win16 => "LIMINST_WIN16_RUNTIME",
-			Runtime::Dos => "LIMINST_DOS_RUNTIME",
+			Runtime::Win32 => li_build::dos::Flavour::Win32,
+			Runtime::Win16 => li_build::dos::Flavour::Win16,
+			Runtime::Dos => li_build::dos::Flavour::Dos,
 		}
 	}
 
@@ -313,17 +317,13 @@ impl RenderRunner for ShellRunner {
 	}
 
 	fn runtime_exe(&self, runtime: Runtime) -> Result<PathBuf, StudioError> {
-		if let Some(p) = std::env::var_os(runtime.env_var()).map(PathBuf::from)
-			&& p.is_file()
-		{
-			return Ok(p);
-		}
-		let (rel, script) = runtime.built_at();
-		if let Some(root) = &self.root {
-			let p = root.join(rel);
-			if p.is_file() {
-				return Ok(p);
-			}
+		let (_, script) = runtime.built_at();
+		let hints = li_build::RuntimeHints {
+			search_from: self.root.iter().cloned().collect(),
+			..li_build::RuntimeHints::default()
+		};
+		if let Ok(found) = li_build::runtimes::find(runtime.flavour(), &hints) {
+			return Ok(found.path);
 		}
 		Err(StudioError::new(
 			ErrorKind::NotFound,

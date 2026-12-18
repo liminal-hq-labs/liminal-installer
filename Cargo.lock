@@ -1083,12 +1083,32 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
+name = "li-build"
+version = "0.1.0"
+dependencies = [
+ "li-engine",
+ "li-model",
+ "li-pack",
+ "li-package",
+ "li-render-web",
+ "li-retro-build",
+ "li-runner",
+ "rustix",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "ts-rs",
+]
+
+[[package]]
 name = "li-cli"
 version = "0.1.0"
 dependencies = [
  "assert_cmd",
  "clap",
  "flate2",
+ "li-build",
  "li-engine",
  "li-lpk",
  "li-model",
@@ -1295,6 +1315,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "getrandom 0.3.4",
+ "li-build",
  "li-engine",
  "li-lpk",
  "li-media",

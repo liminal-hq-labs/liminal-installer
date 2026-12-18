@@ -1,0 +1,28 @@
+== check (exit 0)
+Checked 2 targets: 0 errors, 0 warnings.
+== check --json (exit 0)
+{
+	"ok": true,
+	"targets": [
+		"linux-x86_64",
+		"windows-x86"
+	],
+	"errors": 0,
+	"warnings": 0,
+	"diagnostics": []
+}
+== build linux-x86_64:canvas (exit 0)
+run: <tmp>/out/helper-sample-1.2.3-linux-x86_64.run
+-- files
+658570496199cae90fa36bfdcb0232590c393172fd03cc1d5f490c867c8b356b       2782  helper-sample-1.2.3-linux-x86_64.run
+== build windows-x86:win32-classic (exit 0)
+files: <tmp>/out/win32 (SETUP.EXE, SETUP.LPK and README.TXT; 376 bytes installed from a 2199-byte pack)
+warning: flow `launch` is not used by the Windows runtime, which runs `install` and `uninstall`
+warning: flow `modify` is not used by the Windows runtime, which runs `install` and `uninstall`
+warning: flow `update` is not used by the Windows runtime, which runs `install` and `uninstall`
+zip: <tmp>/out/helper-sample-1.2.3-windows-x86.zip
+-- files
+3f2ceaa2d1e2e5bc34a96a1242834a11bcaf136520d9210ecc4ce7b0c6b55e7d     142739  helper-sample-1.2.3-windows-x86.zip
+71b24e3e611b126a88ff9aef6570bdc9d3371ddd4a4f8d48c6df37e7f0748163        234  win32/README.TXT
+dc5bb8fd81a2edb07d89a32a7ccb759bada5d7efa85e2594401000d5363483fe     140000  win32/SETUP.EXE
+0df3da5cc0aae3d079f05b23adaab8cf712b6273685aac3df6a2a5961c6e792d       2199  win32/SETUP.LPK

@@ -1,0 +1,36 @@
+# The build library: what `liminst build` runs, the project checks, runtime discovery and a job table.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+[package]
+name = "li-build"
+description = "One build library for liminst, the Studio and the MCP server: builds, checks, runtimes, catalogues and jobs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+li-model.workspace = true
+li-engine.workspace = true
+li-pack.workspace = true
+li-render-web.workspace = true
+li-runner.workspace = true
+li-package.workspace = true
+li-retro-build.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+# Generates the TypeScript the Studio UI imports (see `packages/protocol`).
+ts-rs = { workspace = true, optional = true }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["process"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[features]
+ts = ["dep:ts-rs"]

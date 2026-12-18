@@ -1,0 +1,29 @@
+== check (exit 0)
+Checked 4 targets: 0 errors, 0 warnings.
+== check --json (exit 0)
+{
+	"ok": true,
+	"targets": [
+		"linux-x86_64",
+		"linux-x86_64",
+		"windows-x86_64",
+		"windows-x86_64"
+	],
+	"errors": 0,
+	"warnings": 0,
+	"diagnostics": []
+}
+== build linux-x86_64:canvas (exit 0)
+run: <tmp>/out/neutral-sample-1.2.3-linux-x86_64.run
+-- files
+245607b1485b50248c329dcd77f83654ecc2407c7a00e66dea3c1be2180a968d       3018  neutral-sample-1.2.3-linux-x86_64.run
+== build linux-x86_64:tui (exit 0)
+run: <tmp>/out/neutral-sample-1.2.3-linux-x86_64.run
+-- files
+0efc12489763adb90b7021a238a1fcdc2bdc5eeca155b1829f6fe314c34cdc40       3014  neutral-sample-1.2.3-linux-x86_64.run
+== build windows-x86_64:canvas (exit 0)
+setup-exe: `setup-exe` is not available yet; skipped
+-- files
+== build windows-x86_64:win32-classic (exit 0)
+setup-exe: `setup-exe` is not available yet; skipped
+-- files

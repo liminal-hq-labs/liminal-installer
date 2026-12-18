@@ -142,7 +142,7 @@ State exactly what was and was not run when reporting results.
 ```text
 README.md SPEC.md AGENTS.md CLAUDE.md LICENSE-APACHE LICENSE-MIT Makefile
 .editorconfig .markdownlint.jsonc .gitignore rustfmt.toml rust-toolchain.toml
-crates/        li-model, li-engine, li-script, li-render-tui, li-pack, li-package, li-cli (`liminst`),
+crates/        li-model, li-engine, li-script, li-render-tui, li-pack, li-package, li-build (the build library: `liminst build`'s code, the checks it refuses on, runtime discovery, the target and output catalogues and a job table; no UI dependency), li-cli (`liminst`: argument parsing and printing over it),
                li-runner (`liminal-engine`), li-studio (the Studio's editing core), li-examples-test,
                li-retro (the `no_std` DOS runtime core), li-retro-build (its compiler), li-lpk (the `.LPK` pack format: a `no_std` reader and a host packer), li-media (the wire types and rules for a project's floppies and discs, shared by the CLI, the Studio and the MCP tools), li-template (template folders, typed parameters, `plan` and `apply`; no UI dependency) and
                li-render-web (the web renderer's session and headless runner)
