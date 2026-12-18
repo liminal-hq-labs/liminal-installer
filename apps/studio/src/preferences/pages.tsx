@@ -85,6 +85,7 @@ function toggle(
 		| 'formatOnSave'
 		| 'previewAutoRun'
 		| 'showSkippedSteps'
+		| 'liveRail'
 		| 'mcpEnabled',
 	label: string,
 	description: string,
@@ -218,6 +219,7 @@ export function PreviewPage(p: PageProps) {
 			/>
 			{toggle(p, 'previewAutoRun', t('prefs.autoRun.label'), t('prefs.autoRun.desc'))}
 			{toggle(p, 'showSkippedSteps', t('prefs.skipped.label'), t('prefs.skipped.desc'))}
+			{toggle(p, 'liveRail', t('prefs.liveRail.label'), t('prefs.liveRail.desc'))}
 		</SettingsGroup>
 	);
 }

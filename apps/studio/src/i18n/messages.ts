@@ -1602,6 +1602,57 @@ export const enMessages = {
 	'tree.notes.title': 'Notes',
 	// translator: Button in the disk map's details: opens the Dry run's install tree on this file.
 	'media.details.showTree': 'Show where it lands',
+	// The live view rail (D150).
+	// translator: Accessible name of the live view column beside a screen.
+	'rail.label': 'Live view',
+	'rail.collapse': 'Fold the live view',
+	'rail.expand': 'Open the live view',
+	// translator: Button in the live view's head: hides the column on every screen. Preferences brings it back.
+	'rail.hide': 'Hide',
+	// translator: Button above a screen whose live view is hidden: shows the column again.
+	'rail.show': 'Show the live view',
+	'rail.loading': 'Loading…',
+	'rail.noTargets': 'The project has no targets.',
+	'rail.page.none': 'There is no page to draw.',
+	'rail.title.overview': 'Targets',
+	'rail.title.script': 'What the script does',
+	'rail.title.tauri': 'What the settings produce',
+	// translator: Accessible name of a picture of a target's first page. {target} is a target such as windows-x86:win32-classic.
+	'rail.target.page': 'First page on {target}',
+	// translator: Accessible name of the button that picks a target in the live view. {target} is a target such as windows-x86:win32-classic.
+	'rail.target.show': 'Show {target}',
+	'rail.target.pick': 'Show the target',
+	// translator: What a target installs. {size} is a number of bytes.
+	'rail.target.size': 'Installs {size} bytes',
+	'rail.target.sizeUnknown': 'Size not known',
+	'rail.target.noMedium': 'Not on a disk',
+	'rail.target.noProblems': 'No problems',
+	'rail.target.problems.one': '{count} problem',
+	'rail.target.problems.other': '{count} problems',
+	'rail.components.title': 'Components',
+	'rail.components.off': 'off',
+	'rail.roots.title': 'Where it lands',
+	'rail.script.none': 'Open a script to see what it does.',
+	'rail.script.page': 'The page it serves',
+	// translator: Accessible name of the picture of the page a script serves. {step} is a flow step id.
+	'rail.script.pageLabel': 'The page of step {step}',
+	// translator: {step} is a flow step id and {flow} a flow id.
+	'rail.script.servedBy': 'Step {step} of the {flow} flow runs this script.',
+	'rail.script.noStep': 'No step runs this script. A step names it in its on_enter.',
+	'rail.script.detect': 'What detect set',
+	'rail.script.detectNone': 'Run a test to see what detect sets.',
+	'rail.script.commit': 'What on_commit added',
+	'rail.script.commitNone': 'Run a test to see what on_commit adds.',
+	'rail.script.stale': 'From the last test run, which no longer matches the editor.',
+	'rail.script.additions': 'What scripts add to the install tree',
+	'rail.script.additionsNone': 'Nothing a script adds shows in the install tree on this target.',
+	'rail.tauri.notConfigured': 'Import a Tauri config to see what its settings produce.',
+	'rail.tauri.registrations': 'Registrations',
+	'rail.tauri.none': 'The install registers nothing on this target.',
+	'rail.tauri.firstPage': 'The first page',
+	'prefs.liveRail.label': 'Show the live view beside the screen',
+	'prefs.liveRail.desc':
+		'Draws what you are making in a column beside the Overview, Scripts and Tauri screens.',
 	// <end of messages>
 } as const;
 

@@ -1,0 +1,98 @@
+/*
+ * (c) Copyright 2026 Liminal HQ, Scott Morris
+ * SPDX-License-Identifier: Apache-2.0 OR MIT
+ */
+
+.thumb {
+	position: relative;
+	width: 100%;
+	aspect-ratio: 8 / 5;
+	overflow: hidden;
+	border-radius: 4px;
+	background: var(--lis-bg-hover-strong);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.thumbInner {
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+.cardName {
+	background: none;
+	border: 0;
+	padding: 0;
+	color: inherit;
+	font: inherit;
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.card {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	width: 100%;
+	padding: 8px;
+	border: 1px solid var(--lis-border-subtle);
+	border-radius: var(--lis-radius-md);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+.card[data-selected] {
+	border-color: var(--lis-accent, currentcolor);
+	background: var(--lis-bg-hover-strong);
+}
+.cardHead {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+}
+.facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 6px;
+	font-size: 12px;
+}
+.list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	font-size: 12px;
+}
+.row {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+}
+.rowEnd {
+	color: var(--lis-text-muted);
+	white-space: nowrap;
+}
+.section {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.section h3 {
+	margin: 0;
+	font-size: 13px;
+}
+.added {
+	border-inline-start: 3px solid var(--lis-colour-success);
+	padding-inline-start: 6px;
+}
+.targetPick {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	font-size: 12px;
+}

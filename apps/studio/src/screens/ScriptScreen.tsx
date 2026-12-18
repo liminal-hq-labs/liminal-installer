@@ -15,6 +15,8 @@ import text from '../ui/text.module.css';
 import ui from '../ui/ui.module.css';
 import { ScriptEditorView } from './ScriptEditorView';
 import styles from './ScriptScreen.module.css';
+import { RailLayout } from '../ui/LiveRail';
+import { ScriptRail } from './rails/ScriptRail';
 
 const CAPABILITY_NOTES: Record<string, MessageId> = {
 	'li.env': 'script.cap.env',
@@ -160,7 +162,7 @@ function Console() {
 	);
 }
 
-export function ScriptScreen() {
+function ScriptScreenBody() {
 	const studio = useStudio();
 	const summary = useProject((s) => s.summary)!;
 	const scriptPath = useScript((s) => s.scriptPath);
@@ -332,5 +334,14 @@ export function ScriptScreen() {
 				</aside>
 			</div>
 		</div>
+	);
+}
+
+/** The screen with its live view rail beside it. */
+export function ScriptScreen() {
+	return (
+		<RailLayout screen="script" title={t('rail.title.script')} rail={<ScriptRail />}>
+			<ScriptScreenBody />
+		</RailLayout>
 	);
 }
