@@ -1,0 +1,36 @@
+/*
+ * (c) Copyright 2026 Liminal HQ, Scott Morris
+ * SPDX-License-Identifier: Apache-2.0 OR MIT
+ */
+
+.strip {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	margin-inline-start: 4px;
+	padding-inline-start: 8px;
+	border-inline-start: 1px solid var(--lic-border-subtle);
+}
+.button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: none;
+	border-radius: 6px;
+	background: transparent;
+	color: inherit;
+	cursor: default;
+}
+.button:hover:not(:disabled) {
+	background: var(--lic-control-bg-hover);
+}
+.button:focus-visible {
+	outline: 2px solid var(--lic-focus-ring);
+	outline-offset: -2px;
+}
+.button:disabled {
+	opacity: 0.4;
+}

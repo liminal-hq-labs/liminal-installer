@@ -22,6 +22,7 @@ import { cx } from '../ui/cx';
 import styles from './Chrome.module.css';
 import { MNEMONICS, buildMenus, isActionId, recentPath } from './menuModel';
 import type { Host } from '../lib/host';
+import { QuickActions } from './QuickActions';
 import { PageDialog } from './DialogPages';
 import { PreferencesScreen } from '../preferences/PreferencesScreen';
 
@@ -83,16 +84,19 @@ function DesktopShell({
 				<TitleBar
 					labels={chromeLabels()}
 					start={
-						<span className={styles.wordmark}>
-							{/* With the bar on, it carries the menus, F10 and Alt, and the wordmark opens nothing. */}
-							<AppMenuButton
-								label={appName()}
-								mark={<Mark />}
-								items={menus.flat}
-								onSelect={choose}
-								interactive={!bar}
-							/>
-						</span>
+						<>
+							<span className={styles.wordmark}>
+								{/* With the bar on, it carries the menus, F10 and Alt, and the wordmark opens nothing. */}
+								<AppMenuButton
+									label={appName()}
+									mark={<Mark />}
+									items={menus.flat}
+									onSelect={choose}
+									interactive={!bar}
+								/>
+							</span>
+							<QuickActions state={state.menu} onAction={onAction} />
+						</>
 					}
 					center={<TitleBarTitle>{state.title || appName()}</TitleBarTitle>}
 				/>
