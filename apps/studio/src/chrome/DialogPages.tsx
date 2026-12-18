@@ -8,8 +8,9 @@ import { t } from '../i18n/messages';
 import { errorMessage } from '../lib/api';
 import type { Host } from '../lib/host';
 import type { Settings } from '../lib/settings';
-import { CREATED_PREFIX, type DialogResult } from './dialogWindow';
+import type { DialogResult } from './dialogWindow';
 import { shortcutTable } from './menuModel';
+import { NewProjectForm } from '../templates/NewProjectForm';
 import { cx } from '../ui/cx';
 import text from '../ui/text.module.css';
 import ui from '../ui/ui.module.css';
@@ -157,16 +158,7 @@ export function AgentBody({ host }: { host: Host }) {
 	);
 }
 
-const slug = (name: string) =>
-	name
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, '-')
-		.replace(/^-+|-+$/g, '');
-
-const join = (folder: string, leaf: string) =>
-	`${folder.replace(/[\\/]+$/, '')}${folder.includes('\\') && !folder.includes('/') ? '\\' : '/'}${leaf}`;
-
-/** A form that scaffolds a project the way `liminst init` does, then answers with the new folder. */
+/** The New project window: the template gallery, the typed form for the one picked, its first page and its files. */
 export function NewProjectBody({
 	host,
 	settings,
@@ -176,111 +168,7 @@ export function NewProjectBody({
 	settings: Settings;
 	onAnswer(result: DialogResult): void;
 }) {
-	const [name, setName] = useState('');
-	const [id, setId] = useState('');
-	const [idTouched, setIdTouched] = useState(false);
-	const [publisher, setPublisher] = useState('');
-	const [parent, setParent] = useState(settings.projectsFolder);
-	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-	const leaf = slug(name);
-	const shownId = idTouched ? id : leaf ? `example.${leaf.replace(/-/g, '')}` : '';
-	const ready = name.trim() !== '' && shownId !== '' && parent.trim() !== '' && leaf !== '';
-	const create = async () => {
-		setBusy(true);
-		setError(null);
-		try {
-			const folder = await host.newProject(
-				join(parent.trim(), leaf),
-				name.trim(),
-				shownId.trim(),
-				publisher.trim() || t('newProject.unknownPublisher'),
-			);
-			onAnswer(`${CREATED_PREFIX}${folder}`);
-		} catch (e) {
-			setError(message(e));
-			setBusy(false);
-		}
-	};
-	return (
-		<form
-			className={chrome.newProject}
-			onSubmit={(e) => {
-				e.preventDefault();
-				if (ready && !busy) void create();
-			}}
-		>
-			<label className={ui.field}>
-				<span>{t('newProject.name')}</span>
-				<input
-					type="text"
-					value={name}
-					autoFocus
-					onChange={(e) => setName(e.target.value)}
-					placeholder={t('newProject.namePlaceholder')}
-				/>
-			</label>
-			<label className={ui.field}>
-				<span>{t('newProject.id')}</span>
-				<input
-					type="text"
-					value={shownId}
-					onChange={(e) => (setId(e.target.value), setIdTouched(true))}
-					placeholder={t('newProject.idPlaceholder')}
-				/>
-			</label>
-			<label className={ui.field}>
-				<span>{t('newProject.publisher')}</span>
-				<input
-					type="text"
-					value={publisher}
-					onChange={(e) => setPublisher(e.target.value)}
-					placeholder={t('newProject.publisherPlaceholder')}
-				/>
-			</label>
-			<label className={ui.field}>
-				<span>{t('newProject.createIn')}</span>
-				<span className={chrome.row}>
-					<input
-						type="text"
-						value={parent}
-						onChange={(e) => setParent(e.target.value)}
-						placeholder={t('newProject.folderPlaceholder')}
-					/>
-					<button
-						type="button"
-						className={ui.btn}
-						onClick={() =>
-							void host.browse('folder', t('newProject.chooseFolder'), parent || undefined).then(
-								(p) => p && setParent(p),
-								(e) => setError(message(e)),
-							)
-						}
-					>
-						{t('newProject.browse')}
-					</button>
-				</span>
-			</label>
-			<p className={cx(text.dim, text.small)}>
-				{leaf && parent
-					? t('newProject.filesGoIn', { folder: `${join(parent, leaf)}/installer` })
-					: t('newProject.sameFiles')}
-			</p>
-			{error ? (
-				<p className={text.err} role="alert">
-					{error}
-				</p>
-			) : null}
-			<div className={chrome.dlgActions}>
-				<button type="button" className={ui.btn} onClick={() => onAnswer(null)}>
-					{t('common.cancel')}
-				</button>
-				<button type="submit" className={cx(ui.btn, ui.primary)} disabled={!ready || busy}>
-					{busy ? t('newProject.creating') : t('newProject.create')}
-				</button>
-			</div>
-		</form>
-	);
+	return <NewProjectForm host={host} settings={settings} onAnswer={onAnswer} />;
 }
 
 /** The body for a kind of dialog that has more than a message. */

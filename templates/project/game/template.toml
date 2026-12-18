@@ -11,6 +11,7 @@ version     = 1
 name        = "Game"
 description = "A retro game box: DOS, Windows 3.1 and Windows 95 setups with a sound-card page and a launcher"
 renderers   = ["tui-retro", "win16", "win32-classic", "web"]
+order       = 4
 
 [[param]]
 id      = "targets"

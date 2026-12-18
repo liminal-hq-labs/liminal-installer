@@ -5,11 +5,14 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { defaultSettings } from '../lib/settings';
 import { testHost } from '../preferences/testPort';
 import { AgentBody, NewProjectBody, ShortcutsBody, clientConfig } from './DialogPages';
-import { CREATED_PREFIX } from './dialogWindow';
+import { StudioError, type TemplatesApi } from '../lib/api';
+import { demoTemplates } from '../lib/demoTemplates';
+import type { TemplateRequest } from '../lib/types';
+import { parseCreated } from './dialogWindow';
 import { ACTIONS, shortcutTable } from './menuModel';
 
 afterEach(cleanup);
@@ -65,59 +68,216 @@ describe('Connect an agent', () => {
 });
 
 describe('New project', () => {
+	const settings = { ...defaultSettings, projectsFolder: '/home/me/projects' };
 	const fill = (label: string, value: string) =>
 		fireEvent.change(screen.getByLabelText(label), { target: { value } });
+	const createButton = () =>
+		screen.getByRole('button', { name: 'Create project' }) as HTMLButtonElement;
+	const cards = () => screen.getAllByRole('option');
 
-	it('suggests an id, creates the project in a folder named after it and answers with the folder', async () => {
-		const newProject = vi.fn(async (folder: string) => folder);
-		const onAnswer = vi.fn();
+	/** The demo's templates, which read the real template folders, with the calls that need a disk recorded. */
+	const fakeTemplates = (overrides: Partial<TemplatesApi> = {}) => {
+		const real = demoTemplates();
+		const applied: TemplateRequest[] = [];
+		const api: TemplatesApi = {
+			...real,
+			applyTemplate: async (request) => {
+				applied.push(request);
+				return { ...(await real.planTemplate(request)), made: request.dest ?? '' };
+			},
+			...overrides,
+		};
+		return { api, applied };
+	};
+	const open = async (api: TemplatesApi, onAnswer = vi.fn()) => {
 		render(
 			<NewProjectBody
-				host={testHost({ newProject })}
-				settings={{ ...defaultSettings, projectsFolder: '/home/me/projects' }}
+				host={testHost({ templates: api })}
+				settings={settings}
 				onAnswer={onAnswer}
 			/>,
 		);
-		fill('Name', 'Fizz Level');
-		expect((screen.getByLabelText('Id') as HTMLInputElement).value).toBe('example.fizzlevel');
-		fill('Publisher', 'Liminal HQ');
-		fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
-		await waitFor(() =>
-			expect(onAnswer).toHaveBeenCalledWith(`${CREATED_PREFIX}/home/me/projects/fizz-level`),
-		);
-		expect(newProject).toHaveBeenCalledWith(
-			'/home/me/projects/fizz-level',
-			'Fizz Level',
-			'example.fizzlevel',
-			'Liminal HQ',
-		);
+		await screen.findAllByRole('option');
+		return onAnswer;
+	};
+	const ready = () => waitFor(() => expect(createButton().disabled).toBe(false));
+
+	it('lists the project templates in the gallery order, each as a card with its name, renderers and targets', async () => {
+		await open(fakeTemplates().api);
+		expect(cards().map((c) => c.getAttribute('data-template'))).toEqual([
+			'neutral',
+			'windows-wizard',
+			'dos',
+			'game',
+			'tauri-app',
+		]);
+		const wizard = cards()[1]!;
+		expect(wizard.textContent).toContain('Windows wizard');
+		expect(wizard.textContent).toContain('win32-classic');
+		expect(wizard.textContent).toContain('windows-x86');
+		expect(cards()[0]!.getAttribute('aria-selected')).toBe('true');
 	});
 
-	it('keeps the form open and shows the reason when the shell refuses', async () => {
-		const onAnswer = vi.fn();
+	it('moves with the arrow keys, goes to the ends with Home and End, and picks with Enter', async () => {
+		await open(fakeTemplates().api);
+		cards()[0]!.focus();
+		fireEvent.keyDown(cards()[0]!, { key: 'ArrowRight' });
+		expect(document.activeElement).toBe(cards()[1]);
+		// Moving does not pick.
+		expect(cards()[0]!.getAttribute('aria-selected')).toBe('true');
+		fireEvent.keyDown(cards()[1]!, { key: 'Enter' });
+		expect(cards()[1]!.getAttribute('aria-selected')).toBe('true');
+		expect(cards()[0]!.getAttribute('aria-selected')).toBe('false');
+		expect(await screen.findByRole('heading', { name: 'Windows wizard' })).toBeTruthy();
+		fireEvent.keyDown(cards()[1]!, { key: 'End' });
+		expect(document.activeElement).toBe(cards()[4]);
+		fireEvent.keyDown(cards()[4]!, { key: 'ArrowRight' });
+		expect(document.activeElement).toBe(cards()[0]);
+		fireEvent.keyDown(cards()[0]!, { key: 'ArrowLeft' });
+		expect(document.activeElement).toBe(cards()[4]);
+		fireEvent.keyDown(cards()[4]!, { key: 'Home' });
+		expect(document.activeElement).toBe(cards()[0]);
+	});
+
+	it('suggests an id from the name and makes a project from every template, answering with the folder', async () => {
+		const names = (await demoTemplates().listTemplates()).map((tpl) => tpl.name);
+		expect(names.length).toBe(5);
+		for (const [index, name] of names.entries()) {
+			const { api, applied } = fakeTemplates();
+			const onAnswer = await open(api);
+			fireEvent.click(cards()[index]!);
+			fill('Name', 'Fizz Level');
+			expect((screen.getByLabelText('Id') as HTMLInputElement).value).toBe('example.fizzlevel');
+			fill('Publisher', 'Liminal HQ');
+			await ready();
+			fireEvent.click(createButton());
+			await waitFor(() => expect(onAnswer).toHaveBeenCalled());
+			expect(onAnswer).toHaveBeenCalledWith('created:/home/me/projects/fizz-level');
+			expect(applied).toHaveLength(1);
+			expect(applied[0]).toMatchObject({
+				kind: 'project',
+				id: (await demoTemplates().listTemplates())[index]!.id,
+				dest: '/home/me/projects/fizz-level',
+				params: {
+					'product.name': 'Fizz Level',
+					'product.id': 'example.fizzlevel',
+					'product.publisher': 'Liminal HQ',
+				},
+			});
+			expect(name).toBeTruthy();
+			cleanup();
+		}
+	});
+
+	it('builds the form from the template: choices as checkboxes, a path with Browse, and the answers go as typed', async () => {
+		const { api, applied } = fakeTemplates();
+		await open(api);
+		fireEvent.click(cards()[1]!);
+		const group = await screen.findByRole('group', { name: 'Targets' });
+		const win16 = within(group).getByRole('checkbox', { name: 'win16-x86' }) as HTMLInputElement;
+		expect(win16.checked).toBe(false);
+		fireEvent.click(win16);
+		fill('Name', 'Wizard');
+		fill('Publisher', 'Test');
+		await ready();
+		fireEvent.click(createButton());
+		await waitFor(() => expect(applied).toHaveLength(1));
+		expect(applied[0]!.params.targets).toEqual(['windows-x86', 'win16-x86']);
+
+		cleanup();
+		const tauri = fakeTemplates();
+		const browse = vi.fn(async () => '/src/tauri.conf.json');
 		render(
 			<NewProjectBody
-				host={testHost({
-					newProject: async () => {
-						throw new Error('id: use reverse-DNS form');
-					},
-				})}
-				settings={{ ...defaultSettings, projectsFolder: '/p' }}
-				onAnswer={onAnswer}
+				host={testHost({ templates: tauri.api, browse })}
+				settings={settings}
+				onAnswer={vi.fn()}
 			/>,
 		);
+		await screen.findAllByRole('option');
+		fireEvent.click(cards()[4]!);
+		const path = (await screen.findByRole('textbox', {
+			name: 'tauri.conf.json',
+		})) as HTMLInputElement;
+		expect(path.value).toBe('../src-tauri/tauri.conf.json');
+		fireEvent.click(within(path.parentElement!).getByRole('button', { name: 'Browse…' }));
+		await waitFor(() => expect(path.value).toBe('/src/tauri.conf.json'));
+	});
+
+	it('shows what the backend says is wrong beside the field once it has been left, and holds Create back', async () => {
+		await open(fakeTemplates().api);
 		fill('Name', 'Demo');
-		fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
-		expect((await screen.findByRole('alert')).textContent).toContain('reverse-DNS');
-		expect(onAnswer).not.toHaveBeenCalled();
+		fill('Id', 'nodots');
+		fireEvent.blur(screen.getByLabelText('Id'));
+		await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('reverse-DNS'));
+		expect(createButton().disabled).toBe(true);
+		fill('Id', 'hq.test.demo');
+		fill('Publisher', 'Test');
+		await ready();
+		expect(screen.queryByRole('alert')).toBeNull();
 	});
 
-	it('cannot create until it has a name and a folder, and cancel answers none', () => {
+	it('asks the backend for the first page again as the answers change, and lists the files to be written', async () => {
+		const real = demoTemplates();
+		const previews: string[] = [];
+		const { api } = fakeTemplates({
+			previewTemplate: async (request) => {
+				previews.push(String(request.params['product.name'] ?? ''));
+				return real.previewTemplate(request);
+			},
+		});
+		await open(api);
+		fill('Name', 'Gallery Test');
+		fill('Publisher', 'Test');
+		await waitFor(() => expect(previews).toContain('Gallery Test'));
+		await ready();
+		const list = await screen.findByRole('list', { name: 'Files to be written' });
+		expect(within(list).getByText('installer.toml')).toBeTruthy();
+		expect(screen.getByRole('heading', { name: /files to be written/ })).toBeTruthy();
+	});
+
+	it('keeps the form open and shows the reason when the project cannot be made', async () => {
+		const { api } = fakeTemplates({
+			applyTemplate: async () => {
+				throw new StudioError('io', 'exists: the folder already holds a project');
+			},
+		});
+		const onAnswer = await open(api);
+		fill('Name', 'Demo');
+		fill('Publisher', 'Test');
+		await ready();
+		fireEvent.click(createButton());
+		expect((await screen.findByText(/already holds a project/)).textContent).toContain('exists');
+		expect(onAnswer).not.toHaveBeenCalled();
+		expect(createButton().disabled).toBe(false);
+	});
+
+	it('carries the config to import when the backend names one', async () => {
+		const real = demoTemplates();
+		const { api } = fakeTemplates({
+			applyTemplate: async (request) => ({
+				...(await real.planTemplate(request)),
+				then_import: '../src-tauri/tauri.conf.json',
+			}),
+		});
+		const onAnswer = await open(api);
+		fireEvent.click(cards()[4]!);
+		fill('Name', 'Notes');
+		fill('Publisher', 'Test');
+		await ready();
+		fireEvent.click(createButton());
+		await waitFor(() => expect(onAnswer).toHaveBeenCalled());
+		expect(parseCreated(onAnswer.mock.calls[0]![0] as string)).toEqual({
+			folder: '/home/me/projects/notes',
+			thenImport: '../src-tauri/tauri.conf.json',
+		});
+	});
+
+	it('says so when the templates cannot be loaded, and cancel answers none', async () => {
 		const onAnswer = vi.fn();
 		render(<NewProjectBody host={testHost()} settings={defaultSettings} onAnswer={onAnswer} />);
-		expect(
-			(screen.getByRole('button', { name: 'Create project' }) as HTMLButtonElement).disabled,
-		).toBe(true);
+		expect((await screen.findByRole('alert')).textContent).toContain('no project templates');
+		expect(createButton().disabled).toBe(true);
 		fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 		expect(onAnswer).toHaveBeenCalledWith(null);
 	});

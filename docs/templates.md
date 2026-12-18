@@ -28,6 +28,7 @@ name        = "Neutral"
 description = "One line for a list"
 renderers   = ["tui"]           # what it is made for
 stamp       = true              # record the template in installer.toml (default true)
+order       = 1                 # where a gallery lists it: lower first, then the rest by id
 
 [[param]]
 id      = "targets"
@@ -119,4 +120,4 @@ A theme template always has two more parameters, with no default: `theme.id` (th
 
 ## Studio calls
 
-`list_templates(kind?)`, `plan_template(request)` (what would be written, without writing), `apply_template(request)` and `new_theme(template, id, name?, params, use_for?)`, as Tauri commands and MCP tools; `get_history` reads the undo entries. `request` is `{ kind, id, params, at?, flow?, dest?, use_for? }`. A project template takes `dest`, the folder the project goes in, and writes no history entry. A folder of a person's own templates is read after the bundled ones (`Studio::set_templates_dir`).
+`list_templates(kind?)` (project templates in the gallery's `order`), `check_template(request)` (every answer that does not fit its parameter, with no open project), `preview_template(request)` (a project template's first page, from its `preview.json`, with samples for answers not given), `plan_template(request)` (what would be written, without writing), `apply_template(request)` and `new_theme(template, id, name?, params, use_for?)`, as Tauri commands and MCP tools; `get_history` reads the undo entries. `request` is `{ kind, id, params, at?, flow?, dest?, use_for? }`. A project template takes `dest`, the folder the project goes in, and writes no history entry. A project template's plan carries `then_import` when its `tauri.config` parameter names a file that exists; the Studio imports it after opening the project. A folder of a person's own templates is read after the bundled ones (`Studio::set_templates_dir`).

@@ -44,7 +44,7 @@ function InPageDialogView({ store, host }: { store: ChromeStore; host: Host }) {
 			open
 			onClose={() => done(null)}
 			title={spec.title}
-			size={spec.kind === 'preferences' ? 'large' : 'small'}
+			size={spec.kind === 'preferences' || spec.kind === 'new-project' ? 'large' : 'small'}
 			{...(spec.kind === 'preferences' || spec.kind === 'new-project'
 				? {}
 				: { footer: <DialogButtons spec={spec} onAnswer={done} /> })}

@@ -11,5 +11,6 @@ version     = 1
 name        = "Neutral"
 description = "A product, a Linux target drawn in the terminal, a plain theme and an install flow"
 renderers   = ["tui"]
+order       = 1
 # The scaffold is the default for every new project, so it records nothing about itself.
 stamp       = false

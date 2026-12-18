@@ -10,7 +10,7 @@ import { startApp, type App } from './app/startApp';
 import { mountShell } from './chrome/Chrome';
 import { createChromeStore, type ChromeStore } from './chrome/chromeStore';
 import {
-	CREATED_PREFIX,
+	parseCreated,
 	createDialogs,
 	inPageDialogBackend,
 	openChildWindow,
@@ -143,8 +143,9 @@ async function boot(): Promise<void> {
 				if (!(await settleUnsaved())) return;
 				const answer = await dialogs.open({ kind: 'new-project', title: t('dialog.newProject') })
 					.result;
-				if (answer?.startsWith(CREATED_PREFIX))
-					await app?.openPath(answer.slice(CREATED_PREFIX.length));
+				const created = parseCreated(answer);
+				if (created && (await app?.openPath(created.folder)) && created.thenImport)
+					await app?.importTauri(created.thenImport);
 			} else if (id === 'file.quit') {
 				// In the desktop window the close request asks about unsaved edits; a tab has no such request.
 				if (inTauri() || (await settleUnsaved())) await controls.close();

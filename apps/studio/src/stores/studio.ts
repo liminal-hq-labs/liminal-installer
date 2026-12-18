@@ -48,6 +48,8 @@ export interface App {
 	dispatch(id: ActionId): Promise<boolean>;
 	/** Opens the project in a folder, as the Open recent menu does. Resolves true when it opened. */
 	openPath(path: string): Promise<boolean>;
+	/** Imports a `tauri.conf.json` into the open project, as the Tauri screen does. When it cannot, the import stays pending there. */
+	importTauri(config: string): Promise<boolean>;
 	/** Throws away unsaved script edits. */
 	discard(): void;
 }
@@ -624,6 +626,12 @@ export function createStudio(options: StudioOptions): Studio {
 				return action ? run(action) : Promise.resolve(false);
 			},
 			openPath: (path) => run(() => openPath(path)),
+			importTauri: (config) =>
+				run(async () => {
+					if (await tauri.importConfig(config)) return;
+					// A file that is not there yet leaves the import pending, not an error on the Tauri screen.
+					tauri.clear();
+				}),
 			discard: () => scriptActions.discardDraft(),
 		}),
 		start,

@@ -100,6 +100,46 @@ impl Params {
 		Ok(Params { values })
 	}
 
+	/// Every problem with the answers, one per parameter, in declaration order: a name the template
+	/// does not declare, a missing value that has no default and a value that does not fit. An empty
+	/// list means [`Params::resolve`] would succeed.
+	pub fn problems(
+		template: &Template,
+		given: &BTreeMap<String, Value>,
+	) -> Vec<(String, TemplateError)> {
+		let declared = template.all_params();
+		let mut out: Vec<(String, TemplateError)> = given
+			.keys()
+			.filter(|k| !declared.iter().any(|p| &p.id == *k))
+			.map(|k| {
+				(
+					k.clone(),
+					TemplateError::new(
+						ErrorKind::UnknownParam,
+						format!("the template {} has no parameter {k}", template.id),
+					),
+				)
+			})
+			.collect();
+		for p in &declared {
+			match given.get(&p.id).or(p.default.as_ref()) {
+				Some(v) => {
+					if let Err(e) = check_value(p, v) {
+						out.push((p.id.clone(), e));
+					}
+				}
+				None => out.push((
+					p.id.clone(),
+					TemplateError::new(
+						ErrorKind::MissingParam,
+						format!("{}: a value is needed", p.id),
+					),
+				)),
+			}
+		}
+		out
+	}
+
 	/// Resolves answers written as `name=value` text, as the command line gives them. A bool is
 	/// `true` or `false`; a `multi` choice takes commas and may repeat.
 	pub fn resolve_text(template: &Template, given: &[(String, String)]) -> Result<Params> {

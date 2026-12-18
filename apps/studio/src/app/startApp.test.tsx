@@ -182,6 +182,7 @@ async function boot(fake: Fake) {
 	const app: App = {
 		dispatch: (id) => settled(() => started.dispatch(id)),
 		openPath: (path) => settled(() => started.openPath(path)),
+		importTauri: (config) => settled(() => started.importTauri(config)),
 		discard: () => void act(async () => started.discard()),
 	};
 	return { app, root, chrome };

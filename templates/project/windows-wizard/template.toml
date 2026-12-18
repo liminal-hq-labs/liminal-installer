@@ -11,6 +11,7 @@ version     = 1
 name        = "Windows wizard"
 description = "A classic Windows setup wizard with a picture down the left side"
 renderers   = ["win32-classic", "win16"]
+order       = 2
 
 [[param]]
 id      = "targets"

@@ -17,6 +17,7 @@ use li_model::{Flow, Layout, Step, StepType};
 use li_template::{Catalog, ErrorKind as TemplateErrorKind, Kind, Params, Template, Value};
 use serde::{Deserialize, Serialize};
 
+use crate::backend::Preview;
 use crate::error::StudioError;
 use crate::history::Source;
 use crate::project::{Doc, DocKey, Project, ThemeFiles, to_tab_json};
@@ -146,6 +147,12 @@ pub struct TemplatePlan {
 	/// The flow a page template changed.
 	#[ts(optional)]
 	pub flow: Option<String>,
+	/// A project template that names an existing `tauri.conf.json` in its `tauri.config` parameter:
+	/// the path to import once the project is open, as given (relative to the project's
+	/// `installer/` folder, or absolute). Absent when the template has none or the file is not
+	/// there yet, which leaves the Tauri screen's import pending.
+	#[ts(optional)]
+	pub then_import: Option<String>,
 }
 
 /// A request to plan or apply a template.
@@ -175,6 +182,30 @@ pub struct TemplateRequest {
 	pub use_for: Option<String>,
 }
 
+/// One answer of a request that does not fit its parameter.
+#[derive(Debug, Clone, PartialEq, Serialize, ts_rs::TS)]
+#[ts(export)]
+pub struct TemplateProblem {
+	/// The parameter's id; the name of an undeclared parameter when that is what was given.
+	pub param: String,
+	/// `invalid_param`, `missing_param` or `unknown_param`.
+	pub kind: String,
+	/// What is wrong, without the parameter's name in front.
+	pub message: String,
+}
+
+/// A project template's first page as a gallery draws it: one step of the flow, run for one target.
+#[derive(Debug, Clone, PartialEq, Serialize, ts_rs::TS)]
+#[ts(export)]
+pub struct TemplatePreview {
+	/// The flow the step belongs to (`install`).
+	pub flow: String,
+	/// The step id, from the template's `preview.json`.
+	pub step: String,
+	/// The preview of the project the answers would make, with only `step` kept in `steps`.
+	pub preview: Preview,
+}
+
 /// A request to make a theme from a theme template.
 #[derive(Debug, Clone, PartialEq, Deserialize, ts_rs::TS)]
 #[ts(export)]
@@ -193,6 +224,30 @@ pub struct NewTheme {
 	#[serde(default)]
 	#[ts(optional)]
 	pub use_for: Option<String>,
+}
+
+/// What a template's `preview.json` names: the flow, step and target a thumbnail draws.
+#[derive(Deserialize)]
+struct PreviewChoice {
+	flow: String,
+	step: String,
+	target: String,
+}
+
+/// A value that stands in for an answer that is missing or does not fit, so a thumbnail can be
+/// drawn while the form is still being filled in.
+fn sample_value(p: &TemplateParam) -> TemplateValue {
+	match p.kind.as_str() {
+		"bool" => TemplateValue::Bool(false),
+		"choice" if p.multi => {
+			TemplateValue::List(p.choices.first().cloned().into_iter().collect())
+		}
+		"choice" => TemplateValue::Text(p.choices.first().cloned().unwrap_or_default()),
+		"id" => TemplateValue::Text("example.product".into()),
+		"path" => TemplateValue::Text("example".into()),
+		_ if p.id == "product.publisher" => TemplateValue::Text("Example publisher".into()),
+		_ => TemplateValue::Text("Example product".into()),
+	}
 }
 
 fn template_error(e: li_template::TemplateError) -> StudioError {
@@ -773,12 +828,132 @@ impl Studio {
 
 	/// The templates of a kind (all kinds without one), bundled first. Needs no open project.
 	pub fn list_templates(&self, kind: Option<TemplateKind>) -> Vec<TemplateInfo> {
-		self.catalog()
+		let catalog = self.catalog();
+		let mut listed: Vec<_> = catalog
 			.list()
 			.iter()
 			.filter(|t| kind.is_none_or(|k| t.kind == k.model()))
-			.map(info)
-			.collect()
+			.collect();
+		// A gallery's own order first; the sort is stable, so the rest keep the catalogue's order.
+		listed.sort_by_key(|t| t.order.unwrap_or(u32::MAX));
+		listed.into_iter().map(info).collect()
+	}
+
+	/// Every answer of `request` that does not fit its parameter, one per parameter, so a form can
+	/// say what is wrong beside the field as it is filled in. Needs no open project; an empty list
+	/// means the request can be planned.
+	pub fn check_template(
+		&self,
+		request: &TemplateRequest,
+	) -> Result<Vec<TemplateProblem>, StudioError> {
+		let catalog = self.catalog();
+		let template = catalog
+			.get(request.kind.model(), &request.id)
+			.map_err(template_error)?;
+		let typed = request
+			.params
+			.iter()
+			.map(|(k, v)| (k.clone(), Value::from(v.clone())))
+			.collect();
+		Ok(Params::problems(template, &typed)
+			.into_iter()
+			.map(|(param, e)| {
+				let message = e
+					.message
+					.strip_prefix(&format!("{param}: "))
+					.unwrap_or(&e.message)
+					.to_owned();
+				TemplateProblem {
+					param,
+					kind: e.kind.as_str().to_owned(),
+					message,
+				}
+			})
+			.collect())
+	}
+
+	/// The first page of the project a project template would make, in the look of the target its
+	/// `preview.json` names (the project's first target when the answers leave that one out). A
+	/// missing or unfitting answer is replaced by a sample so the page can still be drawn; the
+	/// project is made in a scratch folder that is removed again. Writes nothing the person keeps.
+	pub fn preview_template(
+		&self,
+		request: &TemplateRequest,
+	) -> Result<TemplatePreview, StudioError> {
+		let catalog = self.catalog();
+		let template = catalog
+			.get(request.kind.model(), &request.id)
+			.map_err(template_error)?;
+		if request.kind != TemplateKind::Project {
+			return Err(StudioError::invalid(
+				"template",
+				"only a project template has a first page to preview",
+			));
+		}
+		let choice: PreviewChoice = template
+			.files
+			.iter()
+			.find(|f| f.path == "preview.json")
+			.ok_or_else(|| {
+				StudioError::NotFound(format!("preview.json in template {}", template.id))
+			})
+			.and_then(|f| {
+				serde_json::from_slice(&f.bytes)
+					.map_err(|e| StudioError::invalid("preview.json", e))
+			})?;
+		if choice.flow != "install" {
+			return Err(StudioError::invalid(
+				"preview.json",
+				"a preview draws a step of the install flow",
+			));
+		}
+		let mut answers = request.params.clone();
+		let typed = answers
+			.iter()
+			.map(|(k, v)| (k.clone(), Value::from(v.clone())))
+			.collect();
+		let samples = info(template).params;
+		for (param, _) in Params::problems(template, &typed) {
+			match samples.iter().find(|p| p.id == param) {
+				Some(p) => {
+					answers.insert(param, sample_value(p));
+				}
+				None => {
+					answers.remove(&param);
+				}
+			}
+		}
+		let params = resolve(template, &answers)?;
+		let scratch = tempfile::tempdir().map_err(|e| StudioError::io("scratch folder", e))?;
+		li_template::apply(
+			template,
+			&params,
+			&scratch.path().join("installer"),
+			&li_template::ApplyOptions { force: false },
+		)
+		.map_err(template_error)?;
+		let project = Project::open(scratch.path())?;
+		let target = project
+			.installer
+			.targets
+			.iter()
+			.find(|t| t.id == choice.target)
+			.or_else(|| project.installer.targets.first())
+			.map(li_model::Target::full_id)
+			.ok_or_else(|| StudioError::invalid("targets", "the project has no target to draw"))?;
+		let mut preview = self.backend.run_preview(&project, &target)?;
+		preview.steps.retain(|s| s.id == choice.step);
+		if preview.steps.is_empty() {
+			return Err(StudioError::NotFound(format!(
+				"step {} in the preview of template {}",
+				choice.step, template.id
+			)));
+		}
+		Ok(TemplatePreview {
+			flow: choice.flow,
+			step: choice.step,
+			preview,
+		})
 	}
 
 	/// What a template would write, without writing it. A page or theme template is planned against
@@ -842,6 +1017,7 @@ impl Studio {
 			renamed: planned.renamed.clone(),
 			made: planned.made.clone(),
 			flow: planned.flow.clone(),
+			then_import: None,
 		};
 		if request.kind == TemplateKind::Project {
 			return project_template(template, request, apply.is_some());
@@ -908,6 +1084,10 @@ fn project_template(
 		renamed: Vec::new(),
 		made: Some(dest.to_owned()),
 		flow: None,
+		then_import: match params.get("tauri.config") {
+			Some(Value::Text(config)) if dir.join(config).is_file() => Some(config.clone()),
+			_ => None,
+		},
 	})
 }
 
@@ -1413,5 +1593,115 @@ mod tests {
 		assert!(dest.join("installer/installer.toml").exists());
 		assert!(s.history().entries.is_empty());
 		assert!(s.apply_template(&request, None, Source::Ui).is_err());
+	}
+	fn project_request(id: &str, answers: &[(&str, &str)]) -> TemplateRequest {
+		TemplateRequest {
+			kind: TemplateKind::Project,
+			id: id.into(),
+			params: answers
+				.iter()
+				.map(|(k, v)| ((*k).to_owned(), TemplateValue::Text((*v).to_owned())))
+				.collect(),
+			at: None,
+			flow: None,
+			dest: None,
+			use_for: None,
+		}
+	}
+
+	#[test]
+	fn the_gallery_lists_project_templates_in_its_own_order() {
+		let s = Studio::new(Box::new(crate::EngineBackend));
+		let ids: Vec<String> = s
+			.list_templates(Some(TemplateKind::Project))
+			.into_iter()
+			.map(|t| t.id)
+			.collect();
+		assert_eq!(
+			ids,
+			["neutral", "windows-wizard", "dos", "game", "tauri-app"]
+		);
+	}
+
+	#[test]
+	fn a_check_names_each_parameter_that_does_not_fit_and_needs_no_project() {
+		let s = Studio::new(Box::new(crate::EngineBackend));
+		let problems = s
+			.check_template(&project_request("neutral", &[("product.id", "nodots")]))
+			.unwrap();
+		let names: Vec<&str> = problems.iter().map(|p| p.param.as_str()).collect();
+		assert_eq!(names, ["product.id", "product.name", "product.publisher"]);
+		assert_eq!(problems[0].kind, "invalid_param");
+		assert!(
+			problems[0].message.contains("reverse-DNS"),
+			"{:?}",
+			problems[0]
+		);
+		assert_eq!(problems[1].kind, "missing_param");
+		let fine = s
+			.check_template(&project_request(
+				"neutral",
+				&[
+					("product.id", "hq.test.ok"),
+					("product.name", "Ok"),
+					("product.publisher", "Test"),
+				],
+			))
+			.unwrap();
+		assert!(fine.is_empty());
+		let unknown = s
+			.check_template(&project_request("neutral", &[("nope", "x")]))
+			.unwrap();
+		assert!(unknown.iter().any(|p| p.kind == "unknown_param"));
+	}
+
+	#[test]
+	fn every_project_template_previews_its_named_step_and_writes_nothing_the_person_keeps() {
+		let s = Studio::new(Box::new(crate::EngineBackend));
+		for t in s.list_templates(Some(TemplateKind::Project)) {
+			// No answers at all: samples stand in for the product's three.
+			let shown = s
+				.preview_template(&project_request(&t.id, &[]))
+				.unwrap_or_else(|e| panic!("{}: {e}", t.id));
+			assert_eq!(shown.flow, "install");
+			assert_eq!(shown.preview.steps.len(), 1, "{}", t.id);
+			assert_eq!(shown.preview.steps[0].id, shown.step);
+			assert!(shown.preview.steps[0].layout_tree.is_some(), "{}", t.id);
+		}
+		let named = s
+			.preview_template(&project_request(
+				"windows-wizard",
+				&[("product.name", "Gallery Test")],
+			))
+			.unwrap();
+		assert_eq!(named.preview.product.name, "Gallery Test");
+		assert_eq!(named.preview.target, "windows-x86:win32-classic");
+		assert_eq!(named.preview.renderer, "win32-classic");
+		assert!(s.preview_template(&page("welcome", None)).is_err());
+	}
+
+	#[test]
+	fn the_tauri_template_offers_its_import_only_when_the_config_is_there() {
+		let s = Studio::new(Box::new(crate::EngineBackend));
+		let tmp = tempfile::tempdir().unwrap();
+		let mut request = project_request(
+			"tauri-app",
+			&[
+				("product.id", "hq.test.tauri"),
+				("product.name", "Tauri Test"),
+				("product.publisher", "Test"),
+			],
+		);
+		request.dest = Some(tmp.path().display().to_string());
+		assert_eq!(s.plan_template(&request).unwrap().then_import, None);
+		fs::create_dir_all(tmp.path().join("src-tauri")).unwrap();
+		fs::write(tmp.path().join("src-tauri/tauri.conf.json"), "{}").unwrap();
+		let plan = s.apply_template(&request, None, Source::Ui).unwrap();
+		assert_eq!(
+			plan.then_import.as_deref(),
+			Some("../src-tauri/tauri.conf.json")
+		);
+		let neutral = project_request("neutral", &[]);
+		assert_eq!(s.preview_template(&neutral).unwrap().preview.steps.len(), 1);
 	}
 }

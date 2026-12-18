@@ -88,3 +88,12 @@ export type { PackSummary } from '@liminal-hq/installer-protocol/generated/PackS
 export type { PackWhich } from '@liminal-hq/installer-protocol/generated/PackWhich';
 export type { ReadmePlan } from '@liminal-hq/installer-protocol/generated/ReadmePlan';
 export type { VolumePlan } from '@liminal-hq/installer-protocol/generated/VolumePlan';
+export type { TemplateInfo } from '@liminal-hq/installer-protocol/generated/TemplateInfo';
+export type { TemplateKind } from '@liminal-hq/installer-protocol/generated/TemplateKind';
+export type { TemplateParam } from '@liminal-hq/installer-protocol/generated/TemplateParam';
+export type { TemplatePlan } from '@liminal-hq/installer-protocol/generated/TemplatePlan';
+export type { TemplatePreview } from '@liminal-hq/installer-protocol/generated/TemplatePreview';
+export type { TemplateProblem } from '@liminal-hq/installer-protocol/generated/TemplateProblem';
+export type { TemplateRequest } from '@liminal-hq/installer-protocol/generated/TemplateRequest';
+export type { TemplateValue } from '@liminal-hq/installer-protocol/generated/TemplateValue';
+export type { TemplateWrite } from '@liminal-hq/installer-protocol/generated/TemplateWrite';

@@ -67,6 +67,8 @@ pub fn tool_list() -> Value {
 		{"name": "list_templates", "description": "List the templates: `project` (a new project), `page` (a step with its layouts, added to a flow) and `theme` (a new theme folder), each with its parameters. Without `kind`, all of them.", "inputSchema": schema(json!({"kind": {"type": "string", "enum": ["project", "page", "theme"]}}), &[])},
 		{"name": "plan_template", "description": "Say what a template would write, without writing it: every file with its text, the ids it would rename and the step it would add. A `page` template takes `at` (the step to insert after; default the one before the flow's commit step) and `flow` (default `install`); a `project` template takes `dest`, the folder the project goes in; a `theme` template takes `theme.id` and `theme.name` in `params`, and `use_for` (`project` or a target's os-arch:renderer) to make it that theme. A page the flow cannot take, such as a second commit step or a script hook on a DOS target, is refused with the reason.", "inputSchema": schema(json!({"kind": {"type": "string", "enum": ["project", "page", "theme"]}, "id": id, "params": {"type": "object"}, "at": {"type": "string"}, "flow": id, "dest": {"type": "string"}, "use_for": {"type": "string"}}), &["kind", "id"])},
 		{"name": "apply_template", "description": "Apply a page or theme template to the open project (or make a project from a project template). A page inserts one step after `at`, renames an id the project already uses (`licence` becomes `licence-2`, and its layout follows), and writes its layouts: the shared one, and a theme family's own version into each project theme of that family. A theme writes a new `themes/<id>/` folder. The flow, layouts and theme folder are one undoable change.", "inputSchema": schema(json!({"kind": {"type": "string", "enum": ["project", "page", "theme"]}, "id": id, "params": {"type": "object"}, "at": {"type": "string"}, "flow": id, "dest": {"type": "string"}, "use_for": {"type": "string"}, "label": label}), &["kind", "id"])},
+		{"name": "check_template", "description": "Check the `params` of a template request, without an open project: every answer that does not fit its parameter, one per parameter with `param`, `kind` (`invalid_param`, `missing_param` or `unknown_param`) and `message`. An empty list means `plan_template` and `apply_template` accept the answers.", "inputSchema": schema(json!({"kind": {"type": "string", "enum": ["project", "page", "theme"]}, "id": id, "params": {"type": "object"}}), &["kind", "id"])},
+		{"name": "preview_template", "description": "The first page of the project a `project` template would make: the step its `preview.json` names, run for its target with a normal preview (`layout_tree`, vars and the target's renderer and theme). Answers that are missing or do not fit are replaced by samples, so it works while a form is half filled. Writes nothing and needs no open project.", "inputSchema": schema(json!({"id": id, "params": {"type": "object"}}), &["id"])},
 		{"name": "new_theme", "description": "Make a theme from a theme template: `template`, the new theme's `id` and optional `name`, any template `params`, and `use_for` (`project` or a target's os-arch:renderer) to switch to it. One undoable change.", "inputSchema": schema(json!({"template": id, "id": id, "name": {"type": "string"}, "params": {"type": "object"}, "use_for": {"type": "string"}, "label": label}), &["template", "id"])},
 		{"name": "get_history", "description": "The undo history: each entry's label, source and every document it changed, and whether it is applied. A template or a new theme is one entry.", "inputSchema": schema(json!({}), &[])},
 		{"name": "check_project", "description": "The same checks as `liminst check`.", "inputSchema": schema(json!({}), &[])}
@@ -409,6 +411,18 @@ pub fn call_tool(studio: &Studio, name: &str, args: &Value) -> Result<Value, Stu
 				Some(text.as_deref().unwrap_or(&default)),
 				Source::Mcp,
 			)?)
+		}
+		"check_template" => {
+			let request: crate::templates::TemplateRequest = parse(args, "arguments")?;
+			to_value(&studio.check_template(&request)?)
+		}
+		"preview_template" => {
+			let mut request: serde_json::Map<String, Value> =
+				args.as_object().cloned().unwrap_or_default();
+			request.insert("kind".into(), json!("project"));
+			let request: crate::templates::TemplateRequest =
+				parse(&Value::Object(request), "arguments")?;
+			to_value(&studio.preview_template(&request)?)
 		}
 		"new_theme" => {
 			let theme: crate::templates::NewTheme = parse(args, "arguments")?;
@@ -787,6 +801,8 @@ mod tests {
 				"list_templates",
 				"plan_template",
 				"apply_template",
+				"check_template",
+				"preview_template",
 				"new_theme",
 				"get_history",
 				"check_project"

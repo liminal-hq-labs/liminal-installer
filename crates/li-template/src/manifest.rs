@@ -88,6 +88,8 @@ pub struct Template {
 	pub renderers: Vec<String>,
 	/// Whether a project made from this template records it in a comment line of `installer.toml`.
 	pub stamp: bool,
+	/// Where a gallery lists the template: lower first, and those without one after, by id.
+	pub order: Option<u32>,
 	/// The declared parameters, not counting a project template's fixed three.
 	pub params: Vec<Param>,
 	/// Every other file of the folder, sorted by path.
@@ -116,6 +118,8 @@ struct RawTemplate {
 	renderers: Vec<String>,
 	#[serde(default = "yes")]
 	stamp: bool,
+	#[serde(default)]
+	order: Option<u32>,
 }
 
 fn yes() -> bool {
@@ -329,6 +333,7 @@ impl Template {
 			description: t.description,
 			renderers: t.renderers,
 			stamp: t.stamp,
+			order: t.order,
 			params,
 			files,
 		})
