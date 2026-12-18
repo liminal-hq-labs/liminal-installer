@@ -8,7 +8,7 @@ import { resolveForRenderer } from './layoutEdit';
 import { composeScreen } from '@liminal-hq/installer-renderer';
 import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
 import type { Api } from './api';
-import { noAuthoring } from './authoringApi';
+import { noAuthoring, type AuthoringApi } from './authoringApi';
 import { demoBuilds, demoTargets } from './demoBuild';
 import {
 	demoApplyPage,
@@ -26,6 +26,7 @@ import {
 	demoPlaceholders,
 	demoSwatches,
 } from './demoInspector';
+import { demoAuthoring, type DemoAuthoring } from './demoAuthoring';
 import { demoInstallTree } from './demoInstallTree';
 import { demoMedia } from './demoMedia';
 import { demoThemes, type DemoAsset, type DemoThemeState, type DemoThemes } from './demoThemes';
@@ -144,7 +145,7 @@ export function demoApi(): Api {
 	const installer = byName('installer.toml')[0]?.[1] ?? '';
 	const components = byName('components.toml')[0]?.[1] ?? '';
 	const listeners = new Set<(e: ChangeEvent) => void>();
-	const componentIds = () => tables(components, 'component').map((c) => unquote(c.id));
+	const componentIds = () => componentsDemo.list().map((c) => c.id);
 	const flowView = (flow: Flow) => ({
 		flow,
 		errors: demoFlowProblems(flow, componentIds()),
@@ -157,10 +158,10 @@ export function demoApi(): Api {
 			group: 'target',
 			detail: `The target's ${f}.`,
 		})),
-		...tables(components, 'component').map((c) => ({
-			text: `'${unquote(c.id)}' in components`,
+		...componentsDemo.list().map((c) => ({
+			text: `'${c.id}' in components`,
 			group: 'component',
-			detail: unquote(c.name),
+			detail: c.name,
 		})),
 		...['checklist', 'radio', 'field', 'path']
 			.flatMap((kind) => demoListBinds(layouts, kind))
@@ -183,6 +184,7 @@ export function demoApi(): Api {
 	const tauri = demoTauri();
 	const media = demoMedia();
 	let themesDemo!: DemoThemes;
+	let componentsDemo!: DemoAuthoring;
 	const read = (d: Doc): string | undefined =>
 		isThemeDoc(d)
 			? themesDemo.snapshot()
@@ -191,7 +193,7 @@ export function demoApi(): Api {
 				: d.type === 'installer'
 					? authoring.snapshot()
 					: d.type === 'components'
-						? undefined
+						? componentsDemo.snapshot()
 						: d.type === 'tauri'
 							? tauri.snapshot()
 							: d.type === 'flow'
@@ -204,7 +206,7 @@ export function demoApi(): Api {
 		if (isThemeDoc(d)) themesDemo.restore(text);
 		else if (isMedia(d)) media.restore(text);
 		else if (d.type === 'installer') authoring.restore(text);
-		else if (d.type === 'components') return;
+		else if (d.type === 'components') componentsDemo.restore(text);
 		else if (d.type === 'tauri') tauri.restore(text);
 		else if (d.type === 'script')
 			text === undefined ? scripts.delete(d.id) : scripts.set(d.id, text);
@@ -301,15 +303,15 @@ export function demoApi(): Api {
 		version: 'from git-tag',
 		default_theme: themesDemo.defaultTheme(),
 		targets: targets(),
-		components: tables(components, 'component').map((c) => ({
-			id: unquote(c.id),
-			name: unquote(c.name),
-			required: c.required === 'true',
-			default: c.default !== 'false',
-			targets: authoring.componentTargets(unquote(c.id)),
-			files: 1,
+		components: componentsDemo.list().map((c) => ({
+			id: c.id,
+			name: c.name,
+			required: c.required,
+			default: c.default,
+			targets: authoring.componentTargets(c.id),
+			files: c.files.length,
 			system_folders: (['windows', 'system'] as const).filter((name) =>
-				(c.files ?? '').includes(`"{${name}}`),
+				c.files.some((f) => f.to.startsWith(`{${name}}`)),
 			),
 		})),
 		themes: themesDemo.infos(),
@@ -327,6 +329,28 @@ export function demoApi(): Api {
 		layoutIds: () => [...layouts.keys()],
 		defaultTheme: 'fizz-win95',
 	});
+	componentsDemo = demoAuthoring({
+		componentsToml: components,
+		targets,
+		references: (id) =>
+			[...flows.values()].flatMap((f) =>
+				f.steps
+					.filter((s) => s.when?.includes(`'${id}' in components`))
+					.map((s) => ({
+						kind: 'condition',
+						flow: f.id,
+						step: s.id,
+						text: s.when ?? '',
+					})),
+			),
+		mediaWithExclude: (id) =>
+			media
+				.list()
+				.filter((m) => m.exclude.includes(id))
+				.map((m) => m.id),
+	});
+	componentsDemo.onEdit = (label, before) =>
+		edit({ type: 'components' }, componentsDemo.snapshot(), label, before);
 	/** Runs a change to the themes as one undoable entry. */
 	const themeChange = async <T>(doc: Doc, label: string, action: () => Promise<T>): Promise<T> => {
 		const before = themesDemo.snapshot();
@@ -370,6 +394,18 @@ export function demoApi(): Api {
 				...(h.name === 'detect' ? { fields: demoDetectFields(source) } : {}),
 			})),
 		};
+	};
+
+	/** The authoring calls without the demo's own bookkeeping methods. */
+	const componentsCalls = (): AuthoringApi => {
+		const {
+			list: _list,
+			snapshot: _snapshot,
+			restore: _restore,
+			onEdit: _onEdit,
+			...calls
+		} = componentsDemo;
+		return calls;
 	};
 
 	const api: Api = {
@@ -561,8 +597,9 @@ export function demoApi(): Api {
 		...demoTerminal(),
 		// Building is Rust's: the demo steps a made-up job so the Build panel can be looked at.
 		...demoBuilds(() => authoring.views(), 'examples/lt-fizz (demo)'),
-		// Editing targets is Rust's too: the demo keeps the rows in memory. Components and staging are read-only.
+		// Editing targets is Rust's too: the demo keeps the rows in memory. Components and staging come from the components demo.
 		...noAuthoring,
+		...componentsCalls(),
 		...authoring,
 		// The compiled look and the real render are made by Rust and the real runtimes; the demo has samples.
 		...demoLook({

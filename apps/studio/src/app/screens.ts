@@ -16,6 +16,7 @@ export const SCREEN_PATHS: Record<Screen, string> = {
 	tauri: '/tauri',
 	media: '/media',
 	themes: '/themes',
+	components: '/components',
 };
 
 export const screenAt = (pathname: string): Screen =>

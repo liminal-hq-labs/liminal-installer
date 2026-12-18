@@ -1,4 +1,4 @@
-// The router for the main window's eight screens, over an in-memory history.
+// The router for the main window's nine screens, over an in-memory history.
 //
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
@@ -9,6 +9,7 @@ import {
 	createRoute,
 	createRouter,
 } from '@tanstack/react-router';
+import { ComponentsScreen } from '../screens/ComponentsScreen';
 import { FlowScreen } from '../screens/FlowScreen';
 import { LayoutsScreen } from '../screens/LayoutsScreen';
 import { MediaScreen } from '../screens/MediaScreen';
@@ -59,6 +60,11 @@ const routeTree = rootRoute.addChildren([
 		getParentRoute: () => rootRoute,
 		path: SCREEN_PATHS.themes,
 		component: ThemesScreen,
+	}),
+	createRoute({
+		getParentRoute: () => rootRoute,
+		path: SCREEN_PATHS.components,
+		component: ComponentsScreen,
 	}),
 ]);
 

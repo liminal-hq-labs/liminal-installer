@@ -589,6 +589,7 @@ async function tauriApi(): Promise<Api> {
 	const invoke = invokeCommand;
 	const { listen } = await import('@tauri-apps/api/event');
 	return {
+		...tauriAuthoring(),
 		openProject: (path) => invoke('open_project', { path }),
 		projectSummary: () => invoke('project_summary'),
 		listTargets: () => invoke('list_targets'),
