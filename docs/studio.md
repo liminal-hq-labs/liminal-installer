@@ -88,6 +88,10 @@ What keeps this out of release builds:
 
 A new kind of child window needs its label in `capabilities/default.json` and `capabilities/dev-automation.json`. The Preferences window keeps the label `preferences`, so both already cover it.
 
+## The Layouts screen's parts
+
+`LayoutsScreen.tsx` holds the picker and the layout of the page. Its three cards are `src/screens/layouts/Tree.tsx` (the node tree and the add-node palette), `Inspector.tsx` (kind, bind and properties, and the meter's settings) and `PreviewPane.tsx` (the renderer and look switches, the live preview and the real terminal); `useScreenParts.ts` composes the open layout with its theme's stage for all three. What a node may hold and read comes from the node schema, `li_model::node_schema()`, which the bindings test writes to `packages/protocol/src/generated/NodeSchemaData.ts`; `src/lib/palette.ts` answers `acceptsChild`, `isContainer` and `paletteFits` from it. The Studio's `check` warns `unknown-property` through `li-studio`'s `layout_checks.rs`.
+
 ## The Layouts picker and the Bind field
 
 The Layout dropdown reads `list_layouts` (`crates/li-studio/src/layouts.rs`), which returns every layout already in order: the shared ones first, then each theme's; inside a group the layouts the open flow shows come first in the order a run reaches them (a branch's first arm before its `next`), then a theme's `stage`, then the layouts the flow does not use, by name. The screen does not sort. Each entry carries its file below `installer/`, the position of its step and the ids of the other layouts with the same name, which the screen shows under the picker as the file, an "Overrides the shared layout" chip for a theme layout with a shared twin, and "Same layout also defined in" for the rest. Group labels read "Shared by every theme (project layouts/)" and "Theme: id (themes/id/layouts/)", and a help line gives the lookup chain of `SPEC.md` section 6.
