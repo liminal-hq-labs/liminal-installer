@@ -265,6 +265,41 @@ impl Studio {
 		li_model::node_schema().clone()
 	}
 
+	/// The project's pictures or text files (`kind` is `picture` or `text`), for a node's `source`.
+	pub fn list_pickable_files(
+		&self,
+		kind: &str,
+	) -> Result<Vec<crate::inspector::PickableFile>, StudioError> {
+		let kind = crate::inspector::FileKind::parse(kind)?;
+		self.with_project(|p| Ok(crate::inspector::list_pickable_files(&p.root, kind)))
+	}
+
+	/// The pixel art an image can start from. It does not depend on the project.
+	pub fn list_art_presets(&self) -> Vec<crate::inspector::ArtPreset> {
+		crate::inspector::list_art_presets()
+	}
+
+	/// The colours a look offers. It does not depend on the project.
+	pub fn list_swatches(&self, renderer: Option<&str>) -> Vec<crate::inspector::Swatch> {
+		crate::inspector::list_swatches(renderer)
+	}
+
+	/// The `{placeholders}` a text may hold. It does not depend on the project.
+	pub fn list_placeholders(&self) -> Vec<crate::inspector::PlaceholderInfo> {
+		crate::inspector::list_placeholders()
+	}
+
+	/// Whether `value` is acceptable as the property `name` of a node of `kind`, drawn in `renderer`.
+	pub fn check_prop(
+		&self,
+		kind: &str,
+		name: &str,
+		value: &serde_json::Value,
+		renderer: Option<&str>,
+	) -> Result<crate::inspector::PropCheck, StudioError> {
+		self.with_project(|p| crate::inspector::check_prop(&p.root, kind, name, value, renderer))
+	}
+
 	pub fn list_targets(&self) -> Result<Vec<TargetInfo>, StudioError> {
 		self.with_project(|p| Ok(target_infos(p)))
 	}

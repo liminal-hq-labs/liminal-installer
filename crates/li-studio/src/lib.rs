@@ -18,6 +18,7 @@ pub mod engine;
 pub mod error;
 pub mod flow_edit;
 pub mod history;
+pub mod inspector;
 pub mod layout_checks;
 pub mod layouts;
 pub mod mcp;
@@ -44,6 +45,9 @@ pub use engine::EngineBackend;
 pub use error::{ErrorKind, ErrorPayload, StudioError};
 pub use flow_edit::FlowRow;
 pub use history::{Change, Entry, EntrySummary, History, Source};
+pub use inspector::{
+	ArtPreset, FileKind, NoteSeverity, PickableFile, PlaceholderInfo, PropCheck, PropNote, Swatch,
+};
 pub use layouts::{BindOrigin, BindSuggestion, LayoutEntry};
 pub use li_script::check::Diagnostic as ScriptDiagnostic;
 pub use mock::MockBackend;

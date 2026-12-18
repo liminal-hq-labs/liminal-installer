@@ -77,6 +77,12 @@ pub fn nearest_vga(hex: &str) -> Option<u8> {
 		.map(|(i, _)| i as u8)
 }
 
+/// The red, green and blue of VGA colour `index` (0 to 15), or `None` past the last.
+pub fn vga_rgb(index: u8) -> Option<(u8, u8, u8)> {
+	VGA.get(usize::from(index))
+		.map(|&(r, g, b)| (r as u8, g as u8, b as u8))
+}
+
 struct Grid {
 	w: u16,
 	h: u16,
