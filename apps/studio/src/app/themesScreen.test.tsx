@@ -187,7 +187,7 @@ describe('the Themes screen', () => {
 	it('makes a theme from a template and picks it', async () => {
 		const { root, click, button, api } = await mountThemes();
 		await click(button('New theme'));
-		const id = root.querySelector<HTMLInputElement>('#new-theme-id')!;
+		const id = root.querySelector<HTMLInputElement>('#new-theme-param-theme\\.id')!;
 		await act(async () => {
 			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(id, 'mine');
 			id.dispatchEvent(new Event('input', { bubbles: true }));

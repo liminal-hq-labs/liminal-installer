@@ -34,6 +34,7 @@ pub mod realrender;
 pub mod resolve;
 pub mod scaffold;
 pub mod screens;
+pub mod script_step;
 pub mod sources;
 pub mod staging;
 pub mod studio;
@@ -75,6 +76,7 @@ pub use realrender::{
 	RealRenderImage, RealRenderJob, RealRenderKey, RealRenderTool, RenderRunner, RenderSpec,
 	RenderState, Runtime, ShellRunner,
 };
+pub use script_step::ScriptStep;
 pub use studio::{ChangeEvent, Studio};
 pub use tauri::{TauriImportResult, TauriSettingsChange, TauriView};
 pub use theme_edit::{

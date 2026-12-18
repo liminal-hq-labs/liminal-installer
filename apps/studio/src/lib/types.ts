@@ -23,6 +23,7 @@ export type { FlowRow } from '@liminal-hq/installer-protocol/generated/FlowRow';
 export type { FlowView } from '@liminal-hq/installer-protocol/generated/FlowView';
 export type { HistoryView } from '@liminal-hq/installer-protocol/generated/HistoryView';
 export type { HookInfo } from '@liminal-hq/installer-protocol/generated/HookInfo';
+export type { ScriptStep } from '@liminal-hq/installer-protocol/generated/ScriptStep';
 export type { HookRun } from '@liminal-hq/installer-protocol/generated/HookRun';
 export type { BindOrigin } from '@liminal-hq/installer-protocol/generated/BindOrigin';
 export type { NodeEdit } from '@liminal-hq/installer-protocol/generated/NodeEdit';

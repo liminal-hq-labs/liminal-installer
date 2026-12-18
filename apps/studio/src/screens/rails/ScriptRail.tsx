@@ -10,7 +10,6 @@ import { isStale } from '../../stores/script';
 import { RailNote } from '../../ui/LiveRail';
 import text from '../../ui/text.module.css';
 import { useRailPage, useRailTree } from '../../ui/useRailData';
-import { stepServedBy } from './pages';
 import { PagePicture } from './PagePicture';
 import styles from './Rails.module.css';
 import { pickTarget, TargetSelect } from './TargetSelect';
@@ -55,11 +54,19 @@ export function ScriptRail() {
 		studio.api,
 		summary.flows,
 		target,
-		scriptPath ? stepServedBy(scriptPath) : null,
+		scriptPath
+			? async () => {
+					const served = await studio.api.getScriptStep(scriptPath);
+					return served ? { flow: served.flow, step: served.step } : null;
+				}
+			: null,
 		scriptPath,
 		history,
 	);
 	const tree = useRailTree(studio.api, target, history);
+	const run = useScript((s) => s.testRun);
+	// What the last `detect` run set, so the page draws as it would with them.
+	const detected = run?.report?.tests.find((x) => x.hook === 'detect')?.fields;
 	if (!scriptPath) return <RailNote>{t('rail.script.none')}</RailNote>;
 	if (!info) return <RailNote>{t('rail.noTargets')}</RailNote>;
 	const added = (tree.data?.roots ?? []).flatMap((r) => r.entries.filter((e) => e.from_script));
@@ -76,6 +83,7 @@ export function ScriptRail() {
 							target={info}
 							summary={summary}
 							label={t('rail.script.pageLabel', { step: page.data.step.id })}
+							state={detected}
 						/>
 						<RailNote>
 							{t('rail.script.servedBy', { step: page.data.step.id, flow: page.data.flow })}

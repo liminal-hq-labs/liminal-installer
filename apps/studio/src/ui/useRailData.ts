@@ -59,6 +59,9 @@ export interface RailPage {
 	stage: Layout | null;
 }
 
+/** The flow's id and the step's id a rail draws, or null when no step qualifies. */
+export type RailPick = { flow: string; step: string } | null;
+
 /**
  * The page `pick` chooses among the project's flows, drawn as `target` would draw it: the layout and
  * stage come from the backend's `get_layout_choice`. `pick` returns the flow's id and the step's id
@@ -68,7 +71,7 @@ export function useRailPage(
 	api: Api,
 	flows: FlowInfo[],
 	target: string,
-	pick: ((flows: Flow[]) => { flow: string; step: string } | null) | null,
+	pick: ((flows: Flow[]) => RailPick | Promise<RailPick>) | null,
 	/** Names what `pick` looks for, so a different choice reads again. */
 	what: string,
 	key: unknown,
@@ -78,7 +81,7 @@ export function useRailPage(
 		ready
 			? async () => {
 					const read = await Promise.all(flows.map((f) => api.getFlow(f.id)));
-					const chosen = pick!(read.map((v) => v.flow));
+					const chosen = await pick!(read.map((v) => v.flow));
 					if (!chosen) return null;
 					const flow = read.find((v) => v.flow.id === chosen.flow)!.flow;
 					const step = flow.steps.find((s) => s.id === chosen.step)!;

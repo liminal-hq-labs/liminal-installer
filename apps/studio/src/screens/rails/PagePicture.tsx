@@ -17,11 +17,14 @@ export function PagePicture({
 	target,
 	summary,
 	label,
+	state,
 }: {
 	page: Loaded<RailPage | null>;
 	target: TargetInfo;
 	summary: ProjectSummary;
 	label: string;
+	/** The page's state, such as the fields a script's `detect` set. */
+	state?: Record<string, unknown>;
 }) {
 	const shown = page.data;
 	if (!shown) {
@@ -49,6 +52,7 @@ export function PagePicture({
 						vars: productVars(summary),
 						fit: 'contain',
 						badge: false,
+						...(state ? { state } : {}),
 					}}
 				/>
 			</div>

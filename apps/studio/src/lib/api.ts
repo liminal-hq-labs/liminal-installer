@@ -52,6 +52,7 @@ import type {
 	Scenario,
 	ScriptDiagnostic,
 	ScriptReport,
+	ScriptStep,
 	TargetInfo,
 	TauriImportResult,
 	TauriSettingsChange,
@@ -450,6 +451,8 @@ export interface Api
 	listLayouts(flow?: string): Promise<LayoutEntry[]>;
 	/** The binds a node of `kind` can take, from the engine's own state names and the project's layouts. */
 	listBinds(kind: string): Promise<BindSuggestion[]>;
+	/** The step a script file serves, found from the steps' `on_enter` by the backend, or null when none does. */
+	getScriptStep(script: string): Promise<ScriptStep | null>;
 	/** The layout node schema from the backend: each kind, what it reads and what it accepts. Needs no open project. */
 	getNodeSchema(): Promise<NodeSchema>;
 	/** The project's pictures or text files below `installer/`, for a node's `source`. */
@@ -596,6 +599,7 @@ async function tauriApi(): Promise<Api> {
 		addPage: (request, label) => invoke('apply_template', { request, label }),
 		listLayouts: (flow) => invoke('list_layouts', { flow: flow ?? null }),
 		listBinds: (kind) => invoke('list_binds', { kind }),
+		getScriptStep: (script) => invoke('get_script_step', { script }),
 		getNodeSchema: () => invoke('get_node_schema'),
 		listPickableFiles: (kind) => invoke('list_pickable_files', { kind }),
 		listArtPresets: () => invoke('list_art_presets'),

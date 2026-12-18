@@ -271,6 +271,10 @@ pub struct HookRun {
 	pub summary: String,
 	/// What it listed: the fields it set, the problems it returned, the operations it added, the notes it showed.
 	pub lines: Vec<String>,
+	/// The page fields the hook set, with their values: what `detect` changed on the sample page. A page draws with them as its state.
+	#[serde(default, skip_serializing_if = "serde_json::Map::is_empty")]
+	#[ts(optional, type = "Record<string, unknown>")]
+	pub fields: serde_json::Map<String, serde_json::Value>,
 }
 
 /// A layout resolved for the terminal renderer: what a live terminal session draws.

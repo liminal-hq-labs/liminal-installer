@@ -312,6 +312,12 @@ export interface DemoThemes extends ThemesApi {
 	infos(): { id: string; name: string; renderers: string[] }[];
 }
 
+/** Every theme template lists these first, as the backend's `list_templates` does. */
+const IDENTITY: TemplateInfo['params'] = [
+	{ id: 'theme.id', label: 'Theme id', kind: 'text', multi: false, choices: [] },
+	{ id: 'theme.name', label: 'Theme name', kind: 'text', multi: false, choices: [] },
+];
+
 const TEMPLATES: TemplateInfo[] = [
 	{
 		kind: 'theme',
@@ -320,7 +326,7 @@ const TEMPLATES: TemplateInfo[] = [
 		name: 'Neutral',
 		description: 'The plain look every renderer ships with.',
 		renderers: ['canvas', 'web', 'tui'],
-		params: [],
+		params: [...IDENTITY],
 	},
 	{
 		kind: 'theme',
@@ -329,7 +335,7 @@ const TEMPLATES: TemplateInfo[] = [
 		name: 'Classic wizard',
 		description: 'The Windows 95 setup look, with a side picture.',
 		renderers: ['win16', 'win32-classic'],
-		params: [],
+		params: [...IDENTITY],
 	},
 	{
 		kind: 'theme',
@@ -338,7 +344,7 @@ const TEMPLATES: TemplateInfo[] = [
 		name: 'DOS blue',
 		description: 'VGA text on a blue backdrop.',
 		renderers: ['tui-retro'],
-		params: [],
+		params: [...IDENTITY],
 	},
 ];
 

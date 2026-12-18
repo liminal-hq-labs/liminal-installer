@@ -21,6 +21,7 @@ import {
 	selectableItems,
 	type ActionId,
 	type MenuState,
+	isNativeReloadKey,
 } from './menuModel';
 
 const open: MenuState = { ...initialMenuState, hasProject: true };
@@ -249,5 +250,22 @@ describe('menu icons', () => {
 			.flatMap((m) => (m.type === 'submenu' ? m.items : []))
 			.find((m) => m.type === 'submenu' && m.id === 'menu:recent');
 		expect(recent && 'icon' in recent ? recent.icon : null).toBeTruthy();
+	});
+});
+
+describe('native reload keys', () => {
+	const key = (k: string, ctrlKey = false) => ({
+		key: k,
+		ctrlKey,
+		metaKey: false,
+		shiftKey: false,
+		altKey: false,
+	});
+	it('knows the keys a web view reloads on', () => {
+		expect(isNativeReloadKey(key('F5'))).toBe(true);
+		expect(isNativeReloadKey(key('r', true))).toBe(true);
+		expect(isNativeReloadKey(key('R', true))).toBe(true);
+		expect(isNativeReloadKey(key('r'))).toBe(false);
+		expect(isNativeReloadKey(key('s', true))).toBe(false);
 	});
 });

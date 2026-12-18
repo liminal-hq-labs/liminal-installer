@@ -118,6 +118,15 @@ interface Entry extends HistoryEntry {
 	after: string | undefined;
 }
 
+/** The fields a demo `detect` sets: `page.fields.name = 'text'` and `page.fields.name = 5` lines. */
+function demoDetectFields(source: string): Record<string, unknown> {
+	const fields: Record<string, unknown> = {};
+	for (const m of source.matchAll(/page\.fields\.(\w+)\s*=\s*(?:'([^']*)'|(\d+))/g)) {
+		fields[m[1]!] = m[2] ?? Number(m[3]);
+	}
+	return fields;
+}
+
 export function demoApi(): Api {
 	const flows = new Map<string, Flow>(
 		byName('/flows/').map(([k, v]) => [stem(k), JSON.parse(v) as Flow]),
@@ -326,6 +335,8 @@ export function demoApi(): Api {
 				ok: true,
 				summary: 'ok (demo run)',
 				lines: target ? [`sample: ${target}`] : [],
+				// The demo reads plain `page.fields.name = 'text'` or number assignments; Rust runs the script.
+				...(h.name === 'detect' ? { fields: demoDetectFields(source) } : {}),
 			})),
 		};
 	};
@@ -336,6 +347,16 @@ export function demoApi(): Api {
 		listTargets: async () => targets(),
 		listLayouts: async (flow) => demoListLayouts(layouts, flows, flow),
 		listBinds: async (kind) => demoListBinds(layouts, kind),
+		// The demo reads the flows it holds, as the backend reads the project's.
+		getScriptStep: async (script) => {
+			for (const [flowId, flow] of flows) {
+				for (const step of flow.steps) {
+					const [file = '', hook = ''] = (step.on_enter ?? '').split('#');
+					if (file === script) return { flow: flowId, step: step.id, hook };
+				}
+			}
+			return null;
+		},
 		// The demo has no backend, so it serves the schema the bindings test generates from Rust.
 		getNodeSchema: async () => NODE_SCHEMA,
 		listPickableFiles: async (kind) => demoPickableFiles(kind),

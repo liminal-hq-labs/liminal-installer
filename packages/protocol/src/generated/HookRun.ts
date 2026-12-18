@@ -11,4 +11,8 @@ summary: string,
 /**
  * What it listed: the fields it set, the problems it returned, the operations it added, the notes it showed.
  */
-lines: Array<string>, };
+lines: Array<string>, 
+/**
+ * The page fields the hook set, with their values: what `detect` changed on the sample page. A page draws with them as its state.
+ */
+fields?: Record<string, unknown>, };

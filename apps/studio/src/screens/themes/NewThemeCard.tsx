@@ -15,6 +15,9 @@ import styles from '../ThemesScreen.module.css';
 
 const NO_TARGET = '';
 const WHOLE_PROJECT = 'project';
+/** The two parameters every theme template carries; the backend lists them with the template's own. */
+const ID_PARAM = 'theme.id';
+const NAME_PARAM = 'theme.name';
 
 /** The value a parameter starts with: the template's own default, else empty. */
 const initial = (param: TemplateParam): TemplateValue =>
@@ -75,6 +78,65 @@ function ParamField({
 	);
 }
 
+/** The theme's id: the template's `theme.id` parameter, or the built-in field when the template lists none. */
+function IdField({
+	inputId,
+	label,
+	value,
+	onChange,
+}: {
+	inputId: string;
+	label: string;
+	value: string;
+	onChange(next: string): void;
+}) {
+	return (
+		<div className={media.fieldBlock}>
+			<label htmlFor={inputId}>{label}</label>
+			<input
+				id={inputId}
+				type="text"
+				className={cx(media.input, text.mono)}
+				spellCheck={false}
+				autoComplete="off"
+				value={value}
+				onChange={(e) => onChange(e.target.value)}
+			/>
+			<p className={cx(text.small, text.muted)}>{t('themes.new.idHelp')}</p>
+		</div>
+	);
+}
+
+/** The theme's name: the template's `theme.name` parameter, or the built-in field. It shows the id until a name is typed. */
+function NameField({
+	inputId,
+	label,
+	value,
+	placeholder,
+	onChange,
+}: {
+	inputId: string;
+	label: string;
+	value: string;
+	placeholder: string;
+	onChange(next: string): void;
+}) {
+	return (
+		<div className={media.fieldBlock}>
+			<label htmlFor={inputId}>{label}</label>
+			<input
+				id={inputId}
+				type="text"
+				className={media.input}
+				autoComplete="off"
+				value={value}
+				placeholder={placeholder}
+				onChange={(e) => onChange(e.target.value)}
+			/>
+		</div>
+	);
+}
+
 export function NewThemeCard() {
 	const studio = useStudio();
 	const templates = useThemes((s) => s.templates);
@@ -87,6 +149,8 @@ export function NewThemeCard() {
 	const [params, setParams] = useState<Record<string, TemplateValue>>({});
 	const chosen = templates.find((x) => x.id === template);
 	const value = (param: TemplateParam) => params[param.id] ?? initial(param);
+	const has = (key: string) => chosen?.params.some((p) => p.id === key) ?? false;
+	const own = (chosen?.params ?? []).filter((p) => p.id !== ID_PARAM && p.id !== NAME_PARAM);
 
 	const create = () =>
 		void studio.run(async () => {
@@ -94,7 +158,7 @@ export function NewThemeCard() {
 				template,
 				id: id.trim(),
 				...(name.trim() ? { name: name.trim() } : {}),
-				params: Object.fromEntries((chosen?.params ?? []).map((p) => [p.id, value(p)])),
+				params: Object.fromEntries(own.map((p) => [p.id, value(p)])),
 				...(useFor ? { use_for: useFor } : {}),
 			});
 			if (ok) studio.toasts.show(t('themes.new.done', { id: id.trim() }), false, 3000);
@@ -132,39 +196,50 @@ export function NewThemeCard() {
 						</select>
 						{chosen ? <p className={cx(text.small, text.muted)}>{chosen.description}</p> : null}
 					</div>
-					<div className={media.fieldBlock}>
-						<label htmlFor="new-theme-id">{t('themes.new.id')}</label>
-						<input
-							id="new-theme-id"
-							type="text"
-							className={cx(media.input, text.mono)}
-							spellCheck={false}
-							autoComplete="off"
+					{has(ID_PARAM) ? null : (
+						<IdField
+							inputId="new-theme-id"
+							label={t('themes.new.id')}
 							value={id}
-							onChange={(e) => setId(e.target.value)}
+							onChange={setId}
 						/>
-						<p className={cx(text.small, text.muted)}>{t('themes.new.idHelp')}</p>
-					</div>
-					<div className={media.fieldBlock}>
-						<label htmlFor="new-theme-name">{t('themes.new.name')}</label>
-						<input
-							id="new-theme-name"
-							type="text"
-							className={media.input}
-							autoComplete="off"
+					)}
+					{has(NAME_PARAM) ? null : (
+						<NameField
+							inputId="new-theme-name"
+							label={t('themes.new.name')}
 							value={name}
 							placeholder={id}
-							onChange={(e) => setName(e.target.value)}
+							onChange={setName}
 						/>
-					</div>
-					{(chosen?.params ?? []).map((param) => (
-						<ParamField
-							key={param.id}
-							param={param}
-							value={value(param)}
-							onChange={(next) => setParams({ ...params, [param.id]: next })}
-						/>
-					))}
+					)}
+					{(chosen?.params ?? []).map((param) =>
+						param.id === ID_PARAM ? (
+							<IdField
+								key={param.id}
+								inputId={`new-theme-param-${param.id}`}
+								label={param.label}
+								value={id}
+								onChange={setId}
+							/>
+						) : param.id === NAME_PARAM ? (
+							<NameField
+								key={param.id}
+								inputId={`new-theme-param-${param.id}`}
+								label={param.label}
+								value={name}
+								placeholder={id}
+								onChange={setName}
+							/>
+						) : (
+							<ParamField
+								key={param.id}
+								param={param}
+								value={value(param)}
+								onChange={(next) => setParams({ ...params, [param.id]: next })}
+							/>
+						),
+					)}
 					<div className={media.fieldBlock}>
 						<label htmlFor="new-theme-use">{t('themes.new.useFor')}</label>
 						<select
