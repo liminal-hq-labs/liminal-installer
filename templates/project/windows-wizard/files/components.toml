@@ -1,0 +1,13 @@
+# What gets installed. Names are 8.3 so the same files work for Windows 3.1.
+
+[[component]]
+id       = "app"
+name     = "{{product.name}}"
+required = true
+files    = [{ from = "dist/{target}/APP.EXE", to = "{install}/" }]
+shortcut = [{ name = "{{product.name}}", target = "{install}/APP.EXE", in = "start_menu" }]
+
+[[component]]
+id    = "docs"
+name  = "Documentation"
+files = [{ from = "dist/docs/README.TXT", to = "{install}/" }]

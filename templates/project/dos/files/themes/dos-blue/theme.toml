@@ -1,0 +1,7 @@
+# The DOS look: text mode on a blue backdrop.
+
+[theme]
+id        = "dos-blue"
+name      = "DOS blue"
+renderers = ["tui-retro"]
+fallback  = "plain"

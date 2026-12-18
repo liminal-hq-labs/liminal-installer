@@ -1,0 +1,5 @@
+{
+	"flow": "install",
+	"step": "welcome",
+	"target": "linux-x86_64"
+}

@@ -1,0 +1,134 @@
+{
+	"$schema": "https://liminal-hq.github.io/installer/schema/layout.json",
+	"version": 1,
+	"id": "welcome",
+	"root": {
+		"kind": "dialog",
+		"props": {
+			"title": "Welcome",
+			"label": "Welcome",
+			"style": "win32-classic",
+			"width": 64
+		},
+		"children": [
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "column",
+					"gap": 0,
+					"region": "side"
+				},
+				"children": [
+					{
+						"kind": "image",
+						"props": {
+							"label": "Product",
+							"alt": "The product's picture",
+							"art": {
+								"width": 10,
+								"height": 20,
+								"scale": 8,
+								"rects": [
+									[
+										0,
+										0,
+										10,
+										20,
+										"#808080"
+									],
+									[
+										1,
+										1,
+										8,
+										18,
+										"#c0c0c0"
+									],
+									[
+										2,
+										2,
+										6,
+										1,
+										"#ffffff"
+									],
+									[
+										3,
+										8,
+										4,
+										4,
+										"#000080"
+									]
+								]
+							},
+							"panel": "#008080",
+							"ground": "#004040"
+						}
+					}
+				]
+			},
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "column",
+					"gap": 1
+				},
+				"children": [
+					{
+						"kind": "text",
+						"props": {
+							"text": "Welcome to the {product.name} Setup program. This program will install the game on your computer.",
+							"role": "body"
+						}
+					},
+					{
+						"kind": "text",
+						"props": {
+							"text": "It is strongly recommended that you exit all other programs before running this Setup program.",
+							"role": "body"
+						}
+					},
+					{
+						"kind": "text",
+						"props": {
+							"text": "Click Cancel to quit Setup and close any programs you have running. Click Next to continue with the Setup program.",
+							"role": "body"
+						}
+					},
+					{
+						"kind": "text",
+						"props": {
+							"text": "Version {product.version} · {target.id}",
+							"role": "caption"
+						}
+					}
+				]
+			},
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "row",
+					"gap": 1,
+					"align": "end",
+					"region": "footer"
+				},
+				"children": [
+					{
+						"kind": "button",
+						"props": {
+							"label": "Next",
+							"action": "next",
+							"default": true,
+							"hotkey": "N"
+						}
+					},
+					{
+						"kind": "button",
+						"props": {
+							"label": "Cancel",
+							"action": "cancel"
+						}
+					}
+				]
+			}
+		]
+	}
+}

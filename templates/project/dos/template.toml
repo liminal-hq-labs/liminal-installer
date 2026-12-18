@@ -1,0 +1,21 @@
+# The dos project template.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+[template]
+format      = 1
+kind        = "project"
+id          = "dos"
+version     = 1
+name        = "DOS"
+description = "A blue text-mode setup for DOS, with optional Windows 3.1 and Windows targets"
+renderers   = ["tui-retro", "win16", "win32-classic"]
+
+[[param]]
+id      = "targets"
+label   = "Targets"
+kind    = "choice"
+multi   = true
+choices = ["dos-x86", "win16-x86", "windows-x86"]
+default = ["dos-x86"]

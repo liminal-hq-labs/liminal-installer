@@ -1,0 +1,23 @@
+{
+	"$schema": "https://liminal-hq.github.io/installer/schema/layout.json",
+	"version": 1,
+	"id": "stage",
+	"root": {
+		"kind": "backdrop",
+		"props": {
+			"style": "win11",
+			"title": "{product.name}",
+			"subtitle": "Setup",
+			"credit": "Setup powered by Liminal Installer",
+			"label": "{product.name} setup"
+		},
+		"children": [
+			{
+				"kind": "slot",
+				"props": {
+					"label": "Page"
+				}
+			}
+		]
+	}
+}

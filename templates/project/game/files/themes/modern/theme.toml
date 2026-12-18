@@ -1,0 +1,7 @@
+# The Modern look: a Fluent window, light and dark.
+
+[theme]
+id        = "modern"
+name      = "Modern"
+renderers = ["web", "canvas"]
+fallback  = "plain"

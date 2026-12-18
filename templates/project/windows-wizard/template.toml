@@ -1,0 +1,21 @@
+# The windows-wizard project template.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+[template]
+format      = 1
+kind        = "project"
+id          = "windows-wizard"
+version     = 1
+name        = "Windows wizard"
+description = "A classic Windows setup wizard with a picture down the left side"
+renderers   = ["win32-classic", "win16"]
+
+[[param]]
+id      = "targets"
+label   = "Targets"
+kind    = "choice"
+multi   = true
+choices = ["windows-x86", "win16-x86"]
+default = ["windows-x86"]

@@ -1,0 +1,5 @@
+{
+	"flow": "install",
+	"step": "welcome",
+	"target": "dos-x86"
+}

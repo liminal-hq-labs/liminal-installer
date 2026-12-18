@@ -1,0 +1,12 @@
+# The Windows look: the classic setup dialogs.
+
+[theme]
+id        = "classic-wizard"
+name      = "Classic wizard"
+renderers = ["win16", "win32-classic", "tui"]
+fallback  = "plain"
+
+# A music slot, left empty. Put a tracker module in assets/ and name it here, for example:
+#
+# [audio]
+# music = "assets/theme.mod"

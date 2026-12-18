@@ -1,0 +1,40 @@
+# The product, its targets and signing.
+
+[product]
+id        = "{{product.id}}"
+name      = "{{product.name}}"
+publisher = "{{product.publisher}}"
+version   = { from = "git-tag" }
+licence   = "LICENCE.TXT"
+
+[defaults]
+scope = "user"
+theme = "classic-wizard"
+
+# template: when targets has "dos-x86"
+[[target]]
+id       = "dos-x86"
+renderer = "tui-retro"
+theme    = "dos-blue"
+outputs  = ["floppy-1440", "zip"]
+
+# template: when targets has "win16-x86"
+[[target]]
+id       = "win16-x86"
+renderer = "win16"
+theme    = "classic-wizard"
+outputs  = ["floppy-1440"]
+
+# template: when targets has "windows-x86"
+[[target]]
+id       = "windows-x86"
+renderer = "win32-classic"
+theme    = "classic-wizard"
+outputs  = ["floppy-1440", "zip"]
+
+# template: when targets has "web"
+[[target]]
+id       = "windows-x86_64"
+renderer = "web"
+theme    = "modern"
+outputs  = ["web"]

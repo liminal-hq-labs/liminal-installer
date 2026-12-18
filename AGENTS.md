@@ -149,7 +149,7 @@ crates/        li-model, li-engine, li-script, li-render-tui, li-pack, li-packag
 apps/studio/   the Studio: index.html, vite.config.ts, src/ (React) and src-tauri/ (the desktop shell)
 apps/runner/   the web runner (`liminal-runner`): the same layout, a window over the real flow; see docs/web-runner.md
 packages/      renderer/ (`@liminal-hq/installer-renderer`, the shared React renderer), chrome/ (`@liminal-hq/studio-chrome`, vendored, see its PROVENANCE.md) and protocol/ (`@liminal-hq/installer-protocol`: ts-rs bindings, generated, committed)
-templates/     bundled templates (`project/neutral` is the plain scaffold), embedded in `li-template`; see docs/templates.md
+templates/     bundled templates (`project/neutral` is the plain scaffold; `windows-wizard`, `dos`, `game` and `tauri-app` are the starters), embedded in `li-template`; see docs/templates.md
 examples/      lt-fizz, planboard, neutral and tauri-notes projects
 retro/win16/   the Windows 3.1 runtime in Rust for a 16-bit code segment (own Cargo workspace), its NE packer and tests
 win32/         the Win32 runtime for Windows 95 and later: `setup` (`SETUP.EXE`), the Pentium target spec, the executable checks and the Wine run; its own Cargo workspace

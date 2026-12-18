@@ -41,7 +41,7 @@ installer/
 	feed/channels.toml    where releases are announced
 ```
 
-A new project starts from a **template**: a folder with a `template.toml` (kind `project`, `page` or `theme`, id, `format`, `version`, typed parameters) and the files it writes, with `{{param}}` filled in text files and `# template: when` blocks for choices. The bundled `neutral` project template is the scaffold above with one Linux target, the `neutral` theme and an install flow, and `liminst init` with no template writes it. The format is in [docs/templates.md](docs/templates.md) (D138, D139).
+A new project starts from a **template**: a folder with a `template.toml` (kind `project`, `page` or `theme`, id, `format`, `version`, typed parameters) and the files it writes, with `{{param}}` filled in text files and `# template: when` blocks for choices. The bundled `neutral` project template is the scaffold above with one Linux target, the `neutral` theme and an install flow, and `liminst init` with no template writes it. Four more start a project in a look: `windows-wizard` (a Windows 95 wizard with a side picture; Windows 3.1 optional), `dos` (blue text mode; Windows 3.1 and Windows optional), `game` (a retro game box with a sound-card page and a launch flow; web optional) and `tauri-app` (a canvas installer for a Tauri app on Linux, macOS and Windows). The format is in [docs/templates.md](docs/templates.md) (D138, D139, D140).
 
 ## 3 · installer.toml
 
