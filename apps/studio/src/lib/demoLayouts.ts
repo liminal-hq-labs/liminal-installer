@@ -3,7 +3,16 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-import type { BindSuggestion, Flow, Layout, LayoutEntry, LayoutNode } from './types';
+import type {
+	BindSuggestion,
+	Flow,
+	Layout,
+	LayoutEntry,
+	LayoutNode,
+	NodeEdit,
+	NodeSchema,
+	Placement,
+} from './types';
 
 /** The layout names a flow shows, in the order a run first reaches them. */
 function flowLayoutNames(flow: Flow): string[] {
@@ -122,4 +131,100 @@ export function demoListBinds(layouts: Map<string, Layout>, kind: string): BindS
 					});
 		}
 	return out;
+}
+
+// The browser demo's stand-in for the Rust `move_node` and `insert_node`: the same rules, read from the node schema, with the
+// same reasons. The desktop Studio never runs this; it calls the backend commands.
+
+const refusal = (message: string) => Object.assign(new Error(message), { kind: 'invalid_input' });
+const nodeAt = (root: LayoutNode, path: number[]): LayoutNode | undefined =>
+	path.reduce<LayoutNode | undefined>((n, i) => n?.children?.[i], root);
+const accepts = (schema: NodeSchema, parent: string, child: string) =>
+	schema.kinds.find((k) => k.kind === parent)?.accepts.includes(child) ?? false;
+
+function demoDestination(
+	schema: NodeSchema,
+	root: LayoutNode,
+	target: number[],
+	placement: Placement,
+	kinds: string[],
+): { parent: number[]; index: number } {
+	const node = nodeAt(root, target);
+	if (!node) throw refusal('node not found');
+	let how = placement;
+	if (how === 'auto')
+		how =
+			kinds.every((k) => accepts(schema, node.kind, k)) || target.length === 0 ? 'inside' : 'after';
+	let parent = target;
+	let index = node.children?.length ?? 0;
+	if (how !== 'inside') {
+		if (target.length === 0)
+			throw refusal(`Nothing goes beside the root ${node.kind}: drop it inside instead.`);
+		parent = target.slice(0, -1);
+		index = target[target.length - 1]! + (how === 'before' ? 0 : 1);
+	}
+	const owner = nodeAt(root, parent)!;
+	for (const kind of kinds) {
+		if (accepts(schema, owner.kind, kind)) continue;
+		const container = (schema.kinds.find((k) => k.kind === owner.kind)?.accepts.length ?? 0) > 0;
+		throw refusal(
+			container
+				? `A ${owner.kind} does not take a ${kind} as a child.`
+				: `A ${owner.kind} holds no children, so a ${kind} cannot go inside it.`,
+		);
+	}
+	return { parent, index };
+}
+
+export function demoMoveNode(
+	schema: NodeSchema,
+	layout: Layout,
+	path: number[],
+	target: number[],
+	placement: Placement,
+): NodeEdit {
+	if (path.length === 0) throw refusal('The root cannot be moved.');
+	const node = nodeAt(layout.root, path);
+	if (!node) throw refusal('node not found');
+	if (target.length >= path.length && path.every((v, i) => target[i] === v))
+		throw refusal(`A ${node.kind} cannot go into itself.`);
+	let { parent, index } = demoDestination(schema, layout.root, target, placement, [node.kind]);
+	const fromParent = path.slice(0, -1);
+	const from = path[path.length - 1]!;
+	if (parent.length === fromParent.length && parent.every((v, i) => v === fromParent[i])) {
+		if (index > from) index -= 1;
+	} else if (
+		parent.length > fromParent.length &&
+		fromParent.every((v, i) => parent[i] === v) &&
+		parent[fromParent.length]! > from
+	) {
+		parent = parent.map((v, i) => (i === fromParent.length ? v - 1 : v));
+	}
+	const out = structuredClone(layout);
+	const owner = nodeAt(out.root, fromParent)!;
+	const [moved] = owner.children!.splice(from, 1);
+	if (owner.children!.length === 0) delete owner.children;
+	const into = nodeAt(out.root, parent)!;
+	(into.children ??= []).splice(index, 0, moved!);
+	return { layout: out, path: [...parent, index] };
+}
+
+export function demoInsertNode(
+	schema: NodeSchema,
+	layout: Layout,
+	target: number[],
+	placement: Placement,
+	nodes: LayoutNode[],
+): NodeEdit {
+	if (nodes.length === 0) throw refusal('there is nothing to insert');
+	const { parent, index } = demoDestination(
+		schema,
+		layout.root,
+		target,
+		placement,
+		nodes.map((n) => n.kind),
+	);
+	const out = structuredClone(layout);
+	(nodeAt(out.root, parent)!.children ??= []).splice(index, 0, ...structuredClone(nodes));
+	return { layout: out, path: [...parent, index] };
 }

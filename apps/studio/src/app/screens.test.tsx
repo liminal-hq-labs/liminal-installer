@@ -120,6 +120,16 @@ function fake() {
 			saved.layout.push(label);
 			return next;
 		},
+		insertNode: async (
+			_id: string,
+			_target: number[],
+			_place: string,
+			_nodes: unknown,
+			label: string,
+		) => {
+			saved.layout.push(label);
+			return { layout, path: [4] };
+		},
 		readScript: async () => '',
 		writeScript: async () => undefined,
 		testScript: async () => ({}),
@@ -233,9 +243,11 @@ describe('the Layouts screen', () => {
 		await go('layouts');
 		expect(root.querySelector('[role="tree"]')?.textContent).toContain('window · Welcome');
 		// The project's only target is a `tui` one, so that is what the preview starts as.
-		expect(root.querySelector('[data-look]')?.getAttribute('data-look')).toBe('dos');
+		expect(
+			root.querySelector('[aria-label="Live preview"] [data-look]')?.getAttribute('data-look'),
+		).toBe('dos');
 		await act(async () => {
-			[...root.querySelectorAll('button')].find((b) => b.textContent === 'Add child')!.click();
+			root.querySelector<HTMLElement>('[data-testid="insert-text"]')!.click();
 		});
 		expect(saved.layout.at(-1)).toBe('Add text to welcome');
 	});

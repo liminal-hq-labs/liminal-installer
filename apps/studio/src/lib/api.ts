@@ -20,7 +20,9 @@ import type {
 	PlaceholderInfo,
 	PropCheck,
 	Swatch,
+	NodeEdit,
 	NodeSchema,
+	Placement,
 	ChangeEvent,
 	ErrorKind,
 	Flow,
@@ -30,6 +32,7 @@ import type {
 	HistoryView,
 	InstallTree,
 	Layout,
+	LayoutNode,
 	LayoutChoice,
 	LayoutEntry,
 	MediaEdit,
@@ -448,6 +451,25 @@ export interface Api extends TuiApi, MediaApi, FlowEditApi, ThemesApi, LookApi, 
 	checkProp(kind: string, name: string, value: unknown, renderer?: string): Promise<PropCheck>;
 	getLayout(id: string, renderer?: string): Promise<Layout>;
 	setLayout(id: string, layout: Layout, label: string): Promise<Layout>;
+	/**
+	 * Moves the node at `path` of layout `id` to `target` by `placement`, as one undo entry. The backend checks the
+	 * drop against the node schema and refuses with a reason (`{ kind, message }`), changing nothing.
+	 */
+	moveNode(
+		id: string,
+		path: number[],
+		target: number[],
+		placement: Placement,
+		label: string,
+	): Promise<NodeEdit>;
+	/** Inserts `nodes` at `target` by `placement` (`auto`: inside when the target takes them, else after), checked and recorded like `moveNode`. */
+	insertNode(
+		id: string,
+		target: number[],
+		placement: Placement,
+		nodes: LayoutNode[],
+		label: string,
+	): Promise<NodeEdit>;
 	readScript(path: string): Promise<string>;
 	writeScript(path: string, source: string, label: string): Promise<void>;
 	/** Runs the script's hooks against a sample; `target` (`os-arch:renderer`) builds the sample from that target. */
@@ -568,6 +590,10 @@ async function tauriApi(): Promise<Api> {
 			invoke('check_prop', { kind, name, value, renderer: renderer ?? null }),
 		getLayout: (id, renderer) => invoke('get_layout', { id, renderer: renderer ?? null }),
 		setLayout: (id, layout, label) => invoke('set_layout', { id, layout, label }),
+		moveNode: (id, path, target, placement, label) =>
+			invoke('move_node', { id, path, target, placement, label }),
+		insertNode: (id, target, placement, nodes, label) =>
+			invoke('insert_node', { id, target, placement, nodes, label }),
 		readScript: (path) => invoke('read_script', { path }),
 		writeScript: (path, source, label) => invoke('write_script', { path, source, label }),
 		testScript: (path, source, target) =>

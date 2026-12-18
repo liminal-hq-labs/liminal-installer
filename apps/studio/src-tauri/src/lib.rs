@@ -90,10 +90,7 @@ fn list_binds(state: State<AppState>, kind: String) -> Res<Vec<li_studio::BindSu
 }
 
 #[tauri::command]
-fn list_pickable_files(
-	state: State<AppState>,
-	kind: String,
-) -> Res<Vec<li_studio::PickableFile>> {
+fn list_pickable_files(state: State<AppState>, kind: String) -> Res<Vec<li_studio::PickableFile>> {
 	state.studio.list_pickable_files(&kind)
 }
 
@@ -180,6 +177,35 @@ fn get_layout(state: State<AppState>, id: String, renderer: Option<String>) -> R
 #[tauri::command]
 fn set_layout(state: State<AppState>, id: String, layout: Layout, label: String) -> Res<Layout> {
 	state.studio.set_layout(&id, layout, &label, Source::Ui)
+}
+
+// Moving and inserting layout nodes: the schema's rules and one undo entry per gesture.
+#[tauri::command]
+fn move_node(
+	state: State<AppState>,
+	id: String,
+	path: Vec<usize>,
+	target: Vec<usize>,
+	placement: li_studio::Placement,
+	label: String,
+) -> Res<li_studio::NodeEdit> {
+	state
+		.studio
+		.move_node(&id, &path, &target, placement, &label, Source::Ui)
+}
+
+#[tauri::command]
+fn insert_node(
+	state: State<AppState>,
+	id: String,
+	target: Vec<usize>,
+	placement: li_studio::Placement,
+	nodes: Vec<li_model::Node>,
+	label: String,
+) -> Res<li_studio::NodeEdit> {
+	state
+		.studio
+		.insert_node(&id, &target, placement, nodes, &label, Source::Ui)
 }
 
 #[tauri::command]
@@ -1005,6 +1031,8 @@ pub fn run() {
 			get_layout,
 			get_layout_choice,
 			set_layout,
+			move_node,
+			insert_node,
 			read_script,
 			write_script,
 			test_script,

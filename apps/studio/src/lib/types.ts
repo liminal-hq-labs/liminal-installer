@@ -25,6 +25,8 @@ export type { HistoryView } from '@liminal-hq/installer-protocol/generated/Histo
 export type { HookInfo } from '@liminal-hq/installer-protocol/generated/HookInfo';
 export type { HookRun } from '@liminal-hq/installer-protocol/generated/HookRun';
 export type { BindOrigin } from '@liminal-hq/installer-protocol/generated/BindOrigin';
+export type { NodeEdit } from '@liminal-hq/installer-protocol/generated/NodeEdit';
+export type { Placement } from '@liminal-hq/installer-protocol/generated/Placement';
 export type { NodeSchema } from '@liminal-hq/installer-protocol/generated/NodeSchema';
 export type { NodeKindSpec } from '@liminal-hq/installer-protocol/generated/NodeKindSpec';
 export type { PropSpec } from '@liminal-hq/installer-protocol/generated/PropSpec';

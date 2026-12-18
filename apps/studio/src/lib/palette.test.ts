@@ -5,7 +5,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { NODE_KINDS, insertNodes } from './layoutEdit';
+import { NODE_KINDS } from './layoutEdit';
 import {
 	GROUPS,
 	PALETTE,
@@ -17,7 +17,6 @@ import {
 	paletteItem,
 } from './palette';
 import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
-import type { Layout } from './types';
 
 describe('the palette', () => {
 	it('offers every node kind of the spec', () => {
@@ -94,41 +93,13 @@ describe('the meters', () => {
 	});
 });
 
-describe('insertNodes', () => {
-	const layout: Layout = {
-		version: 1,
-		id: 'x',
-		root: {
-			kind: 'dialog',
-			children: [{ kind: 'text' }, { kind: 'stack', children: [{ kind: 'button' }] }],
-		},
-	};
-	it('goes inside a container and after anything else', () => {
-		const inside = insertNodes(layout, [1], [{ kind: 'text' }]);
-		expect(inside.path).toEqual([1, 1]);
-		expect(inside.layout.root.children![1]!.children).toHaveLength(2);
-		const after = insertNodes(layout, [0], [{ kind: 'meter' }, { kind: 'meter' }]);
-		expect(after.path).toEqual([1]);
-		expect(after.layout.root.children!.map((c) => c.kind)).toEqual([
-			'text',
-			'meter',
-			'meter',
-			'stack',
-		]);
-		expect(layout.root.children).toHaveLength(2);
-	});
-});
-
 describe('the node schema in the palette', () => {
-	it('names the same kinds as the editor and the same containers as insertion', () => {
+	it('names the same kinds as the editor and reads containers from what each accepts', () => {
 		expect(NODE_SCHEMA.kinds.map((k) => k.kind).sort()).toEqual([...NODE_KINDS].sort());
-		const layout: Layout = { version: 1, id: 'x', root: { kind: 'dialog' } };
-		for (const kind of NODE_KINDS) {
-			const withKid: Layout = { ...layout, root: { kind: 'dialog', children: [{ kind }] } };
-			const result = insertNodes(withKid, [0], [{ kind: 'text' }]);
-			const insideIt = (result.layout.root.children?.[0]?.children?.length ?? 0) === 1;
-			expect(insideIt, kind).toBe(isContainer(NODE_SCHEMA, kind));
-		}
+		for (const kind of NODE_KINDS)
+			expect(isContainer(NODE_SCHEMA, kind), kind).toBe(
+				kindSpec(NODE_SCHEMA, kind)!.accepts.length > 0,
+			);
 	});
 
 	it('accepts what the spec lets a container hold', () => {
