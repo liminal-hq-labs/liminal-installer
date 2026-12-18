@@ -542,6 +542,8 @@ export const enMessages = {
 	'dialog.unsaved.save': 'Save',
 	'dialog.unsaved.discard': 'Discard changes',
 	'dialog.unsaved.cancel': 'Cancel',
+	'chrome.quickActions': 'Quick actions',
+	'chrome.quickActionTip': '{label} ({shortcut})',
 	'chrome.restore': 'Restore',
 	'chrome.maximise': 'Maximise',
 	'chrome.minimise': 'Minimise',

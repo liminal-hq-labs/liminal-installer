@@ -149,6 +149,39 @@ export const ACTIONS: Record<ActionId, Action> = {
 	'help.about': { label: 'menu.about', icon: 'info', keys: ['F1'] },
 };
 
+/** The commands the title bar repeats as buttons, in order. Each is a command of the table above, so it enables and runs exactly as its menu item does. */
+export const QUICK_ACTIONS: readonly ActionId[] = [
+	'edit.undo',
+	'edit.redo',
+	'file.save',
+	'file.open',
+];
+
+export interface QuickAction {
+	id: ActionId;
+	icon: IconName;
+	/** The command's name without a trailing ellipsis. */
+	label: string;
+	/** The first key of the command, if it has one. */
+	shortcut?: string;
+	disabled: boolean;
+}
+
+/** The title bar's buttons from the command table: the label, key and enabled state come from the same entries the menus use. */
+export function quickActions(state: MenuState): QuickAction[] {
+	return QUICK_ACTIONS.map((id) => {
+		const action = ACTIONS[id];
+		const shortcut = action.keys?.[0];
+		return {
+			id,
+			icon: action.icon!,
+			label: t(action.label).replace(/[…]$/, ''),
+			...(shortcut ? { shortcut } : {}),
+			disabled: !isEnabled(id, state),
+		};
+	});
+}
+
 /** In a group, this stands for the submenu of recent projects. */
 export const RECENT = 'recent' as const;
 
