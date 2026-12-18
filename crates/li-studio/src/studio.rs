@@ -14,6 +14,7 @@ use crate::backend::{Preview, Problem, ScriptReport, StudioBackend};
 use crate::checks::{check_project, flow_problems};
 use crate::error::{ErrorKind, StudioError};
 use crate::history::{Change, Entry, EntrySummary, History, Source};
+use crate::layout_checks::check_layouts;
 use crate::project::{Doc, DocKey, Project};
 use crate::resolve::{merge_patch, node_at_mut, resolve_for_renderer};
 
@@ -527,7 +528,11 @@ impl Studio {
 	}
 
 	pub fn check_project(&self) -> Result<Vec<Problem>, StudioError> {
-		self.with_project(|p| Ok(self.backend.check(p)?))
+		self.with_project(|p| {
+			let mut out = self.backend.check(p)?;
+			out.extend(check_layouts(p));
+			Ok(out)
+		})
 	}
 
 	pub fn history(&self) -> HistoryView {
@@ -616,7 +621,11 @@ impl Studio {
 
 	/// Runs every check the Studio knows without the backend, for callers that have no engine.
 	pub fn local_check(&self) -> Result<Vec<Problem>, StudioError> {
-		self.with_project(|p| Ok(check_project(p)))
+		self.with_project(|p| {
+			let mut out = check_project(p);
+			out.extend(check_layouts(p));
+			Ok(out)
+		})
 	}
 }
 

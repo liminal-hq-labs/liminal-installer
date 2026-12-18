@@ -187,7 +187,7 @@ A node's `bind` names the state it reads and writes. The Studio suggests the val
 
 In the Studio's Layouts screen a theme's layouts are grouped under the theme and the project's shared layouts under their own heading, each in the order the open flow shows them from its start (layouts the flow does not show come last, marked), and the screen names the file of the open layout and the other groups that define the same id.
 
-Nodes read these properties, all optional. A renderer ignores any it does not know.
+Nodes read these properties, all optional. A renderer ignores any it does not know. `li-model` holds both tables as data (`node_schema()`: each kind, the properties it reads with their types and help, and the children a container accepts), the Studio's inspector and palette read it, and `check` in the Studio warns `unknown-property` for a property a node's kind does not read, such as `lable` for `label`.
 
 | Property | On | Meaning |
 |---|---|---|
