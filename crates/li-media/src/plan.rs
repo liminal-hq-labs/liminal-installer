@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::types::MediaKind;
-use crate::warning::MediaWarning;
+use crate::warning::{MediaWarning, MediaWarningCode};
 
 /// Which pack a file is stored in.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -196,6 +196,52 @@ pub struct ReadmePlan {
 	pub text: String,
 }
 
+/// How a medium stands against its disk, as the planner works it out. The Studio only draws it.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaFit {
+	/// Everything fits and the reserve is kept.
+	Fits,
+	/// Everything fits but less than the reserve would be free.
+	Tight,
+	/// The payload is larger than the disk.
+	DoesNotFit,
+	/// A program or file the sizes depend on is missing, so the sizes cannot be trusted. The codes
+	/// are in [`MediaPlan::fit_because`].
+	CannotPlan,
+}
+
+impl MediaFit {
+	/// The fit of a plan from its warnings: a missing program or file means no plan can be trusted,
+	/// then a payload over the disk, then a reserve that is not kept.
+	pub fn of(warnings: &[MediaWarning]) -> (MediaFit, Vec<MediaWarningCode>) {
+		let mut cannot: Vec<MediaWarningCode> = Vec::new();
+		for w in warnings {
+			let blocks = matches!(
+				w.code,
+				MediaWarningCode::RuntimeEstimated
+					| MediaWarningCode::RuntimeLacks
+					| MediaWarningCode::FileMissing
+			) && w.severity == crate::warning::MediaSeverity::Error;
+			if blocks && !cannot.contains(&w.code) {
+				cannot.push(w.code);
+			}
+		}
+		if !cannot.is_empty() {
+			return (MediaFit::CannotPlan, cannot);
+		}
+		let has = |code| warnings.iter().any(|w| w.code == code);
+		if has(MediaWarningCode::DoesNotFit) {
+			(MediaFit::DoesNotFit, vec![MediaWarningCode::DoesNotFit])
+		} else if has(MediaWarningCode::BelowReserve) {
+			(MediaFit::Tight, vec![MediaWarningCode::BelowReserve])
+		} else {
+			(MediaFit::Fits, Vec::new())
+		}
+	}
+}
+
 /// Everything the Media screen draws for one medium.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -226,6 +272,10 @@ pub struct MediaPlan {
 	pub components: Vec<ComponentSize>,
 	pub files: Vec<FileSize>,
 	pub warnings: Vec<MediaWarning>,
+	/// How the medium stands: `cannot_plan` when a program or file is missing, else by size.
+	pub fit: MediaFit,
+	/// The warning codes behind `fit`; empty when it fits.
+	pub fit_because: Vec<MediaWarningCode>,
 	pub readme: ReadmePlan,
 	/// The text of `AUTORUN.INF`, on a CD that has one.
 	#[serde(default, skip_serializing_if = "Option::is_none")]

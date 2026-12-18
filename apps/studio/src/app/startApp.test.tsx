@@ -192,7 +192,7 @@ async function boot(fake: Fake) {
 	};
 	const app: App = {
 		dispatch: (id) => settled(() => started.dispatch(id)),
-		openPath: (path) => settled(() => started.openPath(path)),
+		openPath: (path, options) => settled(() => started.openPath(path, options)),
 		importTauri: (config) => settled(() => started.importTauri(config)),
 		discard: () => void act(async () => started.discard()),
 	};
@@ -250,6 +250,19 @@ describe('opening another project', () => {
 			[],
 		);
 		expect(root.querySelector('[data-testid="status-path"]')?.textContent).toBe('/b');
+	});
+
+	it('stays on the page it was on, and a project just made lands on the Overview', async () => {
+		const fake = fakeApi();
+		const { app, root } = await boot(fake);
+		const page = () => root.querySelector('nav a[aria-current="page"]')?.textContent;
+		await app.openPath('/a');
+		await app.dispatch('view.layouts');
+		expect(page()).toBe('Layouts');
+		await app.openPath('/b');
+		expect(page()).toBe('Layouts');
+		await app.openPath('/a', { overview: true });
+		expect(page()).toBe('Overview');
 	});
 
 	it('shows a project that fails to open as a toast and keeps the one that was open', async () => {

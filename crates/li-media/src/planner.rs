@@ -31,7 +31,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use li_lpk::{CHUNK_HEADER_LEN, FOOTER_LEN, HEADER_LEN, entry_len};
 
 use crate::plan::{
-	ComponentSize, DiskEntry, EntryDest, EntryRole, FileSize, MediaPlan, MediaTargetPlan,
+	ComponentSize, DiskEntry, EntryDest, EntryRole, FileSize, MediaFit, MediaPlan, MediaTargetPlan,
 	PackEntryPlan, PackSummary, PackWhich, ReadmePlan, VolumePlan,
 };
 use crate::types::{CommonMode, MediaInfo, MediaKind, Overflow};
@@ -1055,6 +1055,7 @@ pub fn plan(input: &PlanInput) -> MediaPlan {
 		}
 	}
 
+	let (fit, fit_because) = MediaFit::of(&warnings);
 	MediaPlan {
 		media_id: info.id.clone(),
 		kind: info.kind,
@@ -1075,6 +1076,8 @@ pub fn plan(input: &PlanInput) -> MediaPlan {
 		components,
 		files,
 		warnings,
+		fit,
+		fit_because,
 		readme: current.readme.clone(),
 		autorun_text: current.autorun_text.clone(),
 	}
@@ -1311,6 +1314,37 @@ mod tests {
 		assert_eq!(w.severity, MediaSeverity::Error);
 		assert!(w.message.contains("COMMON.LPK"), "{}", w.message);
 		assert!(p.volumes.len() == 1);
+	}
+
+	#[test]
+	fn the_fit_is_the_planners_not_a_guess_from_severities() {
+		let mut input = two_targets();
+		let p = plan(&input);
+		assert_eq!(p.fit, MediaFit::Fits);
+		assert!(p.fit_because.is_empty());
+
+		// Under the reserve is tight, though the warning is an error.
+		input.info.reserve = p.free + 1;
+		let tight = plan(&input);
+		assert_eq!(tight.fit, MediaFit::Tight);
+		assert_eq!(tight.fit_because, vec![MediaWarningCode::BelowReserve]);
+
+		// Over the disk does not fit.
+		let mut big = two_targets();
+		big.contents[3] = content(&[32_780; 60], &[32_780; 60]);
+		let over = plan(&big);
+		assert_eq!(over.fit, MediaFit::DoesNotFit);
+
+		// A program that is not built cannot be planned, even with free space showing, and even
+		// when the rest is over the disk.
+		let mut missing = two_targets();
+		missing.targets[1].problem = Some("component `app`: no file matches `dist/x`".into());
+		let cannot = plan(&missing);
+		assert!(cannot.free > 0);
+		assert_eq!(cannot.fit, MediaFit::CannotPlan);
+		assert_eq!(cannot.fit_because, vec![MediaWarningCode::RuntimeEstimated]);
+		big.targets[1].problem = Some("no file matches".into());
+		assert_eq!(plan(&big).fit, MediaFit::CannotPlan);
 	}
 
 	#[test]

@@ -90,6 +90,7 @@ export function MediaScreen() {
 							onRemove={() => remove(current.id)}
 							onChange={(c) => change(current.id, c)}
 							onPickReadme={() => void studio.run(() => pickReadme(current.id))}
+							onOpenOverview={() => studio.go('project')}
 						/>
 					) : (
 						<p className={text.muted}>{t('media.detail.pick')}</p>

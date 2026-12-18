@@ -80,6 +80,7 @@ export type { FileSize } from '@liminal-hq/installer-protocol/generated/FileSize
 export type { MediaEdit } from '@liminal-hq/installer-protocol/generated/MediaEdit';
 export type { MediaInfo } from '@liminal-hq/installer-protocol/generated/MediaInfo';
 export type { MediaKind } from '@liminal-hq/installer-protocol/generated/MediaKind';
+export type { MediaFit } from '@liminal-hq/installer-protocol/generated/MediaFit';
 export type { MediaPlan } from '@liminal-hq/installer-protocol/generated/MediaPlan';
 export type { MediaSeverity } from '@liminal-hq/installer-protocol/generated/MediaSeverity';
 export type { MediaTarget } from '@liminal-hq/installer-protocol/generated/MediaTarget';

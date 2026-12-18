@@ -4,9 +4,9 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 import type { KeyboardEvent } from 'react';
-import { t, tn, type MessageId } from '../../i18n/messages';
-import { fitOf, formatBytes, type Fit } from '../../lib/media';
-import type { MediaInfo, MediaPlan } from '../../lib/types';
+import { t, tn } from '../../i18n/messages';
+import { fitMessage, formatBytes } from '../../lib/media';
+import type { MediaFit, MediaInfo, MediaPlan } from '../../lib/types';
 import { kindMessage } from '../../stores/media';
 import { cx } from '../../ui/cx';
 import text from '../../ui/text.module.css';
@@ -14,15 +14,11 @@ import ui from '../../ui/ui.module.css';
 import styles from '../MediaScreen.module.css';
 import { MediaGlyph } from './MediaGlyph';
 
-const FIT_MESSAGE: Record<Fit, MessageId> = {
-	ok: 'media.fit.ok',
-	warning: 'media.fit.warning',
-	error: 'media.fit.error',
-};
-const FIT_PILL: Record<Fit, string> = {
-	ok: ui.pillOk!,
-	warning: ui.pillWarning!,
-	error: ui.pillError!,
+const FIT_PILL: Record<MediaFit, string> = {
+	fits: ui.pillOk!,
+	tight: ui.pillWarning!,
+	does_not_fit: ui.pillError!,
+	cannot_plan: ui.pillError!,
 };
 
 export interface MediaListProps {
@@ -64,7 +60,6 @@ export function MediaList({ items, plans, selected, onSelect, onRemove }: MediaL
 		>
 			{items.map((m) => {
 				const plan = plans[m.id];
-				const fit = plan ? fitOf(plan) : 'ok';
 				const on = m.id === selected;
 				return (
 					<div
@@ -87,7 +82,9 @@ export function MediaList({ items, plans, selected, onSelect, onRemove }: MediaL
 							<span className={cx(text.small, text.muted)}>{t(kindMessage(m.kind))}</span>
 							{plan ? (
 								<span className={cx(text.small, text.muted)}>
-									{t('media.list.free', { free: formatBytes(plan.free) })}
+									{t(plan.fit === 'cannot_plan' ? 'media.list.freeWithout' : 'media.list.free', {
+										free: formatBytes(plan.free),
+									})}
 									{plan.volumes.length > 1
 										? ` · ${tn('media.list.disks', plan.volumes.length)}`
 										: ''}
@@ -99,7 +96,9 @@ export function MediaList({ items, plans, selected, onSelect, onRemove }: MediaL
 								</span>
 							) : null}
 						</span>
-						<span className={cx(ui.pill, FIT_PILL[fit])}>{t(FIT_MESSAGE[fit])}</span>
+						{plan ? (
+							<span className={cx(ui.pill, FIT_PILL[plan.fit])}>{t(fitMessage(plan))}</span>
+						) : null}
 					</div>
 				);
 			})}
