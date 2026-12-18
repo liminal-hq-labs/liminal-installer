@@ -33,5 +33,6 @@ ts = ["dep:ts-rs", "li-model/ts"]
 [dev-dependencies]
 assert_cmd.workspace = true
 li-pack.workspace = true
+li-runner.workspace = true
 predicates.workspace = true
 tempfile.workspace = true

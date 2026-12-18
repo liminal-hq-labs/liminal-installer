@@ -94,6 +94,55 @@ fn a_named_runner_is_carried_in_the_bundle() {
 }
 
 #[test]
+fn a_windows_web_target_with_a_runner_also_writes_the_one_file_setup() {
+	let tmp = tempfile::tempdir().unwrap();
+	let runner = tmp.path().join("my-runner");
+	std::fs::write(&runner, b"MZ not really a runner").unwrap();
+	let out = tmp.path().join("out");
+	let o = build(
+		"lt-fizz",
+		"windows-x86_64:web",
+		&out,
+		&["--web-runner", runner.to_str().unwrap()],
+	);
+	assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+	let setup = out.join("lt-fizz-1.0.0-setup.exe");
+	assert!(setup.is_file());
+	assert!(String::from_utf8_lossy(&o.stdout).contains("web-setup"));
+
+	let located = li_runner::appended::locate(&setup).expect("a trailer");
+	assert_eq!(located.offset, "MZ not really a runner".len() as u64);
+	let unpacked = tmp.path().join("unpacked");
+	li_runner::appended::unpack(&setup, located, &unpacked).unwrap();
+	assert_eq!(
+		std::fs::read(unpacked.join("payload.lip")).unwrap(),
+		std::fs::read(out.join("web/payload.lip")).unwrap()
+	);
+	assert_eq!(
+		std::fs::read(unpacked.join("manifest.json")).unwrap(),
+		std::fs::read(out.join("web/manifest.json")).unwrap()
+	);
+
+	// No runner, no setup; and another system gets no setup.
+	let bare = tmp.path().join("bare");
+	assert!(
+		build("lt-fizz", "windows-x86_64:web", &bare, &[])
+			.status
+			.success()
+	);
+	assert!(!bare.join("lt-fizz-1.0.0-setup.exe").exists());
+	let mac = tmp.path().join("mac");
+	let o = build(
+		"planboard",
+		"macos-aarch64:web",
+		&mac,
+		&["--web-runner", runner.to_str().unwrap()],
+	);
+	assert!(o.status.success());
+	assert!(!mac.join("planboard-1.0.0-setup.exe").exists());
+}
+
+#[test]
 fn the_bundled_payload_names_the_web_target() {
 	let tmp = tempfile::tempdir().unwrap();
 	let o = build("lt-fizz", "windows-x86_64:web", tmp.path(), &[]);

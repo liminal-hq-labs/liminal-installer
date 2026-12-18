@@ -128,3 +128,47 @@ jobs:
       - name: Run clippy
         working-directory: apps/runner/src-tauri
         run: cargo clippy --all-targets --locked -- -D warnings
+
+  # The runner built for Windows: `liminst build` appends a project to it for the one-file setup, and the release carries it.
+  windows-build:
+    name: Runner for Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned Rust toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Cache Rust build output
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/runner/src-tauri
+          shared-key: runner-windows
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+
+      - name: Build the runner
+        run: |
+          bun install --frozen-lockfile
+          bun run runner:build
+          mkdir dist
+          cp apps/runner/src-tauri/target/release/liminal-runner.exe dist/liminal-runner-windows-x86_64.exe
+
+      - name: Upload the runner
+        uses: actions/upload-artifact@v5
+        with:
+          name: runner-windows-x86_64
+          path: dist/liminal-runner-windows-x86_64.exe
+          if-no-files-found: error

@@ -13,6 +13,11 @@
 //! | `project/installer/…` | the project files, readable without opening the `.lip` |
 //! | `manifest.json` | what the bundle is: product, target, look, window size, file sizes and SHA-256 hashes |
 //!
+//! A Windows target with a runner also gets `<slug>-<version>-setup.exe` beside `web/`: the runner,
+//! then a stored `.LPK` holding `payload.lip` and `manifest.json`, then a 24-byte trailer
+//! (`li_runner::appended`). A person downloads that one file; it unpacks the pack into a
+//! temporary folder, installs from there and removes the folder.
+//!
 //! Running the runner in that folder installs: with no command it runs `install`, finds
 //! `payload.lip` beside itself and draws the project's pages in a window. The real build is
 //! `bun run --cwd apps/runner tauri build --no-bundle`, which `--build-web-runner` runs; it is slow
@@ -25,7 +30,9 @@ use std::process::Command;
 use li_engine::bundle::PROJECT_DIR;
 use li_pack::{Lip, sha256_hex};
 use li_package::PackageError;
+use li_package::PackageInfo;
 use li_render_web::look::{look_of, window_size};
+use li_runner::appended;
 use serde_json::{Value, json};
 
 use crate::build::{BuildError, BuildRequest, BuiltArtefact};
@@ -199,12 +206,33 @@ pub fn build(req: &BuildRequest) -> Result<Vec<BuiltArtefact>, BuildError> {
 	text.push('\n');
 	write(&dir.join("manifest.json"), text.as_bytes())?;
 
-	Ok(vec![BuiltArtefact {
+	let mut built = vec![BuiltArtefact {
 		kind: "web".to_owned(),
-		path: Some(dir),
+		path: Some(dir.clone()),
 		note: Some(runner_note.map_or_else(
 			|| "the web runner bundle".to_owned(),
 			|n| format!("the web runner bundle, {n}"),
 		)),
-	}])
+	}];
+	if let (Some(runner), true) = (&runner, req.target.id.starts_with("windows")) {
+		let info = PackageInfo::from_project(
+			&req.project.installer,
+			&req.project.components,
+			req.target,
+			&req.version,
+			&req.project.dir,
+		)?;
+		let out = req
+			.out_dir
+			.join(format!("{}-{}-setup.exe", info.slug(), req.version));
+		let runner_bytes = std::fs::read(runner).map_err(|e| PackageError::io(runner, e))?;
+		let setup = appended::append(&runner_bytes, &lip, text.as_bytes()).map_err(other)?;
+		write(&out, &setup)?;
+		built.push(BuiltArtefact {
+			kind: "web-setup".to_owned(),
+			path: Some(out),
+			note: Some("one file: the runner with the payload appended".to_owned()),
+		});
+	}
+	Ok(built)
 }

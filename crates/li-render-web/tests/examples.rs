@@ -334,3 +334,86 @@ fn repair_modify_and_update_run_headless() {
 		.success();
 	assert_eq!(s.receipt().installed, "1.1.0");
 }
+
+fn leftovers(dir: &Path, prefix: &str) -> Vec<String> {
+	std::fs::read_dir(dir)
+		.unwrap()
+		.filter_map(|e| e.ok())
+		.map(|e| e.file_name().to_string_lossy().into_owned())
+		.filter(|n| n.starts_with(prefix))
+		.collect()
+}
+
+#[test]
+fn a_one_file_setup_installs_from_its_own_pack_and_cleans_up() {
+	let (key, _) = generate_keypair().unwrap();
+	let s = Scratch::new();
+	let runner = std::fs::read(assert_cmd::cargo::cargo_bin("liminal-runner-headless")).unwrap();
+	let setup = s.path("lt-fizz-1.0.0-setup.exe");
+	let lip = lip("lt-fizz", "windows-x86_64:web", "1.0.0", &key);
+	std::fs::write(
+		&setup,
+		li_runner::appended::append(&runner, &lip, b"{}").unwrap(),
+	)
+	.unwrap();
+	#[cfg(unix)]
+	{
+		use std::os::unix::fs::PermissionsExt;
+		std::fs::set_permissions(&setup, std::fs::Permissions::from_mode(0o755)).unwrap();
+	}
+	let run = |args: &[&str]| {
+		let mut cmd = std::process::Command::new(&setup);
+		cmd.env("HOME", s.path("home"))
+			.env("XDG_DATA_HOME", s.path("home/data"))
+			.env("TMPDIR", s.path("tmp"))
+			.args(["--headless", "--install-dir"])
+			.arg(s.path("app"))
+			.args(args);
+		cmd
+	};
+	std::fs::create_dir_all(s.path("home/data")).unwrap();
+	std::fs::create_dir_all(s.path("tmp")).unwrap();
+
+	let out = run(&["--answer", "licence.accepted=yes", "install"])
+		.output()
+		.unwrap();
+	assert!(
+		out.status.success(),
+		"{}",
+		String::from_utf8_lossy(&out.stderr)
+	);
+	assert!(s.path("app/FIZZ.EXE").is_file());
+	assert_eq!(
+		leftovers(&s.path("tmp"), "liminal-setup-"),
+		Vec::<String>::new(),
+		"the temporary folder is removed"
+	);
+	let kept = s.path("app/.liminal/runner/lt-fizz-1.0.0-setup.exe");
+	assert_eq!(
+		std::fs::metadata(&kept).unwrap().len(),
+		runner.len() as u64,
+		"the copy kept in the install is the runner without its pack"
+	);
+	assert!(li_runner::appended::locate(&kept).is_none());
+
+	// An uninstall from the kept copy runs from a temporary one and removes the whole stash.
+	let out = std::process::Command::new(&kept)
+		.env("HOME", s.path("home"))
+		.env("XDG_DATA_HOME", s.path("home/data"))
+		.env("TMPDIR", s.path("tmp"))
+		.env("LIMINAL_UNINSTALL_FROM_TEMP", "1")
+		.args(["--headless", "uninstall"])
+		.output()
+		.unwrap();
+	assert!(
+		out.status.success(),
+		"{}",
+		String::from_utf8_lossy(&out.stderr)
+	);
+	assert!(!s.path("app").exists(), "uninstall leaves nothing");
+	assert_eq!(
+		leftovers(&s.path("tmp"), "liminal-uninstall-"),
+		Vec::<String>::new(),
+		"the temporary copy is removed"
+	);
+}

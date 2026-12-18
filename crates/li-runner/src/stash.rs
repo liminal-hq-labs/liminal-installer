@@ -74,6 +74,20 @@ fn exe_name(exe: &Path) -> std::ffi::OsString {
 		.map_or_else(|| BINARY.into(), ToOwned::to_owned)
 }
 
+/// Copies a program, leaving off a pack appended to it: the copy kept in an install is the runner
+/// alone.
+fn copy_program(exe: &Path, dest: &Path) -> RunnerResult<()> {
+	use std::io::{Read, Write};
+	let Some(located) = crate::appended::locate(exe) else {
+		std::fs::copy(exe, dest).map_err(|e| io(dest, e))?;
+		return Ok(());
+	};
+	let src = std::fs::File::open(exe).map_err(|e| io(exe, e))?;
+	let mut out = std::fs::File::create(dest).map_err(|e| io(dest, e))?;
+	std::io::copy(&mut src.take(located.offset), &mut out).map_err(|e| io(dest, e))?;
+	out.flush().map_err(|e| io(dest, e))
+}
+
 /// Copies this binary into the stash and writes the `.lip` and the pinned key beside it.
 pub fn save(install_dir: &Path, lip: &[u8], key: Option<&VerifyingKey>) -> RunnerResult<()> {
 	let d = dir(install_dir);
@@ -81,7 +95,7 @@ pub fn save(install_dir: &Path, lip: &[u8], key: Option<&VerifyingKey>) -> Runne
 	let exe = std::env::current_exe().map_err(|e| RunnerError::new(e.to_string()))?;
 	let dest = d.join(exe_name(&exe));
 	if std::fs::canonicalize(&exe).ok() != std::fs::canonicalize(&dest).ok() {
-		std::fs::copy(&exe, &dest).map_err(|e| io(&dest, e))?;
+		copy_program(&exe, &dest)?;
 		#[cfg(unix)]
 		{
 			use std::os::unix::fs::PermissionsExt;
@@ -123,4 +137,39 @@ pub fn remove(install_dir: &Path) {
 	let _ = std::fs::remove_dir_all(dir(install_dir));
 	let _ = std::fs::remove_dir(install_dir.join(".liminal"));
 	let _ = std::fs::remove_dir(install_dir);
+}
+
+/// [`remove`] for a process that is the temporary copy of the runner: the stash holds the program
+/// that started this one, which is still running on Windows, so a helper removes the stash, the
+/// install's own folders when empty and this copy's folder a few seconds after both have exited.
+/// Elsewhere nothing is locked and it is [`remove`].
+pub fn remove_after_exit(install_dir: &Path) {
+	#[cfg(windows)]
+	{
+		use std::os::windows::process::CommandExt;
+		const DETACHED_PROCESS: u32 = 0x0000_0008;
+		const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+		let copy = std::env::current_exe()
+			.ok()
+			.and_then(|e| e.parent().map(Path::to_path_buf));
+		let mut line = format!(
+			"\"ping -n 4 127.0.0.1 >nul & rmdir /s /q \"{}\" & rmdir \"{}\" & rmdir \"{}\"",
+			dir(install_dir).display(),
+			install_dir.join(".liminal").display(),
+			install_dir.display(),
+		);
+		if let Some(copy) = copy {
+			line.push_str(&format!(" & rmdir /s /q \"{}\"", copy.display()));
+		}
+		line.push('"');
+		let _ = std::process::Command::new("cmd")
+			.raw_arg("/C")
+			.raw_arg(line)
+			.creation_flags(DETACHED_PROCESS | CREATE_NO_WINDOW)
+			.spawn();
+	}
+	#[cfg(not(windows))]
+	{
+		remove(install_dir);
+	}
 }

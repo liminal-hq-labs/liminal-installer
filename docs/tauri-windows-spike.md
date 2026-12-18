@@ -331,7 +331,7 @@ The absent runs used a stand-in bootstrapper (a small executable that writes the
 - **`/D=` takes no quotes.** A directory with a space (`Plume Notes`) was quoted by the standard command line; the real machine passes `/D=` as the rest of the line, as NSIS reads it.
 - **Shortcut names.** The engine named a shortcut as a lowercase slug (`plume-notes.desktop`). On Windows it is `Plume Notes.lnk`, as Tauri's own setup names it, so the Start menu shows the product's name and an install over a Tauri setup replaces the same shortcut.
 - **The Add or Remove Programs key disappears about 0.3 seconds after the NSIS uninstaller exits.** The engine's wait returns first. Nothing in the engine reads the key straight after an uninstall, so it is noted, not worked around.
-- **Not fixed: the runner cannot remove itself.** An uninstall run from `{install}\.liminal\runner` leaves `liminal-engine.exe` and `payload.lip` there, because Windows will not delete a running program. NSIS copies its uninstaller to `%TEMP%` for this reason. The fix (run the uninstall from a copy in `{temp}`) belongs with the one-file Windows setup.
+- **Not fixed: the runner cannot remove itself.** An uninstall run from `{install}\.liminal\runner` leaves `liminal-engine.exe` and `payload.lip` there, because Windows will not delete a running program. NSIS copies its uninstaller to `%TEMP%` for this reason. Fixed in WP-INS-20 (D152): the uninstall runs from a copy in `{temp}` and a helper removes the stash after both processes exit.
 - **Not fixed: a component's own file types, URL schemes and `PATH` entries stay in the JSON stand-in on Windows.** The Tauri product's own registrations are `registry.set` operations and are real.
 
 ## Scripts
