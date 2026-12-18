@@ -8,7 +8,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createChromeStore } from '../chrome/chromeStore';
 import { SCREEN_ACTIONS, shortcutTable } from '../chrome/menuModel';
-import { noFlowEdit, noTerminal, type Api } from '../lib/api';
+import { noFlowEdit, noLook, noTerminal, type Api } from '../lib/api';
 import { browserSettings } from '../lib/settings';
 import { tauriViewFixture } from '../lib/tauriFixture';
 import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
@@ -59,6 +59,7 @@ function boot(initial: TauriView) {
 		getNodeSchema: async () => NODE_SCHEMA,
 		...noTerminal,
 		...noFlowEdit,
+		...noLook,
 		checkProject: async () => [],
 		history: async () => ({ entries: [], can_undo: false, can_redo: false }),
 		mcpInfo: async () => null,

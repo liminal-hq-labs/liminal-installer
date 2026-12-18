@@ -34,7 +34,7 @@ export interface ProjectState {
 	layoutScope: Scope;
 	layoutPath: number[];
 	overrideRenderer: string | null;
-	/** The renderer the Layouts screen previews with. */
+	/** The renderer the Layouts screen previews with; empty until chosen, when the first target's renderer is used. */
 	layoutRenderer: string;
 	/** The layout node schema from the backend, read once at start. */
 	nodeSchema: NodeSchema | null;
@@ -61,7 +61,7 @@ export const initialProjectState: ProjectState = {
 	layoutScope: 'page',
 	layoutPath: [],
 	overrideRenderer: null,
-	layoutRenderer: 'canvas',
+	layoutRenderer: '',
 	nodeSchema: null,
 	nodeSchemaError: null,
 	showHistory: false,

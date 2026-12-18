@@ -221,6 +221,63 @@ fn project_binds(layouts: &BTreeMap<String, Layout>, kind: &str) -> BTreeMap<Str
 	found
 }
 
+/// The layout a target draws for a page, and the stage around it: the ids the other commands take.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
+#[ts(export)]
+pub struct LayoutChoice {
+	/// The page's layout: the theme's own, else the nearest theme on its `fallback` chain, else the
+	/// project's shared one.
+	pub id: String,
+	/// The stage of the first theme on the chain that has one, when the page is not a stage itself.
+	#[ts(optional)]
+	pub stage: Option<String>,
+	/// The theme the page layout came from, or `None` when it is the shared one.
+	#[ts(optional)]
+	pub theme: Option<String>,
+}
+
+/// Finds the layout `name` for the target with `target_theme` as the engine does
+/// (`Project::layout_for`, `Project::stage_for`): the theme's own, then its fallbacks that the
+/// project has, then the shared layout. `None` when no layout of that name is on the chain.
+pub fn choose_layout(
+	layouts: &BTreeMap<String, Layout>,
+	themes: &BTreeMap<String, li_model::ThemeFile>,
+	target_theme: Option<&str>,
+	name: &str,
+) -> Option<LayoutChoice> {
+	let chain = |layout_name: &str| -> Option<String> {
+		let mut next = target_theme;
+		let mut seen: Vec<&str> = Vec::new();
+		while let Some(id) = next {
+			if seen.contains(&id) {
+				break;
+			}
+			seen.push(id);
+			let Some(theme) = themes.get(id) else { break };
+			let key = format!("{id}/{layout_name}");
+			if layouts.contains_key(&key) {
+				return Some(key);
+			}
+			next = theme.theme.fallback.as_deref();
+		}
+		None
+	};
+	let (id, theme) = match chain(name) {
+		Some(key) => {
+			let theme = key.split_once('/').map(|(t, _)| t.to_owned());
+			(key, theme)
+		}
+		None if layouts.contains_key(name) => (name.to_owned(), None),
+		None => return None,
+	};
+	let stage = if name == STAGE_LAYOUT {
+		None
+	} else {
+		chain(STAGE_LAYOUT)
+	};
+	Some(LayoutChoice { id, stage, theme })
+}
+
 /// The binds a node of `kind` can take: the engine's names for it, then the project's own.
 pub fn list_binds(layouts: &BTreeMap<String, Layout>, kind: &str) -> Vec<BindSuggestion> {
 	let mut out: Vec<BindSuggestion> = Vec::new();
@@ -422,5 +479,48 @@ mod tests {
 			.collect();
 		assert_eq!(radio, ["install.scope", "licence.accepted"]);
 		assert!(list_binds(&p, "text").is_empty());
+	}
+
+	fn theme(id: &str, fallback: Option<&str>) -> (String, li_model::ThemeFile) {
+		let fallback = fallback.map_or(String::new(), |f| format!("fallback = \"{f}\"\n"));
+		let text =
+			format!("[theme]\nid = \"{id}\"\nname = \"{id}\"\nrenderers = [\"win16\"]\n{fallback}");
+		(id.to_owned(), toml::from_str(&text).unwrap())
+	}
+
+	#[test]
+	fn a_target_draws_its_theme_layout_then_the_fallback_chain_then_the_shared_one() {
+		let (mut layouts, _) = project();
+		for id in [
+			"classic/welcome",
+			"classic/stage",
+			"base/where",
+			"base/stage",
+		] {
+			let name = id.split_once('/').unwrap().1;
+			layouts.insert(
+				id.to_owned(),
+				layout(id, json!({ "kind": "text", "props": { "text": name } })),
+			);
+		}
+		let themes: BTreeMap<_, _> = [theme("classic", Some("base")), theme("base", None)].into();
+		let pick = |theme: Option<&str>, name: &str| choose_layout(&layouts, &themes, theme, name);
+		// The theme's own layout, with its own stage.
+		let own = pick(Some("classic"), "welcome").unwrap();
+		assert_eq!(own.id, "classic/welcome");
+		assert_eq!(own.theme.as_deref(), Some("classic"));
+		assert_eq!(own.stage.as_deref(), Some("classic/stage"));
+		// One the theme lacks comes from its fallback.
+		assert_eq!(pick(Some("classic"), "where").unwrap().id, "base/where");
+		// One no theme has is the shared layout; the stage still comes from the chain.
+		let shared = pick(Some("classic"), "done").unwrap();
+		assert_eq!((shared.id.as_str(), shared.theme), ("done", None));
+		assert_eq!(shared.stage.as_deref(), Some("classic/stage"));
+		// No theme at all: the shared layout and no stage.
+		let bare = pick(None, "welcome").unwrap();
+		assert_eq!((bare.id.as_str(), bare.stage), ("welcome", None));
+		assert!(pick(Some("classic"), "missing").is_none());
+		// The stage itself has no stage around it.
+		assert_eq!(pick(Some("classic"), "stage").unwrap().stage, None);
 	}
 }

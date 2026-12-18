@@ -8,7 +8,10 @@ import { createApi } from './api';
 
 const invoke = vi.fn();
 const open = vi.fn();
-vi.mock('@tauri-apps/api/core', () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
+vi.mock('@tauri-apps/api/core', () => ({
+	invoke: (...args: unknown[]) => invoke(...args),
+	convertFileSrc: (path: string) => `asset://localhost/${encodeURIComponent(path)}`,
+}));
 vi.mock('@tauri-apps/api/event', () => ({ listen: async () => () => undefined }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: (...args: unknown[]) => open(...args) }));
 
@@ -94,5 +97,55 @@ describe('the Tauri commands', () => {
 			}),
 		);
 		expect(await api.pickReadme()).toBeNull();
+	});
+
+	it('asks for the compiled look and a real render by the names the shell registers', async () => {
+		const api = await createApi();
+		await api.getLayoutChoice('dos:tui-retro', 'welcome');
+		expect(invoke).toHaveBeenLastCalledWith('get_layout_choice', {
+			target: 'dos:tui-retro',
+			name: 'welcome',
+		});
+		await api.getCompiledPage('win16:win16', 'folder');
+		expect(invoke).toHaveBeenLastCalledWith('get_compiled_page', {
+			target: 'win16:win16',
+			stepId: 'folder',
+			pageState: null,
+		});
+		await api.realRenderTools();
+		expect(invoke).toHaveBeenLastCalledWith('real_render_tools', undefined);
+		await api.realRenderKey('win16:win16', 'folder', { 'licence.accepted': 'yes' });
+		expect(invoke).toHaveBeenLastCalledWith('real_render_key', {
+			target: 'win16:win16',
+			stepId: 'folder',
+			pageState: { 'licence.accepted': 'yes' },
+		});
+		await api.realRenderStart('win16:win16', 'folder');
+		expect(invoke).toHaveBeenLastCalledWith('real_render_start', {
+			target: 'win16:win16',
+			stepId: 'folder',
+			pageState: null,
+		});
+		await api.realRenderStatus('job-1');
+		expect(invoke).toHaveBeenLastCalledWith('real_render_status', { job: 'job-1' });
+		await api.realRenderCancel('job-1');
+		expect(invoke).toHaveBeenLastCalledWith('real_render_cancel', { job: 'job-1' });
+	});
+
+	it('shows a finished picture from its file through the asset protocol, not from bytes in the reply', async () => {
+		const api = await createApi();
+		const src = api.realRenderImageSrc({
+			key: 'k',
+			runtime: 'win32',
+			path: '/home/me/.cache/liminal-installer/realshots/k.png',
+			png_base64: '',
+			elapsed_ms: 1,
+			stages: [],
+			cached: false,
+		});
+		expect(src).toBe(
+			'asset://localhost/' +
+				encodeURIComponent('/home/me/.cache/liminal-installer/realshots/k.png'),
+		);
 	});
 });

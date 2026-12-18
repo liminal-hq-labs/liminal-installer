@@ -359,6 +359,8 @@ export function createStudio(options: StudioOptions): Studio {
 			layoutScope: 'page',
 			layoutPath: [],
 			overrideRenderer: null,
+			// Another project has other targets: the preview starts from the first one's renderer again.
+			layoutRenderer: '',
 			problems: [],
 			showHistory: false,
 		});

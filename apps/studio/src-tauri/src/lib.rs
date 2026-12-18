@@ -15,18 +15,19 @@ use std::sync::Arc;
 
 use agent::Agent;
 use li_model::{Flow, Layout};
+use li_studio::layouts::LayoutChoice;
 use li_studio::mcp::McpInfo;
 use li_studio::media::{MediaEdit, MediaInfo, MediaKind, MediaPlan};
-use li_studio::theme_edit::{AssetResult, ThemeEdit, ThemeSummary, ThemeView};
 use li_studio::studio::{FlowView, HistoryView, ProjectSummary, TargetInfo};
 use li_studio::templates::{
 	NewTheme, TemplateInfo, TemplateKind, TemplatePlan, TemplatePreview, TemplateProblem,
 	TemplateRequest,
 };
+use li_studio::theme_edit::{AssetResult, ThemeEdit, ThemeSummary, ThemeView};
 use li_studio::{
-	CompiledPage, EngineBackend, ErrorKind, Preview, Problem, RealRenderJob, RealRenderKey, RealRenderTool, ScriptDiagnostic, ScriptReport, Source, Studio,
-	StudioError, TauriImportResult, TauriSettingsChange, TauriView, TuiFrame, TuiKey, TuiKeyResult,
-	TuiOpened,
+	CompiledPage, EngineBackend, ErrorKind, Preview, Problem, RealRenderJob, RealRenderKey,
+	RealRenderTool, ScriptDiagnostic, ScriptReport, Source, Studio, StudioError, TauriImportResult,
+	TauriSettingsChange, TauriView, TuiFrame, TuiKey, TuiKeyResult, TuiOpened,
 };
 use serde::Serialize;
 use tauri::{Emitter, Manager, State};
@@ -69,10 +70,7 @@ fn list_targets(state: State<AppState>) -> Res<Vec<TargetInfo>> {
 }
 
 #[tauri::command]
-fn list_layouts(
-	state: State<AppState>,
-	flow: Option<String>,
-) -> Res<Vec<li_studio::LayoutEntry>> {
+fn list_layouts(state: State<AppState>, flow: Option<String>) -> Res<Vec<li_studio::LayoutEntry>> {
 	state.studio.list_layouts(flow.as_deref())
 }
 
@@ -127,6 +125,11 @@ fn get_layout(state: State<AppState>, id: String, renderer: Option<String>) -> R
 #[tauri::command]
 fn set_layout(state: State<AppState>, id: String, layout: Layout, label: String) -> Res<Layout> {
 	state.studio.set_layout(&id, layout, &label, Source::Ui)
+}
+
+#[tauri::command]
+fn get_layout_choice(state: State<AppState>, target: String, name: String) -> Res<LayoutChoice> {
+	state.studio.get_layout_choice(&target, &name)
 }
 
 #[tauri::command]
@@ -232,26 +235,48 @@ fn real_render_key(
 		.real_render_key(&target, &step_id, &page_state.unwrap_or_default())
 }
 
+/// Lets the webview read a finished render's picture through the asset protocol (`convertFileSrc`) and
+/// takes the base64 copy off the reply: the UI shows the file, it is not sent through a command.
+fn serve_image(app: &tauri::AppHandle, mut job: RealRenderJob) -> Res<RealRenderJob> {
+	if let Some(image) = job.image.as_mut() {
+		app.asset_protocol_scope()
+			.allow_file(&image.path)
+			.map_err(|e| StudioError::io(&image.path, e))?;
+		image.png_base64.clear();
+	}
+	Ok(job)
+}
+
 #[tauri::command]
 fn real_render_start(
+	app: tauri::AppHandle,
 	state: State<AppState>,
 	target: String,
 	step_id: String,
 	page_state: Option<serde_json::Map<String, serde_json::Value>>,
 ) -> Res<RealRenderJob> {
-	state
+	let job = state
 		.studio
-		.real_render_start(&target, &step_id, &page_state.unwrap_or_default())
+		.real_render_start(&target, &step_id, &page_state.unwrap_or_default())?;
+	serve_image(&app, job)
 }
 
 #[tauri::command]
-fn real_render_status(state: State<AppState>, job: String) -> Res<RealRenderJob> {
-	state.studio.real_render_status(&job)
+fn real_render_status(
+	app: tauri::AppHandle,
+	state: State<AppState>,
+	job: String,
+) -> Res<RealRenderJob> {
+	serve_image(&app, state.studio.real_render_status(&job)?)
 }
 
 #[tauri::command]
-fn real_render_cancel(state: State<AppState>, job: String) -> Res<RealRenderJob> {
-	state.studio.real_render_cancel(&job)
+fn real_render_cancel(
+	app: tauri::AppHandle,
+	state: State<AppState>,
+	job: String,
+) -> Res<RealRenderJob> {
+	serve_image(&app, state.studio.real_render_cancel(&job)?)
 }
 
 #[tauri::command]
@@ -565,6 +590,7 @@ pub fn run() {
 			check_condition,
 			move_step,
 			get_layout,
+			get_layout_choice,
 			set_layout,
 			read_script,
 			write_script,

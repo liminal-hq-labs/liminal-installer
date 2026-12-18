@@ -8,7 +8,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createChromeStore } from '../chrome/chromeStore';
 import { SCREEN_ACTIONS } from '../chrome/menuModel';
-import { noFlowEdit, noTerminal, type Api } from '../lib/api';
+import { noFlowEdit, noLook, noTerminal, type Api } from '../lib/api';
 import { browserSettings } from '../lib/settings';
 import { tauriViewFixture } from '../lib/tauriFixture';
 import type { Flow, Layout, Preview, ProjectSummary } from '../lib/types';
@@ -128,6 +128,7 @@ function fake() {
 		getPreview: async () => null,
 		...noTerminal,
 		...noFlowEdit,
+		...noLook,
 		checkProject: async () => [],
 		history: async () => ({ entries: [], can_undo: false, can_redo: false }),
 		undo: async () => ({ entries: [], can_undo: false, can_redo: false }),
@@ -230,7 +231,8 @@ describe('the Layouts screen', () => {
 		const { root, go, saved } = await boot();
 		await go('layouts');
 		expect(root.querySelector('[role="tree"]')?.textContent).toContain('window · Welcome');
-		expect(root.querySelector('[data-look]')?.getAttribute('data-look')).toBe('afterglow');
+		// The project's only target is a `tui` one, so that is what the preview starts as.
+		expect(root.querySelector('[data-look]')?.getAttribute('data-look')).toBe('dos');
 		await act(async () => {
 			[...root.querySelectorAll('button')].find((b) => b.textContent === 'Add child')!.click();
 		});
