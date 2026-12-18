@@ -20,7 +20,7 @@ use li_studio::media::{MediaEdit, MediaInfo, MediaKind, MediaPlan};
 use li_studio::studio::{FlowView, HistoryView, ProjectSummary, TargetInfo};
 use li_studio::templates::{NewTheme, TemplateInfo, TemplateKind, TemplatePlan, TemplateRequest};
 use li_studio::{
-	EngineBackend, ErrorKind, Preview, Problem, ScriptDiagnostic, ScriptReport, Source, Studio,
+	CompiledPage, EngineBackend, ErrorKind, Preview, Problem, RealRenderJob, RealRenderKey, RealRenderTool, ScriptDiagnostic, ScriptReport, Source, Studio,
 	StudioError, TauriImportResult, TauriSettingsChange, TauriView, TuiFrame, TuiKey, TuiKeyResult,
 	TuiOpened, scaffold,
 };
@@ -174,6 +174,57 @@ fn tui_session_resize(
 #[tauri::command]
 fn tui_session_close(state: State<AppState>, session: String) {
 	state.studio.tui_session_close(&session);
+}
+
+#[tauri::command]
+fn get_compiled_page(
+	state: State<AppState>,
+	target: String,
+	step_id: String,
+	page_state: Option<serde_json::Map<String, serde_json::Value>>,
+) -> Res<CompiledPage> {
+	state
+		.studio
+		.compiled_page(&target, &step_id, &page_state.unwrap_or_default())
+}
+
+#[tauri::command]
+fn real_render_tools(state: State<AppState>) -> Vec<RealRenderTool> {
+	state.studio.real_render_tools()
+}
+
+#[tauri::command]
+fn real_render_key(
+	state: State<AppState>,
+	target: String,
+	step_id: String,
+	page_state: Option<serde_json::Map<String, serde_json::Value>>,
+) -> Res<RealRenderKey> {
+	state
+		.studio
+		.real_render_key(&target, &step_id, &page_state.unwrap_or_default())
+}
+
+#[tauri::command]
+fn real_render_start(
+	state: State<AppState>,
+	target: String,
+	step_id: String,
+	page_state: Option<serde_json::Map<String, serde_json::Value>>,
+) -> Res<RealRenderJob> {
+	state
+		.studio
+		.real_render_start(&target, &step_id, &page_state.unwrap_or_default())
+}
+
+#[tauri::command]
+fn real_render_status(state: State<AppState>, job: String) -> Res<RealRenderJob> {
+	state.studio.real_render_status(&job)
+}
+
+#[tauri::command]
+fn real_render_cancel(state: State<AppState>, job: String) -> Res<RealRenderJob> {
+	state.studio.real_render_cancel(&job)
 }
 
 #[tauri::command]
@@ -441,6 +492,12 @@ pub fn run() {
 			tui_session_key,
 			tui_session_resize,
 			tui_session_close,
+			get_compiled_page,
+			real_render_tools,
+			real_render_key,
+			real_render_start,
+			real_render_status,
+			real_render_cancel,
 			check_project,
 			get_tauri,
 			import_tauri,

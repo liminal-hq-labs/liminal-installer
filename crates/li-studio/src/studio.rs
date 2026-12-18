@@ -49,6 +49,7 @@ pub struct Studio {
 	inner: Mutex<Inner>,
 	pub(crate) backend: Box<dyn StudioBackend>,
 	pub(crate) sessions: Mutex<crate::tui::Sessions>,
+	pub(crate) renders: crate::realrender::Renders,
 	listeners: Mutex<Vec<Listener>>,
 	/// A folder of the person's own templates, listed after the bundled ones.
 	pub(crate) templates_dir: Mutex<Option<std::path::PathBuf>>,
@@ -137,6 +138,7 @@ impl Studio {
 			}),
 			backend,
 			sessions: Mutex::new(crate::tui::Sessions::default()),
+			renders: crate::realrender::Renders::default(),
 			listeners: Mutex::new(Vec::new()),
 			templates_dir: Mutex::new(None),
 		}
