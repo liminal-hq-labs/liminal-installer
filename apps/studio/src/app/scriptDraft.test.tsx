@@ -71,6 +71,8 @@ function fakeApi() {
 		openProject: async () => summary(),
 		projectSummary: async () => summary(),
 		listTargets: async () => summary().targets,
+		listLayouts: async () => [],
+		listBinds: async () => [],
 		getFlow: async () => {
 			throw new Error('no flow');
 		},

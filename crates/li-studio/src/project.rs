@@ -106,7 +106,7 @@ impl DocKey {
 		}
 	}
 
-	fn relative_path(&self) -> String {
+	pub(crate) fn relative_path(&self) -> String {
 		match self {
 			DocKey::Flow(id) => format!("flows/{id}.flow.json"),
 			DocKey::Layout(id) => match id.split_once('/') {

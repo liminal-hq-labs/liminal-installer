@@ -8,6 +8,7 @@ import { validateFlow } from './flowEdit';
 import { resolveForRenderer } from './layoutEdit';
 import { composeScreen } from '@liminal-hq/installer-renderer';
 import type { Api } from './api';
+import { demoListBinds, demoListLayouts } from './demoLayouts';
 import { demoMedia } from './demoMedia';
 import { MEDIA_DOC } from './media';
 import { demoTauri } from './demoTauri';
@@ -237,6 +238,8 @@ export function demoApi(): Api {
 		openProject: async () => summary(),
 		projectSummary: async () => summary(),
 		listTargets: async () => targets(),
+		listLayouts: async (flow) => demoListLayouts(layouts, flows, flow),
+		listBinds: async (kind) => demoListBinds(layouts, kind),
 		getFlow: async (id) => {
 			const flow = flows.get(id);
 			if (!flow) throw new Error(`flow "${id}" not found`);

@@ -5,12 +5,14 @@
 
 import { t } from '../i18n/messages';
 import type {
+	BindSuggestion,
 	ChangeEvent,
 	ErrorKind,
 	Flow,
 	FlowView,
 	HistoryView,
 	Layout,
+	LayoutEntry,
 	MediaEdit,
 	MediaInfo,
 	MediaKind,
@@ -102,6 +104,10 @@ export interface Api extends TuiApi, MediaApi {
 	listTargets(): Promise<TargetInfo[]>;
 	getFlow(id: string): Promise<FlowView>;
 	setFlow(id: string, flow: Flow, label: string): Promise<FlowView>;
+	/** Every layout in the order `flow` (default `install`) shows them, with its file and the other groups that define it. */
+	listLayouts(flow?: string): Promise<LayoutEntry[]>;
+	/** The binds a node of `kind` can take, from the engine's own state names and the project's layouts. */
+	listBinds(kind: string): Promise<BindSuggestion[]>;
 	getLayout(id: string, renderer?: string): Promise<Layout>;
 	setLayout(id: string, layout: Layout, label: string): Promise<Layout>;
 	readScript(path: string): Promise<string>;
@@ -205,6 +211,8 @@ async function tauriApi(): Promise<Api> {
 		listTargets: () => invoke('list_targets'),
 		getFlow: (id) => invoke('get_flow', { id }),
 		setFlow: (id, flow, label) => invoke('set_flow', { id, flow, label }),
+		listLayouts: (flow) => invoke('list_layouts', { flow: flow ?? null }),
+		listBinds: (kind) => invoke('list_binds', { kind }),
 		getLayout: (id, renderer) => invoke('get_layout', { id, renderer: renderer ?? null }),
 		setLayout: (id, layout, label) => invoke('set_layout', { id, layout, label }),
 		readScript: (path) => invoke('read_script', { path }),

@@ -91,3 +91,17 @@
 	margin: 10px 0;
 	padding: 6px 10px 10px;
 }
+
+.picker {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin-bottom: 8px;
+}
+.picker p {
+	margin: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+}

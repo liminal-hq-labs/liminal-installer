@@ -22,6 +22,7 @@ import {
 	setProp,
 	toggleOverride,
 } from '../lib/layoutEdit';
+import { BindPicker } from './BindPicker';
 import { GROUPS, METER_SOURCES, PALETTE, meterLabel, paletteItem } from '../lib/palette';
 import {
 	attachStage,
@@ -38,7 +39,7 @@ import {
 	lookFor,
 	type Scheme,
 } from '@liminal-hq/installer-renderer';
-import type { Layout, LayoutNode } from '../lib/types';
+import type { BindSuggestion, Layout, LayoutEntry, LayoutNode } from '../lib/types';
 import { TerminalPreview, TerminalViewSwitch, type TerminalView } from '../preview/TerminalPreview';
 import { SchemeSwitch } from '../preview/SchemeSwitch';
 import { usePreview, useProject, useStudio } from '../app/StudioContext';
@@ -234,6 +235,33 @@ function Tree() {
 	);
 }
 
+/** The Bind field: the backend's suggestions for the node's kind, read again when the layout changes. */
+function BindField({
+	kind,
+	layout,
+	value,
+	onCommit,
+}: {
+	kind: string;
+	layout: Layout;
+	value: string;
+	onCommit: (value: string) => void;
+}) {
+	const studio = useStudio();
+	const [suggestions, setSuggestions] = useState<BindSuggestion[]>([]);
+	useEffect(() => {
+		let current = true;
+		studio.api
+			.listBinds(kind)
+			.then((list) => current && setSuggestions(list))
+			.catch(() => current && setSuggestions([]));
+		return () => {
+			current = false;
+		};
+	}, [studio, kind, layout]);
+	return <BindPicker value={value} suggestions={suggestions} onCommit={onCommit} />;
+}
+
 function Inspector() {
 	const studio = useStudio();
 	const layoutPath = useProject((s) => s.layoutPath);
@@ -342,25 +370,14 @@ function Inspector() {
 					))}
 				</select>
 			</label>
-			<label className={ui.field}>
-				<span className={ui.fieldLabel}>{t('layouts.bind')}</span>
-				<input
-					key={`${layoutPath.join('.')}:${node.bind ?? ''}`}
-					type="text"
-					className={text.mono}
-					defaultValue={node.bind ?? ''}
-					onBlur={(e) => {
-						if (e.target.value !== (node.bind ?? ''))
-							save(
-								setBind(layout, layoutPath, e.target.value.trim(), editR),
-								t('history.bindNode', { id: layout.id }),
-							);
-					}}
-					onKeyDown={(e) => {
-						if (e.key === 'Enter') e.currentTarget.blur();
-					}}
-				/>
-			</label>
+			<BindField
+				kind={node.kind}
+				layout={layout}
+				value={node.bind ?? ''}
+				onCommit={(next) =>
+					save(setBind(layout, layoutPath, next, editR), t('history.bindNode', { id: layout.id }))
+				}
+			/>
 			{node.kind === 'meter' ? (
 				<MeterFields
 					node={node}
@@ -516,37 +533,83 @@ function MeterFields({
 	);
 }
 
+/** The project's layouts in the backend's order: the flow's step order within each group. */
+function useLayoutEntries(): LayoutEntry[] {
+	const studio = useStudio();
+	const summary = useProject((s) => s.summary);
+	const flowId = useProject((s) => s.flowId);
+	const [entries, setEntries] = useState<LayoutEntry[]>([]);
+	useEffect(() => {
+		let current = true;
+		studio.api
+			.listLayouts(flowId || undefined)
+			.then((list) => current && setEntries(list))
+			.catch(() => current && setEntries([]));
+		return () => {
+			current = false;
+		};
+	}, [studio, summary, flowId]);
+	return entries;
+}
+
+const groupLabel = (group: string) =>
+	group === '' ? t('layouts.sharedGroup') : t('layouts.themeGroup', { theme: group });
+const groupName = (group: string) =>
+	group === '' ? t('layouts.sharedName') : t('layouts.themeName', { theme: group });
+
 function LayoutPicker() {
 	const studio = useStudio();
-	const ids = useProject((s) => s.summary!.layouts);
+	const entries = useLayoutEntries();
 	const layoutId = useProject((s) => s.layoutId);
-	const groups = [...new Set(ids.map((id) => (id.includes('/') ? id.split('/')[0]! : '')))].sort(
-		(a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)),
+	const groups = [...new Set(entries.map((e) => e.group))];
+	const selected = entries.find((e) => e.id === layoutId);
+	const sharedAlso = selected?.also_in.some((id) => !id.includes('/')) ?? false;
+	const others = selected?.also_in.map((id) =>
+		groupName(id.includes('/') ? id.split('/')[0]! : ''),
 	);
 	return (
-		<label className={cx(ui.field, ui.inline)}>
-			<span className={ui.fieldLabel}>{t('layouts.layout')}</span>
-			<select
-				aria-label={t('layouts.layout')}
-				value={layoutId}
-				onChange={(e) => void studio.run(() => studio.loadLayout(e.target.value))}
-			>
-				{groups.map((g) => (
-					<optgroup
-						key={g}
-						label={g === '' ? t('layouts.sharedGroup') : t('layouts.themeGroup', { theme: g })}
-					>
-						{ids
-							.filter((id) => (id.includes('/') ? id.split('/')[0] : '') === g)
-							.map((id) => (
-								<option key={id} value={id}>
-									{id.includes('/') ? id.split('/')[1]! : id}
-								</option>
-							))}
-					</optgroup>
-				))}
-			</select>
-		</label>
+		<div className={styles.picker}>
+			<label className={cx(ui.field, ui.inline)}>
+				<span className={ui.fieldLabel}>{t('layouts.layout')}</span>
+				<select
+					aria-label={t('layouts.layout')}
+					value={layoutId}
+					onChange={(e) => void studio.run(() => studio.loadLayout(e.target.value))}
+				>
+					{entries.length === 0 ? <option value={layoutId}>{layoutId}</option> : null}
+					{groups.map((g) => (
+						<optgroup key={g} label={groupLabel(g)}>
+							{entries
+								.filter((e) => e.group === g)
+								.map((e) => (
+									<option key={e.id} value={e.id}>
+										{e.step === undefined && !e.stage
+											? t('layouts.unusedOption', { name: e.name })
+											: e.name}
+									</option>
+								))}
+						</optgroup>
+					))}
+				</select>
+			</label>
+			<p className={cx(text.muted, text.small)} data-testid="layout-group-help">
+				{t('layouts.groupHelp')}
+			</p>
+			{selected ? (
+				<p className={cx(text.muted, text.small)} data-testid="layout-source">
+					<span>{t('layouts.file', { path: selected.path })}</span>
+					{selected.step === undefined && !selected.stage ? (
+						<span> · {t('layouts.unusedNote')}</span>
+					) : null}
+					{selected.group !== '' && sharedAlso ? (
+						<span className={ui.chip}>{t('layouts.overridesShared')}</span>
+					) : null}
+					{others && others.length > 0 ? (
+						<span> · {t('layouts.alsoIn', { groups: others.join(', ') })}</span>
+					) : null}
+				</p>
+			) : null}
+		</div>
 	);
 }
 

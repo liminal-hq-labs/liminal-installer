@@ -38,6 +38,8 @@ pub fn tool_list() -> Value {
 		{"name": "update_flow", "description": "Replace a flow (`flow`) or patch it with a JSON merge patch (`patch`). Returns the flow and its validation problems.", "inputSchema": schema(json!({"id": id, "flow": {"type": "object"}, "patch": {"type": "object"}, "label": label}), &["id"])},
 		{"name": "get_layout", "description": "Read a layout, optionally resolved for one renderer (overrides applied).", "inputSchema": schema(json!({"id": id, "renderer": {"type": "string"}}), &["id"])},
 		{"name": "update_layout", "description": "Replace a layout (`layout`), patch it (`patch`), or replace the node at `path` (child indexes) with `node`. With `renderer`, `node` becomes that renderer's override of the node; with `renderer` and no `node`, the override is removed.", "inputSchema": schema(json!({"id": id, "layout": {"type": "object"}, "patch": {"type": "object"}, "path": {"type": "array", "items": {"type": "integer"}}, "renderer": {"type": "string"}, "node": {"type": "object"}, "label": label}), &["id"])},
+		{"name": "list_layouts", "description": "List the project's layouts in the order the flow (default `install`) shows them: id, theme group, file below installer/, the step position (absent when the flow does not use it), whether it is a stage, and the other layouts with the same name.", "inputSchema": schema(json!({"flow": id}), &[])},
+		{"name": "list_binds", "description": "List the binds a layout node of `kind` can take, such as engine.meter.file for a meter or components.selected for a checklist, each with a one-line description. Any other value is also accepted.", "inputSchema": schema(json!({"kind": {"type": "string"}}), &["kind"])},
 		{"name": "read_script", "description": "Read a Lua script by its path under installer/, such as scripts/sound-setup.lua.", "inputSchema": schema(json!({"path": {"type": "string"}}), &["path"])},
 		{"name": "write_script", "description": "Create or replace a Lua script.", "inputSchema": schema(json!({"path": {"type": "string"}, "source": {"type": "string"}, "label": label}), &["path", "source"])},
 		{"name": "test_script", "description": "Run a script's tests; `source` tests unsaved text instead of the file, and `target` (os-arch:renderer) runs them against that target's machine and components.", "inputSchema": schema(json!({"path": {"type": "string"}, "source": {"type": "string"}, "target": {"type": "string"}}), &["path"])},
@@ -221,6 +223,8 @@ pub fn call_tool(studio: &Studio, name: &str, args: &Value) -> Result<Value, Stu
 			str_arg(args, "id")?,
 			args.get("renderer").and_then(Value::as_str),
 		)?),
+		"list_layouts" => to_value(&studio.list_layouts(args.get("flow").and_then(Value::as_str))?),
+		"list_binds" => to_value(&studio.list_binds(str_arg(args, "kind")?)?),
 		"update_layout" => {
 			let id = str_arg(args, "id")?;
 			let label = label(format!("Agent: update layout `{id}`"));
@@ -604,6 +608,8 @@ mod tests {
 				"update_flow",
 				"get_layout",
 				"update_layout",
+				"list_layouts",
+				"list_binds",
 				"read_script",
 				"write_script",
 				"test_script",
@@ -677,6 +683,33 @@ mod tests {
 		)
 		.unwrap();
 		assert_eq!(init["result"]["protocolVersion"], PROTOCOL_VERSION);
+	}
+
+	#[test]
+	fn layouts_and_binds_are_listed() {
+		let (_d, s, _r) = open_example("lt-fizz");
+		let (err, layouts) = call(&s, "list_layouts", json!({}));
+		assert!(!err);
+		let layouts = layouts.as_array().unwrap();
+		assert_eq!(layouts[0]["id"], "welcome");
+		assert_eq!(layouts[0]["step"], 0);
+		assert_eq!(layouts[0]["path"], "layouts/welcome.layout.json");
+		let themed = layouts
+			.iter()
+			.find(|l| l["id"] == "fizz-win95/welcome")
+			.unwrap();
+		assert!(
+			themed["also_in"]
+				.as_array()
+				.unwrap()
+				.contains(&json!("welcome"))
+		);
+		let (err, binds) = call(&s, "list_binds", json!({"kind": "meter"}));
+		assert!(!err);
+		assert_eq!(binds[0]["bind"], "engine.meter.file");
+		assert_eq!(binds[0]["origin"], "engine");
+		let (err, _) = call(&s, "list_binds", json!({}));
+		assert!(err);
 	}
 
 	#[test]

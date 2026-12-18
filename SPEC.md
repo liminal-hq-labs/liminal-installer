@@ -181,6 +181,10 @@ A layout for a step is found in the target's theme (`themes/<name>/layouts/<id>.
 
 Table 2. Layout nodes.
 
+A node's `bind` names the state it reads and writes. The Studio suggests the valid names for a node's kind (`list_binds`, §13): a `meter` or `progress` binds `engine.meter.file`, `engine.meter.total` or `engine.meter.free_space`; a `checklist` binds `components.selected`, `components`, `finish.launch` or `uninstall.options`; a `path` binds `install.path`; a `radio` binds `install.scope` or `licence.accepted`; a `field` binds any state name the project chooses. The suggestions also include every bind the project's other layouts already use for that kind. A bind that is not suggested is still valid.
+
+In the Studio's Layouts screen a theme's layouts are grouped under the theme and the project's shared layouts under their own heading, each in the order the open flow shows them from its start (layouts the flow does not show come last, marked), and the screen names the file of the open layout and the other groups that define the same id.
+
 Nodes read these properties, all optional. A renderer ignores any it does not know.
 
 | Property | On | Meaning |
@@ -361,6 +365,8 @@ The Studio serves MCP on `127.0.0.1`, protected by a token, as the Planboard ser
 | `get_project`, `list_targets` | Read the project and its variations |
 | `get_flow`, `update_flow` | Read and patch a flow graph |
 | `get_layout`, `update_layout` | Read and patch a layout, for one renderer or all |
+| `list_layouts` | Every layout in the order a flow shows them (shared first, then each theme), with its file below `installer/`, its step position, whether it is a theme's stage, and the other layouts of the same name |
+| `list_binds` | The binds a node of one kind can take, each with a one-line description; the node's `bind` is free text, so any other value is also accepted |
 | `read_script`, `write_script`, `test_script` | Work on scripts and run their tests, optionally against one target |
 | `check_script_syntax` | Check Lua source without running it: syntax errors and warnings |
 | `run_preview`, `get_preview` | Dry-run a target; get the plan, problems and a screenshot of each step |

@@ -227,6 +227,22 @@ impl Studio {
 		})
 	}
 
+	/// Every layout in the order the flow shows them (`flow` defaults to `install`), with its file.
+	pub fn list_layouts(
+		&self,
+		flow: Option<&str>,
+	) -> Result<Vec<crate::layouts::LayoutEntry>, StudioError> {
+		self.with_project(|p| Ok(crate::layouts::list_layouts(&p.layouts, &p.flows, flow)))
+	}
+
+	/// The binds a node of `kind` can take.
+	pub fn list_binds(
+		&self,
+		kind: &str,
+	) -> Result<Vec<crate::layouts::BindSuggestion>, StudioError> {
+		self.with_project(|p| Ok(crate::layouts::list_binds(&p.layouts, kind)))
+	}
+
 	pub fn list_targets(&self) -> Result<Vec<TargetInfo>, StudioError> {
 		self.with_project(|p| Ok(target_infos(p)))
 	}

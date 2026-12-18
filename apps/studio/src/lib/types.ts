@@ -20,6 +20,9 @@ export type { FlowView } from '@liminal-hq/installer-protocol/generated/FlowView
 export type { HistoryView } from '@liminal-hq/installer-protocol/generated/HistoryView';
 export type { HookInfo } from '@liminal-hq/installer-protocol/generated/HookInfo';
 export type { HookRun } from '@liminal-hq/installer-protocol/generated/HookRun';
+export type { BindOrigin } from '@liminal-hq/installer-protocol/generated/BindOrigin';
+export type { BindSuggestion } from '@liminal-hq/installer-protocol/generated/BindSuggestion';
+export type { LayoutEntry } from '@liminal-hq/installer-protocol/generated/LayoutEntry';
 export type { Layout } from '@liminal-hq/installer-protocol/generated/Layout';
 export type { McpInfo } from '@liminal-hq/installer-protocol/generated/McpInfo';
 export type { Operation } from '@liminal-hq/installer-protocol/generated/Operation';
