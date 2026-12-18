@@ -1,4 +1,4 @@
-// Pure edits and layout for flow graphs, with a mirror of the backend's validation rules.
+// Pure edits and layout for flow graphs, with a mirror of the backend's validation rules for the browser demo.
 //
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
@@ -119,7 +119,7 @@ export function updateStep(flow: Flow, id: string, patch: Partial<Step>): Flow {
 	return out;
 }
 
-/** The same rules as `Flow::validate`, for instant feedback before the backend replies. */
+/** The same rules as `Flow::validate`. Only the browser demo (`demoApi.ts`) reads this: the Studio asks the backend for a flow's problems. */
 export function validateFlow(flow: Flow): Problem[] {
 	const scope = `flow:${flow.id}`;
 	const err = (message: string, step?: string): Problem => ({

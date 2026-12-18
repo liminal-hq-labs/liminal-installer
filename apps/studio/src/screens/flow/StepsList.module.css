@@ -1,0 +1,119 @@
+/*
+ * (c) Copyright 2026 Liminal HQ, Scott Morris
+ * SPDX-License-Identifier: Apache-2.0 OR MIT
+ */
+
+.list {
+	list-style: none;
+	margin: 8px 0 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+.row {
+	display: flex;
+	gap: 10px;
+	align-items: flex-start;
+	padding: 6px 10px;
+	border: 1px solid var(--lis-border-default);
+	border-inline-start: 3px solid var(--lis-border-default);
+	border-radius: var(--lis-radius-sm);
+	background: var(--lis-bg-modal);
+	cursor: pointer;
+}
+.row:hover {
+	border-color: var(--lis-text-secondary);
+}
+.row:focus-visible {
+	outline: 2px solid var(--lis-accent);
+	outline-offset: 1px;
+}
+.selected {
+	background: var(--lis-accent-soft);
+	border-color: var(--lis-accent);
+}
+.invalid {
+	border-inline-start-color: var(--lis-colour-error);
+}
+.stray {
+	opacity: 0.7;
+	font-style: italic;
+}
+.note {
+	font-size: 12px;
+	color: var(--lis-colour-warning);
+}
+.dropTarget {
+	border-style: dashed;
+	border-color: var(--lis-accent);
+}
+.glyph {
+	width: 18px;
+	text-align: center;
+	color: var(--lis-text-muted);
+	flex: none;
+}
+.main {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+	flex: 1;
+}
+.title {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: baseline;
+}
+.id {
+	font-weight: 600;
+	color: var(--lis-text-bright);
+}
+.type,
+.layout {
+	font-size: 12px;
+	color: var(--lis-text-muted);
+}
+.layout {
+	font-family: var(--lis-font-mono);
+}
+.chip {
+	font: 11px var(--lis-font-mono);
+	padding: 0 6px;
+	border-radius: var(--lis-radius-pill);
+	background: rgba(167, 139, 250, 0.15);
+	color: var(--lis-brand-purple);
+	max-width: 28ch;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.via {
+	background: rgba(34, 211, 238, 0.12);
+	color: var(--lis-brand-cyan);
+}
+.problems {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	font-size: 12px;
+}
+.problems li {
+	padding-inline-start: 8px;
+	border-inline-start: 2px solid var(--lis-colour-warning);
+	color: var(--lis-text-secondary);
+}
+.problems li.error {
+	border-inline-start-color: var(--lis-colour-error);
+	color: var(--lis-colour-error);
+}
+.refusal {
+	margin: 6px 0 0;
+	color: var(--lis-colour-error);
+	min-height: 1.2em;
+}

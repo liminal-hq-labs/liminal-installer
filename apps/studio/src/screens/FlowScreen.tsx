@@ -3,7 +3,7 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-import { type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { t } from '../i18n/messages';
 import {
 	NODE_H,
@@ -16,13 +16,16 @@ import {
 	removeStep,
 	renameStep,
 	updateStep,
-	validateFlow,
 } from '../lib/flowEdit';
 import type { Flow, Step } from '../lib/types';
-import { useProject, useStudio } from '../app/StudioContext';
+import { useChromeState, useProject, useStudio } from '../app/StudioContext';
 import { cx } from '../ui/cx';
 import text from '../ui/text.module.css';
 import ui from '../ui/ui.module.css';
+import { AddPage } from './flow/AddPage';
+import { ConditionBox } from './flow/ConditionBox';
+import { Filmstrip } from './flow/Filmstrip';
+import { StepsList } from './flow/StepsList';
 import styles from './FlowScreen.module.css';
 
 const trim = (s: string, max: number) => (s.length > max ? s.slice(0, max - 1) + '…' : s);
@@ -255,14 +258,14 @@ function StepEditor({ flow, step }: { flow: Flow; step: Step }) {
 					/>
 				</Field>
 			) : null}
-			<Field label={t('flow.skipUnless')}>
-				<TextBox
-					value={step.when}
-					onChange={(v) =>
-						save(updateStep(flow, step.id, { when: v }), t('history.setCondition', { id: step.id }))
-					}
-				/>
-			</Field>
+			<ConditionBox
+				label={t('flow.skipUnless')}
+				flow={flow.id}
+				value={step.when}
+				onCommit={(v) =>
+					save(updateStep(flow, step.id, { when: v }), t('history.setCondition', { id: step.id }))
+				}
+			/>
 			<Field label={t('flow.onEnter')}>
 				<TextBox
 					value={step.on_enter}
@@ -291,9 +294,11 @@ function StepEditor({ flow, step }: { flow: Flow; step: Step }) {
 					<h3>{t('flow.branches')}</h3>
 					{(step.branches ?? []).map((b, i) => (
 						<div key={i} className={ui.branchRow}>
-							<TextBox
+							<ConditionBox
+								label={t('flow.branchWhen')}
+								flow={flow.id}
 								value={b.when}
-								onChange={(v) => {
+								onCommit={(v) => {
 									const f = structuredClone(flow);
 									f.steps.find((x) => x.id === step.id)!.branches![i]!.when = v;
 									save(f, t('history.editBranch', { id: step.id }));
@@ -363,17 +368,24 @@ export function FlowScreen() {
 	const flowId = useProject((s) => s.flowId);
 	const selectedStep = useProject((s) => s.selectedStep);
 	const connectFrom = useProject((s) => s.connectFrom);
+	const { settings } = useChromeState();
+	const [adding, setAdding] = useState(false);
 	if (!view) return <p className={text.muted}>{t('common.loading')}</p>;
 	const flow = view.flow;
-	// Show the backend's problems, plus any the local rules find that it has not seen yet.
-	const problems = view.errors.length ? view.errors : validateFlow(flow);
-	const errorSteps = new Set(problems.flatMap((p) => (p.step ? [p.step] : [])));
+	// Every problem comes from the backend, which checks the flow with the engine.
+	const problems = view.errors;
+	const errorSteps = new Set(
+		problems.flatMap((p) => (p.step && p.severity === 'error' ? [p.step] : [])),
+	);
 	const selected = flow.steps.find((x) => x.id === selectedStep);
 	const add = (type: Step['type']) => {
 		const { flow: next, id } = addStep(flow, type, selectedStep ?? undefined);
 		studio.project.setState({ selectedStep: id });
 		void studio.run(() => studio.saveFlow(next, t('history.addStep', { type, id })));
 	};
+	const showSteps = settings.flowView === 'steps';
+	const setView = (flowView: 'graph' | 'steps') =>
+		void studio.run(() => studio.chrome.updateSettings({ flowView }));
 	return (
 		<div className={ui.screen}>
 			<div className={ui.screenHead}>
@@ -409,6 +421,31 @@ export function FlowScreen() {
 						+ {type}
 					</button>
 				))}
+				<button
+					type="button"
+					className={ui.btn}
+					aria-expanded={adding}
+					onClick={() => setAdding((a) => !a)}
+				>
+					{t('flow.addPage')}
+				</button>
+				<span className={styles.viewToggle} role="group" aria-label={t('flow.view')}>
+					{(['graph', 'steps'] as const).map((v) => (
+						<button
+							key={v}
+							type="button"
+							className={cx(
+								ui.btn,
+								styles.viewButton,
+								(showSteps ? 'steps' : 'graph') === v && styles.viewOn,
+							)}
+							aria-pressed={(showSteps ? 'steps' : 'graph') === v}
+							onClick={() => setView(v)}
+						>
+							{v === 'graph' ? t('flow.viewGraph') : t('flow.viewSteps')}
+						</button>
+					))}
+				</span>
 				{connectFrom ? (
 					<span className={ui.hint}>
 						{t('flow.pickTarget', { id: connectFrom })}
@@ -422,9 +459,38 @@ export function FlowScreen() {
 					</span>
 				) : null}
 			</div>
+			{adding ? (
+				<AddPage
+					flow={flow}
+					after={selectedStep}
+					onClose={() => setAdding(false)}
+					onAdded={(id) => {
+						studio.project.setState({ selectedStep: id });
+						void studio.run(() => studio.loadFlow(flow.id));
+					}}
+				/>
+			) : null}
 			<div className={styles.flowLayout}>
 				<div className={cx(styles.graphWrap, ui.card)}>
-					<Graph flow={flow} errorSteps={errorSteps} />
+					{showSteps ? (
+						<StepsList
+							view={view}
+							selected={selectedStep}
+							onSelect={(id) => studio.project.setState({ selectedStep: id })}
+							onMove={async (id, anchor, after) => {
+								const moved = await studio.api.moveStep(
+									flow.id,
+									id,
+									anchor,
+									after,
+									t('history.moveStep', { id }),
+								);
+								studio.project.setState({ flow: moved });
+							}}
+						/>
+					) : (
+						<Graph flow={flow} errorSteps={errorSteps} />
+					)}
 				</div>
 				<aside className={ui.card}>
 					{selected ? (
@@ -463,6 +529,7 @@ export function FlowScreen() {
 					)}
 				</aside>
 			</div>
+			<Filmstrip flow={flow} />
 		</div>
 	);
 }

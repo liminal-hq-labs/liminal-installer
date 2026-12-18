@@ -96,6 +96,29 @@ fn set_flow(state: State<AppState>, id: String, flow: Flow, label: String) -> Re
 }
 
 #[tauri::command]
+fn check_condition(
+	state: State<AppState>,
+	text: String,
+	flow: Option<String>,
+) -> Res<li_studio::ConditionCheck> {
+	state.studio.check_condition(&text, flow.as_deref())
+}
+
+#[tauri::command]
+fn move_step(
+	state: State<AppState>,
+	flow: String,
+	step: String,
+	anchor: String,
+	after: bool,
+	label: String,
+) -> Res<FlowView> {
+	state
+		.studio
+		.move_step(&flow, &step, &anchor, after, &label, Source::Ui)
+}
+
+#[tauri::command]
 fn get_layout(state: State<AppState>, id: String, renderer: Option<String>) -> Res<Layout> {
 	state.studio.get_layout(&id, renderer.as_deref())
 }
@@ -477,6 +500,8 @@ pub fn run() {
 			get_node_schema,
 			get_flow,
 			set_flow,
+			check_condition,
+			move_step,
 			get_layout,
 			set_layout,
 			read_script,

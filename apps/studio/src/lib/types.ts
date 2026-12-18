@@ -16,6 +16,10 @@ export type { ErrorKind } from '@liminal-hq/installer-protocol/generated/ErrorKi
 export type { ErrorPayload } from '@liminal-hq/installer-protocol/generated/ErrorPayload';
 export type { Flow } from '@liminal-hq/installer-protocol/generated/Flow';
 export type { FlowInfo } from '@liminal-hq/installer-protocol/generated/FlowInfo';
+export type { ConditionCheck } from '@liminal-hq/installer-protocol/generated/ConditionCheck';
+export type { ConditionCompletion } from '@liminal-hq/installer-protocol/generated/ConditionCompletion';
+export type { ConditionSpan } from '@liminal-hq/installer-protocol/generated/ConditionSpan';
+export type { FlowRow } from '@liminal-hq/installer-protocol/generated/FlowRow';
 export type { FlowView } from '@liminal-hq/installer-protocol/generated/FlowView';
 export type { HistoryView } from '@liminal-hq/installer-protocol/generated/HistoryView';
 export type { HookInfo } from '@liminal-hq/installer-protocol/generated/HookInfo';

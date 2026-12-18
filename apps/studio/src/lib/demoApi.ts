@@ -4,11 +4,18 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 import { lex } from '../editor/luaLex';
-import { validateFlow } from './flowEdit';
 import { resolveForRenderer } from './layoutEdit';
 import { composeScreen } from '@liminal-hq/installer-renderer';
 import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
 import type { Api } from './api';
+import {
+	demoApplyPage,
+	demoCheckCondition,
+	demoFlowProblems,
+	demoMoveStep,
+	demoPageTemplates,
+	demoRows,
+} from './demoFlow';
 import { demoListBinds, demoListLayouts } from './demoLayouts';
 import { demoMedia } from './demoMedia';
 import { MEDIA_DOC } from './media';
@@ -16,6 +23,7 @@ import { demoTauri } from './demoTauri';
 import { demoTerminal } from './demoTerminal';
 import type {
 	ChangeEvent,
+	ConditionCompletion,
 	DocKey,
 	Flow,
 	HistoryEntry,
@@ -92,6 +100,34 @@ export function demoApi(): Api {
 	const installer = byName('installer.toml')[0]?.[1] ?? '';
 	const components = byName('components.toml')[0]?.[1] ?? '';
 	const listeners = new Set<(e: ChangeEvent) => void>();
+	const componentIds = () => tables(components, 'component').map((c) => unquote(c.id));
+	const flowView = (flow: Flow) => ({
+		flow,
+		errors: demoFlowProblems(flow, componentIds()),
+		rows: demoRows(flow),
+	});
+	/** What a person could type in a condition: the demo's stand-in for the backend's list. */
+	const completions = (): ConditionCompletion[] => [
+		...['id', 'renderer', 'os', 'arch'].map((f) => ({
+			text: `target.${f}`,
+			group: 'target',
+			detail: `The target's ${f}.`,
+		})),
+		...tables(components, 'component').map((c) => ({
+			text: `'${unquote(c.id)}' in components`,
+			group: 'component',
+			detail: unquote(c.name),
+		})),
+		...['checklist', 'radio', 'field', 'path']
+			.flatMap((kind) => demoListBinds(layouts, kind))
+			.filter((b, i, all) => all.findIndex((x) => x.bind === b.bind) === i)
+			.map((b) => ({ text: `state.${b.bind}`, group: 'state', detail: b.description })),
+		...['os', 'arch', 'free_space', 'installed'].map((f) => ({
+			text: `system.${f}`,
+			group: 'system',
+			detail: `The ${f.replace('_', ' ')} of the machine.`,
+		})),
+	];
 	let entries: Entry[] = [];
 	let cursor = 0;
 	let preview: Preview | null = null;
@@ -193,7 +229,7 @@ export function demoApi(): Api {
 		flows: [...flows.values()].map((f) => ({
 			id: f.id,
 			steps: f.steps.length,
-			errors: validateFlow(f).length,
+			errors: demoFlowProblems(f, componentIds()).length,
 		})),
 		layouts: [...layouts.keys()],
 		scripts: [...scripts.keys()],
@@ -245,11 +281,35 @@ export function demoApi(): Api {
 		getFlow: async (id) => {
 			const flow = flows.get(id);
 			if (!flow) throw new Error(`flow "${id}" not found`);
-			return { flow, errors: validateFlow(flow) };
+			return flowView(flow);
 		},
 		setFlow: async (id, flow, label) => {
 			edit({ type: 'flow', id }, JSON.stringify(flow), label);
-			return { flow, errors: validateFlow(flow) };
+			return flowView(flow);
+		},
+		moveStep: async (id, step, anchor, after, label) => {
+			const flow = flows.get(id);
+			if (!flow) throw new Error(`flow "${id}" not found`);
+			const moved = demoMoveStep(flow, step, anchor, after);
+			edit({ type: 'flow', id }, JSON.stringify(moved), label);
+			return flowView(moved);
+		},
+		checkCondition: async (text) => demoCheckCondition(text, componentIds(), completions()),
+		listPageTemplates: async () => demoPageTemplates(),
+		planPage: async (request) => {
+			const flow = flows.get(request.flow ?? 'install');
+			if (!flow) throw new Error('flow not found');
+			return demoApplyPage(flow, request, (id) => layouts.has(id)).plan;
+		},
+		addPage: async (request, label) => {
+			const id = request.flow ?? 'install';
+			const flow = flows.get(id);
+			if (!flow) throw new Error('flow not found');
+			const done = demoApplyPage(flow, request, (x) => layouts.has(x));
+			const name = label ?? `Add page ${request.id}`;
+			for (const l of done.layouts) edit({ type: 'layout', id: l.id }, JSON.stringify(l), name);
+			edit({ type: 'flow', id }, JSON.stringify(done.flow), name);
+			return done.plan;
 		},
 		getLayout: async (id, renderer) => {
 			const l = layouts.get(id);
@@ -365,7 +425,8 @@ export function demoApi(): Api {
 		getPreview: async () => preview,
 		// The renderer is Rust, so the browser demo draws a stand-in screen.
 		...demoTerminal(),
-		checkProject: async () => [...flows.values()].flatMap((f) => validateFlow(f)),
+		checkProject: async () =>
+			[...flows.values()].flatMap((f) => demoFlowProblems(f, componentIds())),
 		history: async () => view(),
 		undo: async () => step(-1),
 		redo: async () => step(1),

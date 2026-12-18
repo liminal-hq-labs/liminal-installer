@@ -28,7 +28,7 @@ The chrome copy is refreshed from Waypoint by the steps in `packages/chrome/PROV
 
 Every visible string is in `src/i18n/messages.ts` and read with `t('area.key')` (typed keys, `{name}` tokens) or `tn('area.key', count)` (a `.one` and an `.other` message). A comment `// translator:` above a key is context for whoever translates it. `en-CA` is the source. Add `?locale=en-XA` (accented, 30% longer, in brackets: text that is not from the catalogue shows up unmarked, and clipped text loses its closing bracket) or `?locale=ar-XB` (right to left) to the address of a development server to look at the layout; a release build is always English. The pseudo-locales are generated in `src/i18n/catalogues/`.
 
-`bun run check:i18n` (`apps/studio/scripts/check-i18n.ts`, part of `make validate` and the `Messages` job in `.github/workflows/ci.yml`) fails when a component has a literal in JSX text or in `title`, `label`, `placeholder`, `alt`, `aria-label`, `description`, `actionLabel` or `moreLabel`; when a pseudo-locale has other keys or `{tokens}` than English; when a `.one` has no `.other`; or when a message is never used. Test files are exempt. Text that a backend or a reference owns is not in the catalogue: the flow validation messages that mirror `Flow::validate`, the browser demo's sample data and the script API reference in `src/editor/luaDocs.ts`.
+`bun run check:i18n` (`apps/studio/scripts/check-i18n.ts`, part of `make validate` and the `Messages` job in `.github/workflows/ci.yml`) fails when a component has a literal in JSX text or in `title`, `label`, `placeholder`, `alt`, `aria-label`, `description`, `actionLabel` or `moreLabel`; when a pseudo-locale has other keys or `{tokens}` than English; when a `.one` has no `.other`; or when a message is never used. Test files are exempt. Text that a backend or a reference owns is not in the catalogue: the flow problems and condition errors the backend returns, the browser demo's sample data and the script API reference in `src/editor/luaDocs.ts`.
 
 ## Typed bindings and errors
 
@@ -87,6 +87,10 @@ What keeps this out of release builds:
 - `scripts/dev-automation.test.ts` fails the UI tests if any of those change, or if a child window is added to `windows.rs` without being added to both capability files.
 
 A new kind of child window needs its label in `capabilities/default.json` and `capabilities/dev-automation.json`. The Preferences window keeps the label `preferences`, so both already cover it.
+
+## The Flow screen's parts
+
+`FlowScreen.tsx` holds the graph and the step editor. `src/screens/flow/` has `StepsList.tsx` (the ordered list, with drag and Alt+arrows), `ConditionBox.tsx` (a condition field with the backend's error span and completion; the Layouts inspector reuses it for `enabled_when`), `AddPage.tsx` (page templates, the plan and the add) and `Filmstrip.tsx` (the pages of the install flow as small `PreviewTree` drawings). None of them holds a rule about flows: the list comes from `FlowView.rows`, the problems from `FlowView.errors`, a move is `api.moveStep`, a condition is `api.checkCondition` and a page is `api.planTemplate` and `api.applyTemplate`. `src/lib/flowEdit.ts` keeps the plain graph edits (add, connect, rename) and a mirror of `Flow::validate`, and `src/lib/demoFlow.ts` mirrors the move, the condition reader and the page templates; both are read only by `demoApi.ts` for the browser demo. `flowScreen.test.tsx` runs the screen against a fake backend that answers as the Rust one does.
 
 ## The Layouts screen's parts
 
