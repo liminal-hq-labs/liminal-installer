@@ -9,6 +9,7 @@
 
 pub mod backend;
 pub mod checks;
+pub mod compiled;
 pub mod engine;
 pub mod error;
 pub mod history;
@@ -18,6 +19,7 @@ pub mod mcp;
 pub mod media;
 pub mod mock;
 pub mod project;
+pub mod realrender;
 pub mod resolve;
 pub mod scaffold;
 pub mod screens;
@@ -30,6 +32,7 @@ pub use backend::{
 	BackendError, HookInfo, Preview, PreviewStep, Problem, Screenshot, ScriptReport, Severity,
 	StudioBackend,
 };
+pub use compiled::{CompiledDifference, CompiledItem, CompiledPage, CompiledWidget};
 pub use engine::EngineBackend;
 pub use error::{ErrorKind, ErrorPayload, StudioError};
 pub use history::{Change, Entry, EntrySummary, History, Source};
@@ -37,6 +40,10 @@ pub use layouts::{BindOrigin, BindSuggestion, LayoutEntry};
 pub use li_script::check::Diagnostic as ScriptDiagnostic;
 pub use mock::MockBackend;
 pub use project::{Doc, DocKey, Project};
+pub use realrender::{
+	RealRenderImage, RealRenderJob, RealRenderKey, RealRenderTool, RenderRunner, RenderSpec,
+	RenderState, Runtime, ShellRunner,
+};
 pub use studio::{ChangeEvent, Studio};
 pub use tauri::{TauriImportResult, TauriSettingsChange, TauriView};
 pub use tui::{TuiFrame, TuiKey, TuiKeyResult, TuiOpened, TuiOutcome};
