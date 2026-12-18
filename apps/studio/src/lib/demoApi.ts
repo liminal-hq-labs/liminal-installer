@@ -7,7 +7,9 @@ import { lex } from '../editor/luaLex';
 import { resolveForRenderer } from './layoutEdit';
 import { composeScreen } from '@liminal-hq/installer-renderer';
 import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
-import { noBuild, type Api } from './api';
+import type { Api } from './api';
+import { noAuthoring } from './authoringApi';
+import { demoBuilds, demoTargets } from './demoBuild';
 import {
 	demoApplyPage,
 	demoCheckCondition,
@@ -172,21 +174,23 @@ export function demoApi(): Api {
 			? themesDemo.snapshot()
 			: isMedia(d)
 				? media.snapshot()
-				: // The demo has no `components.toml` or `installer.toml` to edit as text (WP-STU-20).
-					d.type === 'components' || d.type === 'installer'
-					? undefined
-					: d.type === 'tauri'
-						? tauri.snapshot()
-						: d.type === 'flow'
-							? json(flows.get(d.id))
-							: d.type === 'layout'
-								? json(layouts.get(d.id))
-								: scripts.get(d.id);
+				: d.type === 'installer'
+					? authoring.snapshot()
+					: d.type === 'components'
+						? undefined
+						: d.type === 'tauri'
+							? tauri.snapshot()
+							: d.type === 'flow'
+								? json(flows.get(d.id))
+								: d.type === 'layout'
+									? json(layouts.get(d.id))
+									: scripts.get(d.id);
 	const json = (v: unknown) => (v === undefined ? undefined : JSON.stringify(v));
 	const write = (d: Doc, text: string | undefined) => {
 		if (isThemeDoc(d)) themesDemo.restore(text);
 		else if (isMedia(d)) media.restore(text);
-		else if (d.type === 'components' || d.type === 'installer') return;
+		else if (d.type === 'installer') authoring.restore(text);
+		else if (d.type === 'components') return;
 		else if (d.type === 'tauri') tauri.restore(text);
 		else if (d.type === 'script')
 			text === undefined ? scripts.delete(d.id) : scripts.set(d.id, text);
@@ -215,6 +219,21 @@ export function demoApi(): Api {
 		preview = null;
 		emit('edit', doc, label, 'ui');
 	};
+	const authoring = demoTargets(
+		{
+			targets: tables(installer, 'target').map((x) => ({
+				id: unquote(x.id),
+				renderer: unquote(x.renderer),
+				...(unquote(x.theme) ? { theme: unquote(x.theme) } : {}),
+				outputs: list(x.outputs),
+			})),
+			components: tables(components, 'component').map((c) => ({
+				id: unquote(c.id),
+				targets: list(c.targets),
+			})),
+		},
+		(label, before) => edit({ type: 'installer' }, authoring.snapshot(), label, before),
+	);
 	const step = (dir: -1 | 1) => {
 		const entry = dir < 0 ? entries[cursor - 1] : entries[cursor];
 		if (!entry) throw new Error(`nothing to ${dir < 0 ? 'undo' : 'redo'}`);
@@ -225,23 +244,15 @@ export function demoApi(): Api {
 		return view();
 	};
 
-	const targets = (): TargetInfo[] => {
-		const comps = tables(components, 'component');
-		return tables(installer, 'target').map((t) => {
-			const id = unquote(t.id);
-			const renderer = unquote(t.renderer);
-			return {
-				full_id: `${id}:${renderer}`,
-				id,
-				renderer,
-				theme: themesDemo.themeFor(`${id}:${renderer}`) ?? (unquote(t.theme) || 'fizz-win95'),
-				outputs: list(t.outputs),
-				components: comps
-					.filter((c) => !c.targets || list(c.targets).includes(id))
-					.map((c) => unquote(c.id)),
-			};
-		});
-	};
+	const targets = (): TargetInfo[] =>
+		authoring.views().map((v) => ({
+			full_id: v.full_id,
+			id: v.target.id,
+			renderer: v.target.renderer,
+			theme: v.target.theme ?? themesDemo.themeFor(v.full_id) ?? 'fizz-win95',
+			outputs: v.target.outputs,
+			components: v.components,
+		}));
 	const summary = (): ProjectSummary => ({
 		root: 'examples/lt-fizz/installer (demo)',
 		id: 'hq.liminal.lt-fizz',
@@ -255,7 +266,7 @@ export function demoApi(): Api {
 			name: unquote(c.name),
 			required: c.required === 'true',
 			default: c.default !== 'false',
-			targets: list(c.targets),
+			targets: authoring.componentTargets(unquote(c.id)),
 			files: 1,
 			system_folders: (['windows', 'system'] as const).filter((name) =>
 				(c.files ?? '').includes(`"{${name}}`),
@@ -495,8 +506,11 @@ export function demoApi(): Api {
 		getPreview: async () => preview,
 		// The renderer is Rust, so the browser demo draws a stand-in screen.
 		...demoTerminal(),
-		// Building is Rust's: the demo has no builder.
-		...noBuild,
+		// Building is Rust's: the demo steps a made-up job so the Build panel can be looked at.
+		...demoBuilds(() => authoring.views(), 'examples/lt-fizz (demo)'),
+		// Editing targets is Rust's too: the demo keeps the rows in memory. Components and staging are read-only.
+		...noAuthoring,
+		...authoring,
 		// The compiled look and the real render are made by Rust and the real runtimes; the demo has samples.
 		...demoLook({
 			choose: (target, name) => {

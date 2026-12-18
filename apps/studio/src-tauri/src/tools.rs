@@ -3,7 +3,7 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -45,6 +45,17 @@ pub fn check_version(program: &Path) -> Result<String, String> {
 	} else {
 		Ok(line)
 	}
+}
+
+/// Whether `path` is one of `roots` or below one, with no `..` in it to climb out.
+pub fn inside_any(roots: &[PathBuf], path: &Path) -> bool {
+	if path
+		.components()
+		.any(|c| matches!(c, std::path::Component::ParentDir))
+	{
+		return false;
+	}
+	roots.iter().any(|root| path.starts_with(root))
 }
 
 /// Shows `path` in the platform's file manager: its folder, with the file selected where the platform can.
@@ -116,5 +127,18 @@ mod tests {
 		assert!(check_version(&failing).unwrap_err().contains("exited"));
 		let silent = script("silent", "exit 0");
 		assert!(check_version(&silent).unwrap_err().contains("nothing"));
+	}
+
+	#[test]
+	fn only_paths_inside_a_build_output_may_be_shown() {
+		let roots = vec![PathBuf::from("/p/build/dos-x86")];
+		assert!(inside_any(&roots, Path::new("/p/build/dos-x86")));
+		assert!(inside_any(&roots, Path::new("/p/build/dos-x86/SETUP.EXE")));
+		assert!(!inside_any(
+			&roots,
+			Path::new("/p/build/dos-x86/../../secret")
+		));
+		assert!(!inside_any(&roots, Path::new("/p/build/other")));
+		assert!(!inside_any(&[], Path::new("/p/build/dos-x86")));
 	}
 }

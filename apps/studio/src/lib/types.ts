@@ -149,6 +149,7 @@ export type { Scenario } from '@liminal-hq/installer-protocol/generated/Scenario
 export type { WalkStep } from '@liminal-hq/installer-protocol/generated/WalkStep';
 
 // Builds from the Studio: plans, jobs and the runtimes a build carries.
+export type { Artefact } from '@liminal-hq/installer-protocol/generated/Artefact';
 export type { BuildCause } from '@liminal-hq/installer-protocol/generated/BuildCause';
 export type { BuildKind } from '@liminal-hq/installer-protocol/generated/BuildKind';
 export type { BuildPlan } from '@liminal-hq/installer-protocol/generated/BuildPlan';

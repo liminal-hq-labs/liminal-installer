@@ -143,6 +143,25 @@ describe('applying changes', () => {
 		await waitFor(() => expect(port.current.projectsFolder).toBe('/work'));
 	});
 
+	it('keeps the four runtime paths a build carries and says the runner is for a themed .run', async () => {
+		const { port } = await open(testPort(), testHost());
+		await go('Projects');
+		for (const [label, key, value] of [
+			['DOS runtime', 'dosRuntimePath', '/rt/dos/SETUP.EXE'],
+			['Windows 95 runtime', 'win32RuntimePath', '/rt/win32/SETUP.EXE'],
+			['Windows 3.1 runtime', 'win16RuntimePath', '/rt/win16/SETUP.EXE'],
+			['Web runner', 'webRunnerPath', '/rt/web'],
+		] as const) {
+			const box = screen.getByRole('textbox', { name: label });
+			fireEvent.change(box, { target: { value } });
+			fireEvent.blur(box);
+			await waitFor(() => expect(port.current[key]).toBe(value));
+		}
+		const text = document.body.textContent ?? '';
+		expect(text).not.toContain('not available yet');
+		expect(text).toContain('never builds one');
+	});
+
 	it('shows a refused path with its reason', async () => {
 		const { port } = await open();
 		await go('Projects');

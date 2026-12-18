@@ -1,0 +1,103 @@
+/*
+ * (c) Copyright 2026 Liminal HQ, Scott Morris
+ * SPDX-License-Identifier: Apache-2.0 OR MIT
+ */
+
+.head {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 12px;
+	margin-bottom: 8px;
+}
+.head h2 {
+	margin: 0;
+}
+.help {
+	margin: 0 0 8px;
+}
+.wrap {
+	overflow-x: auto;
+}
+.table td {
+	vertical-align: top;
+}
+.row:focus {
+	outline: none;
+}
+.row:focus-within,
+.row.flash {
+	background: var(--lis-bg-hover, rgba(167, 139, 250, 0.08));
+}
+.idCell {
+	min-width: 170px;
+}
+.idCell input {
+	width: 100%;
+}
+.unknown {
+	display: block;
+	margin-top: 2px;
+}
+.outputs {
+	border: 0;
+	margin: 0;
+	padding: 0;
+	min-width: 190px;
+}
+.outputs legend {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.output {
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	margin: 0 0 2px;
+}
+.output small {
+	display: block;
+	color: var(--lis-text-muted);
+}
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	min-width: 150px;
+}
+.listRow td {
+	background: var(--lis-bg-card);
+}
+.checklist {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+	gap: 4px 16px;
+}
+.checklist label {
+	display: flex;
+	gap: 6px;
+	align-items: baseline;
+}
+.lastBuild {
+	display: block;
+	margin-top: 4px;
+	max-width: 240px;
+}
+.add {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-top: 12px;
+}
+.headActions {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
