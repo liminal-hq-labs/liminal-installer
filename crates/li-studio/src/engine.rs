@@ -575,7 +575,8 @@ impl StudioBackend for EngineBackend {
 		                  hook: &str,
 		                  ok: bool,
 		                  summary: String,
-		                  lines: Vec<String>| {
+		                  lines: Vec<String>,
+		                  fields: serde_json::Map<String, serde_json::Value>| {
 			output.push(format!("{hook}: {summary}"));
 			output.extend(lines.iter().map(|l| format!("  {l}")));
 			tests.push(HookRun {
@@ -583,6 +584,7 @@ impl StudioBackend for EngineBackend {
 				ok,
 				summary,
 				lines,
+				fields,
 			});
 		};
 
@@ -608,7 +610,13 @@ impl StudioBackend for EngineBackend {
 								.join(", ")
 						}
 					);
-					record(&mut tests, "detect", true, summary, notes(&script));
+					let fields = page
+						.fields
+						.iter()
+						.filter(|(k, _)| changed.contains(k))
+						.map(|(k, v)| (k.clone(), v.clone()))
+						.collect();
+					record(&mut tests, "detect", true, summary, notes(&script), fields);
 				}
 				Err(e) => {
 					let p = script_problem(&scope, Some("detect"), &e);
@@ -618,6 +626,7 @@ impl StudioBackend for EngineBackend {
 						false,
 						p.message.clone(),
 						notes(&script),
+						Default::default(),
 					);
 					diagnostics.push(p);
 				}
@@ -633,7 +642,14 @@ impl StudioBackend for EngineBackend {
 					};
 					let mut lines = found.clone();
 					lines.extend(notes(&script));
-					record(&mut tests, "validate", true, summary, lines);
+					record(
+						&mut tests,
+						"validate",
+						true,
+						summary,
+						lines,
+						Default::default(),
+					);
 				}
 				Err(e) => {
 					let p = script_problem(&scope, Some("validate"), &e);
@@ -643,6 +659,7 @@ impl StudioBackend for EngineBackend {
 						false,
 						p.message.clone(),
 						notes(&script),
+						Default::default(),
 					);
 					diagnostics.push(p);
 				}
@@ -681,11 +698,19 @@ impl StudioBackend for EngineBackend {
 						true,
 						format!("ok, adds {} operation(s)", ops.len()),
 						lines,
+						Default::default(),
 					);
 				}
 				Err(e) => {
 					let p = script_problem(&scope, Some(name), &e);
-					record(&mut tests, name, false, p.message.clone(), notes(&script));
+					record(
+						&mut tests,
+						name,
+						false,
+						p.message.clone(),
+						notes(&script),
+						Default::default(),
+					);
 					diagnostics.push(p);
 				}
 			}
@@ -1111,6 +1136,20 @@ mod tests {
 		assert!(dos.tests[0].ok);
 		assert!(dos.tests[0].summary.contains("seen"), "{:?}", dos.tests[0]);
 		assert!(dos.tests[0].summary.contains("count"), "{:?}", dos.tests[0]);
+	}
+
+	#[test]
+	fn detect_reports_the_fields_it_set_as_values() {
+		let p = open("lt-fizz");
+		let src =
+			"function detect(page)\n\tpage.fields.card = 'sb16'\n\tpage.fields.irq = 5\nend\n";
+		let report = EngineBackend
+			.test_script(&p, "scripts/x.lua", src, None)
+			.unwrap();
+		let fields = &report.tests[0].fields;
+		assert_eq!(fields.get("card"), Some(&serde_json::json!("sb16")));
+		assert_eq!(fields.get("irq"), Some(&serde_json::json!(5)));
+		assert!(!fields.contains_key("install.path"), "{fields:?}");
 	}
 
 	#[test]

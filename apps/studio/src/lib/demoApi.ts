@@ -118,6 +118,15 @@ interface Entry extends HistoryEntry {
 	after: string | undefined;
 }
 
+/** The fields a demo `detect` sets: `page.fields.name = 'text'` and `page.fields.name = 5` lines. */
+function demoDetectFields(source: string): Record<string, unknown> {
+	const fields: Record<string, unknown> = {};
+	for (const m of source.matchAll(/page\.fields\.(\w+)\s*=\s*(?:'([^']*)'|(\d+))/g)) {
+		fields[m[1]!] = m[2] ?? Number(m[3]);
+	}
+	return fields;
+}
+
 export function demoApi(): Api {
 	const flows = new Map<string, Flow>(
 		byName('/flows/').map(([k, v]) => [stem(k), JSON.parse(v) as Flow]),
@@ -326,6 +335,8 @@ export function demoApi(): Api {
 				ok: true,
 				summary: 'ok (demo run)',
 				lines: target ? [`sample: ${target}`] : [],
+				// The demo reads plain `page.fields.name = 'text'` or number assignments; Rust runs the script.
+				...(h.name === 'detect' ? { fields: demoDetectFields(source) } : {}),
 			})),
 		};
 	};

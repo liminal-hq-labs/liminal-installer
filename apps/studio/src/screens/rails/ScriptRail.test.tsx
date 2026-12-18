@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Tests that the Scripts rail asks the backend which step a script serves and draws that page.
+// Tests that the Scripts rail asks the backend which step a script serves and draws that page with the fields `detect` set.
 //
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
@@ -51,7 +51,7 @@ afterEach(() => {
 });
 
 describe('the Scripts rail', () => {
-	it('draws the page the backend says the script serves', async () => {
+	it('draws the page the backend says the script serves, with the fields detect set', async () => {
 		const asked: string[] = [];
 		const api = {
 			...noTerminal,
@@ -115,9 +115,7 @@ describe('the Scripts rail', () => {
 			);
 		});
 		await vi.waitFor(() => expect(asked).toEqual(['scripts/sound.lua']));
-		await vi.waitFor(() =>
-			expect(host.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('Sound'),
-		);
+		await vi.waitFor(() => expect(host.querySelector('.pvInput')?.textContent).toBe('sb16'));
 		expect(host.textContent).toContain('sound');
 	});
 });
