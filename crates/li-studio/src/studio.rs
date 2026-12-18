@@ -376,6 +376,34 @@ impl Studio {
 		Ok(true)
 	}
 
+	/// Writes one document without a history entry, for a change too big to keep (a theme asset above
+	/// the undo limit). The change event still goes out; what it left in the history is untouched.
+	pub(crate) fn apply_unrecorded(
+		&self,
+		key: DocKey,
+		after: Option<Doc>,
+		label: &str,
+		source: Source,
+	) -> Result<(), StudioError> {
+		let event = {
+			let mut inner = self.inner.lock().expect("studio");
+			let project = inner.project.as_mut().ok_or(StudioError::NoProject)?;
+			project.put(&key, after)?;
+			inner.preview = None;
+			ChangeEvent {
+				kind: "edit",
+				doc: Some(key.clone()),
+				docs: vec![key],
+				label: label.to_owned(),
+				source,
+				can_undo: inner.history.can_undo(),
+				can_redo: inner.history.can_redo(),
+			}
+		};
+		self.emit(event);
+		Ok(())
+	}
+
 	pub fn set_flow(
 		&self,
 		id: &str,

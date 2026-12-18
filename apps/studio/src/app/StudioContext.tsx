@@ -12,6 +12,7 @@ import type { ProjectState } from '../stores/project';
 import type { ScriptState } from '../stores/script';
 import type { Studio } from '../stores/studio';
 import type { TauriState } from '../stores/tauri';
+import type { ThemesState } from '../stores/themes';
 import type { ToastState } from '../stores/toasts';
 
 const StudioContext = createContext<Studio | null>(null);
@@ -42,6 +43,10 @@ export function useTauri<T>(select: (state: TauriState) => T): T {
 
 export function useMedia<T>(select: (state: MediaState) => T): T {
 	return useStore(useStudio().media.store, select);
+}
+
+export function useThemes<T>(select: (state: ThemesState) => T): T {
+	return useStore(useStudio().themes.store, select);
 }
 
 export function useToast<T>(select: (state: ToastState) => T): T {

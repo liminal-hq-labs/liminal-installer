@@ -6,9 +6,9 @@ How the Studio window is put together, and how to drive it while developing. `SP
 
 `apps/studio` is the house layout: `index.html`, `vite.config.ts` and `src/` (React 19) with `src-tauri/` beside them. The shared window chrome is the workspace package `packages/chrome`. The Studio's own folders:
 
-- `src/app/` has `startApp.tsx` (mounts the app, returns the `App` a shell drives), `Shell.tsx` (sidebar, status bar, history popover, toast), `router.tsx` (the seven routes on memory history) and `StudioContext.tsx` (the hooks that read the stores).
+- `src/app/` has `startApp.tsx` (mounts the app, returns the `App` a shell drives), `Shell.tsx` (sidebar, status bar, history popover, toast), `router.tsx` (the eight routes on memory history) and `StudioContext.tsx` (the hooks that read the stores).
 - `src/stores/` has the zustand stores (project, preview, script draft, toasts) and `studio.ts`, where `createStudio` holds the actions. The backend arrives as `api`, so `src/app/*.test.tsx` runs the whole app against a fake one under happy-dom.
-- `src/screens/` has Project, Flow, Layouts, Scripts, Dry-run, Tauri and Media (with its parts in `src/screens/media/`), each with its CSS Module. `src/preview/` draws a layout tree in the four looks. `src/ui/` has the shared CSS Modules (cards, buttons, fields, text colours).
+- `src/screens/` has Project, Flow, Layouts, Scripts, Dry-run, Tauri, Media (with its parts in `src/screens/media/`) and Themes (with its parts in `src/screens/themes/`), each with its CSS Module. `src/preview/` draws a layout tree in the four looks. `src/ui/` has the shared CSS Modules (cards, buttons, fields, text colours).
 - `src/chrome/` is the layer around the chrome package, described below. `src/i18n/` is the message catalogue. `src/theme/` has the tokens. `src/services/logger.ts` forwards `console.*` to `tauri-plugin-log`.
 
 Imports of the chrome are by deep path (`@liminal-hq/studio-chrome/TitleBar`), never a barrel.
@@ -150,6 +150,16 @@ scripts/realshot.sh --runtime win32 --exe win32/dist/SETUP.EXE --lpk SETUP.LPK -
 The cache is `~/.cache/liminal-installer/realshots/<key>.png` with a `<key>.json` beside it for the timings (`LI_REALSHOT_CACHE` moves it). The key is a SHA-256 over the compiled pack, the runtime's own bytes, the step, the play script, the page number, the keys and the script's version. Wine prefixes are kept in `~/.cache/liminal-installer/realshots-home` (`LI_REALSHOT_HOME`) and locked while a run uses one; a run that goes on to copy uses a throwaway prefix. Measured for Lt. Fizz's components page with a kept prefix: Windows 95 8.2 s, Windows 3.1 12.7 s, DOS 11.2 s; the first run of a runtime adds 15 to 16 s to make the prefix. Only the Wine and DOSBox pictures are the real thing; the real Windows, a real machine's fonts and sound stay with the Windows dev VM and the owner's tests. A Windows 3.1 picture is Wine's, and Wine's free disk space shows in the Windows pictures, not the host's sample.
 
 The unit tests use a fake runner and a scratch cache. The real run is `cargo nextest run -p li-studio --run-ignored only real_runs_of_lt_fizz --no-capture` (set `LI_REAL_OUT` to keep the pictures); it is never in the UI test job.
+
+## Themes screen
+
+The Themes screen (View > Themes, `Ctrl+8`, `/themes`) is where a person sees and edits a project's themes. `SPEC.md` section 13 has the behaviour and D145 the reasons. The backend is the source of truth and the web view only draws it:
+
+- **Rust** is `crates/li-studio/src/theme_edit.rs`: the wire types (`ThemeSummary`, `ThemeView`, `ThemeEdit`, `PageRow`, `AssetInfo`, `SideImageInfo`, `SideLimits`, `ThemeProblem`, `AssetResult`), `apply_edit` (the `toml_edit` edit that keeps comments and order), and `Studio::list_themes`, `get_theme`, `update_theme`, `import_asset` and `remove_asset`. `project.rs` has the two document keys, `DocKey::ThemeToml` and `DocKey::Asset`. The shell has a command of each name, and `mcp.rs` a tool of each name.
+- **Pictures** are never copied into the page. `get_theme` and `update_theme` in the shell allow each asset of the theme for Tauri's asset protocol (`app.asset_protocol_scope().allow_file`, with `protocol-asset` on and an empty `assetProtocol.scope` in `tauri.conf.json`), and the UI loads it from `api.assetUrl(path, version)`, which is `convertFileSrc` plus a version so a replaced picture is loaded again. The CSP allows `asset:` and `http://asset.localhost` for images.
+- **The UI** is `src/stores/themes.ts` (the list, the picked theme's view, the tab and the actions), `src/screens/ThemesScreen.tsx` and `src/screens/themes/` (`ThemeList`, `ThemeDetail`, `ThemeForm`, `AssetList`, `SidePanel`, `TomlEditor`, `NewThemeCard`). Removing an asset asks in the confirmation window (`Studio.removeThemeAsset`).
+- **The browser demo** (`src/lib/demoThemes.ts`) builds themes from the examples' `theme.toml` files and assets and generates three bitmaps (a dark foot, a light foot and one over the limits) as data URLs; its edits write plain lines, not the format-keeping edit. The demo's file picker hands out the generated bitmaps in turn.
+- `src/app/themesScreen.test.tsx` runs the screen over the demo backend; the Rust tests are in `theme_edit.rs`.
 
 ## Media screen
 

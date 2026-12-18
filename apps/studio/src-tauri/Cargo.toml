@@ -23,7 +23,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 li-model = { path = "../../../crates/li-model" }
 li-studio = { path = "../../../crates/li-studio" }
-tauri = { version = "2", features = [] }
+# `protocol-asset` serves a theme's pictures to the web view; `get_theme` lets each file in, one at a time (scope is empty in tauri.conf.json).
+tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
 # Writes the log file and takes the webview's `console` output through `src/services/logger.ts`.
 tauri-plugin-log = "2"

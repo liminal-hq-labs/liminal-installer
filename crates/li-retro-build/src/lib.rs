@@ -208,6 +208,12 @@ pub fn theme_side_image(theme: &li_engine::project::ThemeData) -> Result<Option<
 	else {
 		return Ok(None);
 	};
+	side_image_file(&theme.dir, name).map(Some)
+}
+
+/// The side image `name` below a theme's folder `dir`, read and checked: the one rule `liminst check`,
+/// `build` and the Studio share.
+pub fn side_image_file(dir: &std::path::Path, name: &str) -> Result<Vec<u8>, String> {
 	let relative = std::path::Path::new(name);
 	if relative.is_absolute()
 		|| relative
@@ -218,11 +224,11 @@ pub fn theme_side_image(theme: &li_engine::project::ThemeData) -> Result<Option<
 			"the side image `{name}` must be a path below the theme's folder"
 		));
 	}
-	let path = theme.dir.join(relative);
+	let path = dir.join(relative);
 	let bytes = std::fs::read(&path)
 		.map_err(|e| format!("cannot read the side image {}: {e}", path.display()))?;
 	li_retro::side::Side::parse(&bytes).map_err(|m| format!("{}: {m}", path.display()))?;
-	Ok(Some(bytes))
+	Ok(bytes)
 }
 
 /// Compiles for any of the runtimes.

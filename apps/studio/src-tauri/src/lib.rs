@@ -17,6 +17,7 @@ use agent::Agent;
 use li_model::{Flow, Layout};
 use li_studio::mcp::McpInfo;
 use li_studio::media::{MediaEdit, MediaInfo, MediaKind, MediaPlan};
+use li_studio::theme_edit::{AssetResult, ThemeEdit, ThemeSummary, ThemeView};
 use li_studio::studio::{FlowView, HistoryView, ProjectSummary, TargetInfo};
 use li_studio::templates::{
 	NewTheme, TemplateInfo, TemplateKind, TemplatePlan, TemplatePreview, TemplateProblem,
@@ -353,6 +354,67 @@ fn new_theme(state: State<AppState>, theme: NewTheme, label: Option<String>) -> 
 	state.studio.new_theme(&theme, label.as_deref(), Source::Ui)
 }
 
+/// Lets the web view load each of a theme's files through the asset protocol, and no others.
+fn allow_assets(app: &tauri::AppHandle, view: &ThemeView) -> Res<()> {
+	let scope = app.asset_protocol_scope();
+	for asset in &view.assets {
+		scope.allow_file(&asset.path).map_err(internal)?;
+	}
+	Ok(())
+}
+
+#[tauri::command]
+fn list_themes(state: State<AppState>) -> Res<Vec<ThemeSummary>> {
+	state.studio.list_themes()
+}
+
+#[tauri::command]
+fn get_theme(app: tauri::AppHandle, state: State<AppState>, id: String) -> Res<ThemeView> {
+	let view = state.studio.get_theme(&id)?;
+	allow_assets(&app, &view)?;
+	Ok(view)
+}
+
+#[tauri::command]
+fn update_theme(
+	app: tauri::AppHandle,
+	state: State<AppState>,
+	id: String,
+	edit: ThemeEdit,
+	label: String,
+) -> Res<ThemeView> {
+	let view = state.studio.update_theme(&id, &edit, &label, Source::Ui)?;
+	allow_assets(&app, &view)?;
+	Ok(view)
+}
+
+#[tauri::command]
+fn import_asset(
+	state: State<AppState>,
+	theme: String,
+	source: String,
+	name: Option<String>,
+	label: String,
+) -> Res<AssetResult> {
+	state.studio.import_asset(
+		&theme,
+		&PathBuf::from(source),
+		name.as_deref(),
+		&label,
+		Source::Ui,
+	)
+}
+
+#[tauri::command]
+fn remove_asset(
+	state: State<AppState>,
+	theme: String,
+	name: String,
+	label: String,
+) -> Res<AssetResult> {
+	state.studio.remove_asset(&theme, &name, &label, Source::Ui)
+}
+
 #[tauri::command]
 fn history(state: State<AppState>) -> HistoryView {
 	state.studio.history()
@@ -535,6 +597,11 @@ pub fn run() {
 			plan_template,
 			apply_template,
 			new_theme,
+			list_themes,
+			get_theme,
+			update_theme,
+			import_asset,
+			remove_asset,
 			history,
 			undo,
 			redo,

@@ -1,4 +1,4 @@
-// The router for the main window's seven screens, over an in-memory history.
+// The router for the main window's eight screens, over an in-memory history.
 //
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
@@ -16,6 +16,7 @@ import { PreviewScreen } from '../screens/PreviewScreen';
 import { ProjectScreen } from '../screens/ProjectScreen';
 import { ScriptScreen } from '../screens/ScriptScreen';
 import { TauriScreen } from '../screens/TauriScreen';
+import { ThemesScreen } from '../screens/ThemesScreen';
 import type { Navigator } from '../stores/studio';
 import { Shell } from './Shell';
 import { SCREEN_PATHS, screenAt } from './screens';
@@ -53,6 +54,11 @@ const routeTree = rootRoute.addChildren([
 		getParentRoute: () => rootRoute,
 		path: SCREEN_PATHS.media,
 		component: MediaScreen,
+	}),
+	createRoute({
+		getParentRoute: () => rootRoute,
+		path: SCREEN_PATHS.themes,
+		component: ThemesScreen,
 	}),
 ]);
 

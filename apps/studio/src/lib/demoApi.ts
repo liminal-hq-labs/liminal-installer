@@ -18,6 +18,7 @@ import {
 } from './demoFlow';
 import { demoListBinds, demoListLayouts } from './demoLayouts';
 import { demoMedia } from './demoMedia';
+import { demoThemes, type DemoAsset, type DemoThemeState, type DemoThemes } from './demoThemes';
 import { MEDIA_DOC } from './media';
 import { demoTauri } from './demoTauri';
 import { demoTerminal } from './demoTerminal';
@@ -38,7 +39,7 @@ import type {
 } from './types';
 
 const files = import.meta.glob(
-	'../../../../examples/lt-fizz/installer/{*.toml,flows/*.json,layouts/*.json,themes/*/layouts/*.json,scripts/*.lua}',
+	'../../../../examples/lt-fizz/installer/{*.toml,flows/*.json,layouts/*.json,themes/*/layouts/*.json,themes/*/theme.toml,themes/*/assets/*,scripts/*.lua}',
 	{
 		query: '?raw',
 		import: 'default',
@@ -77,7 +78,28 @@ function tables(text: string, name: string): Record<string, string>[] {
 const unquote = (s: string | undefined) => (s ?? '').replace(/^"|"$/g, '');
 const list = (s: string | undefined) => [...(s ?? '').matchAll(/"([^"]*)"/g)].map((m) => m[1]!);
 
+/** The example's themes: each `theme.toml` and the files in its `assets/` folder. */
+function exampleThemes(): Record<string, DemoThemeState> {
+	const out: Record<string, DemoThemeState> = {};
+	for (const [path, raw] of Object.entries(files)) {
+		const m = /\/themes\/([^/]+)\/(theme\.toml|assets\/[^/]+)$/.exec(path);
+		if (!m) continue;
+		const theme = (out[m[1]!] ??= { toml: '', assets: [] });
+		if (m[2] === 'theme.toml') theme.toml = raw;
+		else {
+			const asset: DemoAsset = {
+				name: m[2]!,
+				size: new TextEncoder().encode(raw).length,
+				url: m[2]!.endsWith('.svg') ? `data:image/svg+xml;utf8,${encodeURIComponent(raw)}` : '',
+			};
+			theme.assets.push(asset);
+		}
+	}
+	return out;
+}
+
 type Doc = DocKey;
+const isThemeDoc = (d: Doc) => d.type === 'theme' || d.type === 'themetoml' || d.type === 'asset';
 const isMedia = (d: Doc): d is { type: 'media' } => d.type === 'media';
 interface Entry extends HistoryEntry {
 	before: string | undefined;
@@ -134,19 +156,23 @@ export function demoApi(): Api {
 
 	const tauri = demoTauri();
 	const media = demoMedia();
+	let themesDemo!: DemoThemes;
 	const read = (d: Doc): string | undefined =>
-		isMedia(d)
-			? media.snapshot()
-			: d.type === 'tauri'
-				? tauri.snapshot()
-				: d.type === 'flow'
-					? json(flows.get(d.id))
-					: d.type === 'layout'
-						? json(layouts.get(d.id))
-						: scripts.get(d.id);
+		isThemeDoc(d)
+			? themesDemo.snapshot()
+			: isMedia(d)
+				? media.snapshot()
+				: d.type === 'tauri'
+					? tauri.snapshot()
+					: d.type === 'flow'
+						? json(flows.get(d.id))
+						: d.type === 'layout'
+							? json(layouts.get(d.id))
+							: scripts.get(d.id);
 	const json = (v: unknown) => (v === undefined ? undefined : JSON.stringify(v));
 	const write = (d: Doc, text: string | undefined) => {
-		if (isMedia(d)) media.restore(text);
+		if (isThemeDoc(d)) themesDemo.restore(text);
+		else if (isMedia(d)) media.restore(text);
 		else if (d.type === 'tauri') tauri.restore(text);
 		else if (d.type === 'script')
 			text === undefined ? scripts.delete(d.id) : scripts.set(d.id, text);
@@ -194,7 +220,7 @@ export function demoApi(): Api {
 				full_id: `${id}:${renderer}`,
 				id,
 				renderer,
-				theme: unquote(t.theme) || 'fizz-win95',
+				theme: themesDemo.themeFor(`${id}:${renderer}`) ?? (unquote(t.theme) || 'fizz-win95'),
 				outputs: list(t.outputs),
 				components: comps
 					.filter((c) => !c.targets || list(c.targets).includes(id))
@@ -208,7 +234,7 @@ export function demoApi(): Api {
 		name: 'Lieutenant Fizz — Episode One',
 		publisher: 'Liminal HQ',
 		version: 'from git-tag',
-		default_theme: 'fizz-win95',
+		default_theme: themesDemo.defaultTheme(),
 		targets: targets(),
 		components: tables(components, 'component').map((c) => ({
 			id: unquote(c.id),
@@ -221,11 +247,7 @@ export function demoApi(): Api {
 				(c.files ?? '').includes(`"{${name}}`),
 			),
 		})),
-		themes: [
-			{ id: 'fizz-dos', name: 'Fizz DOS', renderers: ['tui-retro'] },
-			{ id: 'fizz-win95', name: 'Fizz Windows 95', renderers: ['win16', 'win32-classic', 'tui'] },
-			{ id: 'fizz-modern', name: 'Fizz Windows 11', renderers: ['web', 'canvas'] },
-		],
+		themes: themesDemo.infos(),
 		flows: [...flows.values()].map((f) => ({
 			id: f.id,
 			steps: f.steps.length,
@@ -234,6 +256,19 @@ export function demoApi(): Api {
 		layouts: [...layouts.keys()],
 		scripts: [...scripts.keys()],
 	});
+	themesDemo = demoThemes({
+		themes: exampleThemes(),
+		targets,
+		layoutIds: () => [...layouts.keys()],
+		defaultTheme: 'fizz-win95',
+	});
+	/** Runs a change to the themes as one undoable entry. */
+	const themeChange = async <T>(doc: Doc, label: string, action: () => Promise<T>): Promise<T> => {
+		const before = themesDemo.snapshot();
+		const result = await action();
+		edit(doc, themesDemo.snapshot(), label, before);
+		return result;
+	};
 	const report = (path: string, source: string, target?: string): ScriptReport => {
 		const hooks = [
 			['detect', 'A page opens'],
@@ -450,6 +485,27 @@ export function demoApi(): Api {
 			edit(MEDIA_DOC, media.snapshot(), label, before);
 		},
 		pickReadme: async () => 'media/README.TXT',
+		listThemes: () => themesDemo.listThemes(),
+		getTheme: (id) => themesDemo.getTheme(id),
+		updateTheme: (id, change, label) =>
+			themeChange({ type: 'themetoml', id }, label, () =>
+				themesDemo.updateTheme(id, change, label),
+			),
+		importAsset: (theme, source, name, label) =>
+			themeChange({ type: 'asset', id: `themes/${theme}/${name ?? source}` }, label, () =>
+				themesDemo.importAsset(theme, source, name, label),
+			),
+		removeAsset: (theme, name, label) =>
+			themeChange({ type: 'asset', id: `themes/${theme}/${name}` }, label, () =>
+				themesDemo.removeAsset(theme, name, label),
+			),
+		pickAsset: () => themesDemo.pickAsset(),
+		listThemeTemplates: () => themesDemo.listThemeTemplates(),
+		newTheme: (request, label) =>
+			themeChange({ type: 'theme', id: request.id }, label, () =>
+				themesDemo.newTheme(request, label),
+			),
+		assetUrl: (path, version) => themesDemo.assetUrl(path, version),
 		getTauri: async () => tauri.view(),
 		importTauri: async (_config, label) => {
 			const before = tauri.snapshot();
