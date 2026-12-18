@@ -5,6 +5,7 @@
 
 import { BuildPanel } from '../build/BuildPanel';
 import { MessageText } from '../ui/MessageText';
+import { GuidedStaging } from './project/GuidedStaging';
 import { TargetsEditor } from './project/TargetsEditor';
 import { useEffect, useRef } from 'react';
 import { t, tn } from '../i18n/messages';
@@ -70,6 +71,7 @@ function ProjectScreenBody() {
 					{t('project.dryRunTarget')}
 				</button>
 			</div>
+			<GuidedStaging />
 			<div className={ui.stats}>
 				<Stat
 					label={t('project.targets')}
