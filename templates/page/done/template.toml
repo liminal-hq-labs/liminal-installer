@@ -1,0 +1,13 @@
+# Page template: Done.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+[template]
+format      = 1
+kind        = "page"
+id          = "done"
+version     = 1
+name        = "Done"
+description = "The last page, with an option to launch the product"
+renderers   = []

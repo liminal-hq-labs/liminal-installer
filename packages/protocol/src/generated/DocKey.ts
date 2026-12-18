@@ -3,4 +3,4 @@
 /**
  * Names one editable document.
  */
-export type DocKey = { "type": "flow", "id": string } | { "type": "layout", "id": string } | { "type": "script", "id": string } | { "type": "tauri" } | { "type": "media" };
+export type DocKey = { "type": "flow", "id": string } | { "type": "layout", "id": string } | { "type": "script", "id": string } | { "type": "tauri" } | { "type": "media" } | { "type": "theme", "id": string };

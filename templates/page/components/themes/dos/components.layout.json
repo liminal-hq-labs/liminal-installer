@@ -1,0 +1,149 @@
+{
+	"$schema": "https://liminal-hq.github.io/installer/schema/layout.json",
+	"version": 1,
+	"id": "components",
+	"root": {
+		"kind": "dialog",
+		"props": {
+			"title": "Components",
+			"label": "Components",
+			"border": "double",
+			"shadow": true,
+			"width": 56
+		},
+		"children": [
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "column",
+					"gap": 1
+				},
+				"children": [
+					{
+						"kind": "text",
+						"props": {
+							"text": "Choose what to install.",
+							"role": "body"
+						}
+					},
+					{
+						"kind": "checklist",
+						"bind": "components.selected",
+						"props": {
+							"label": "Components",
+							"items": "components",
+							"sunken": true
+						}
+					},
+					{
+						"kind": "text",
+						"props": {
+							"text": "Space required: {install.size} · Free: {system.free_space}",
+							"role": "caption"
+						}
+					}
+				]
+			},
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "row",
+					"gap": 2,
+					"align": "centre",
+					"region": "footer"
+				},
+				"children": [
+					{
+						"kind": "button",
+						"props": {
+							"label": "Back",
+							"action": "back",
+							"hotkey": "B"
+						}
+					},
+					{
+						"kind": "button",
+						"props": {
+							"label": "Next",
+							"action": "next",
+							"default": true,
+							"hotkey": "N"
+						}
+					},
+					{
+						"kind": "button",
+						"props": {
+							"label": "Cancel",
+							"action": "cancel"
+						}
+					}
+				]
+			},
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "column",
+					"gap": 1,
+					"region": "side"
+				},
+				"children": [
+					{
+						"kind": "text",
+						"props": {
+							"text": "{product.name}",
+							"role": "title"
+						}
+					},
+					{
+						"kind": "progress",
+						"props": {
+							"label": "Setup steps",
+							"role": "steps",
+							"value": 4,
+							"max": 8,
+							"text": "Step 4 of 8"
+						}
+					}
+				]
+			},
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "row",
+					"gap": 3,
+					"region": "hints"
+				},
+				"children": [
+					{
+						"kind": "text",
+						"props": {
+							"text": "Move",
+							"key": "↑↓"
+						}
+					},
+					{
+						"kind": "text",
+						"props": {
+							"text": "Toggle",
+							"key": "Space"
+						}
+					},
+					{
+						"kind": "text",
+						"props": {
+							"text": "Accept",
+							"key": "Enter"
+						}
+					},
+					{
+						"kind": "text",
+						"props": {
+							"text": "Back",
+							"key": "Esc"
+						}
+					}
+				]
+			}
+		]
+	}
+}

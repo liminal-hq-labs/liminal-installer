@@ -1,0 +1,13 @@
+# Page template: Components.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+[template]
+format      = 1
+kind        = "page"
+id          = "components"
+version     = 1
+name        = "Components"
+description = "A checklist of the product's components with the space each needs"
+renderers   = []

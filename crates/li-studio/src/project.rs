@@ -27,6 +27,9 @@ pub enum DocKey {
 	/// The project's `[[media]]` entries: the document is `installer.toml`, which a Tauri change
 	/// also writes, so the history keeps each one's whole text.
 	Media,
+	/// A theme's whole folder, `themes/<id>/`: `theme.toml`, its layouts and its assets. Added or
+	/// removed as one document, so a new theme is one undo.
+	Theme(String),
 }
 
 /// The text of the files a Tauri import or settings change writes.
@@ -47,6 +50,30 @@ pub enum Doc {
 	Tauri(TauriFiles),
 	/// The text of `installer.toml`.
 	Media(String),
+	Theme(ThemeFiles),
+}
+
+/// Every file of a theme's folder, by path below `themes/<id>/`, with `/` separators.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ThemeFiles {
+	pub files: BTreeMap<String, Vec<u8>>,
+}
+
+impl Doc {
+	/// About how much memory the document holds, for the history's byte limit.
+	pub fn weight(&self) -> usize {
+		match self {
+			Doc::Flow(f) => serde_json::to_vec(f).map_or(0, |v| v.len()),
+			Doc::Layout(l) => serde_json::to_vec(l).map_or(0, |v| v.len()),
+			Doc::Script(s) | Doc::Media(s) => s.len(),
+			Doc::Tauri(t) => {
+				t.installer_toml.len()
+					+ t.components_toml.len()
+					+ t.snapshot_json.as_ref().map_or(0, String::len)
+			}
+			Doc::Theme(t) => t.files.iter().map(|(k, v)| k.len() + v.len()).sum(),
+		}
+	}
 }
 
 /// An `installer/` directory loaded into memory.
@@ -102,6 +129,7 @@ impl DocKey {
 			DocKey::Flow(id) => safe_id(id) && !id.contains('/'),
 			DocKey::Layout(id) => safe_id(id),
 			DocKey::Script(path) => safe_script(path),
+			DocKey::Theme(id) => safe_segment(id),
 			DocKey::Tauri | DocKey::Media => true,
 		};
 		if ok {
@@ -119,7 +147,37 @@ impl DocKey {
 				None => format!("layouts/{id}.layout.json"),
 			},
 			DocKey::Script(path) => path.clone(),
+			DocKey::Theme(id) => format!("themes/{id}"),
 			DocKey::Tauri | DocKey::Media => "installer.toml".to_owned(),
+		}
+	}
+}
+
+/// A path below a theme's folder: relative, no `..`, no backslash or colon.
+fn safe_theme_path(path: &str) -> bool {
+	!path.is_empty()
+		&& !path.starts_with('/')
+		&& !path.contains(['\\', ':', '\0'])
+		&& path
+			.split('/')
+			.all(|part| !part.is_empty() && part != "." && part != "..")
+}
+
+/// Reads every file below `dir` into `out`, keyed by its path below the starting folder.
+fn read_tree(dir: &Path, prefix: &str, out: &mut BTreeMap<String, Vec<u8>>) {
+	let Ok(rd) = fs::read_dir(dir) else { return };
+	for entry in rd.filter_map(Result::ok) {
+		let name = entry.file_name().to_string_lossy().into_owned();
+		let rel = format!("{prefix}{name}");
+		let path = entry.path();
+		match entry.file_type() {
+			Ok(t) if t.is_dir() => read_tree(&path, &format!("{rel}/"), out),
+			Ok(t) if t.is_file() => {
+				if let Ok(bytes) = fs::read(&path) {
+					out.insert(rel, bytes);
+				}
+			}
+			_ => {}
 		}
 	}
 }
@@ -228,6 +286,14 @@ impl Project {
 			DocKey::Flow(id) => self.flows.get(id).cloned().map(Doc::Flow),
 			DocKey::Layout(id) => self.layouts.get(id).cloned().map(Doc::Layout),
 			DocKey::Script(path) => self.scripts.get(path).cloned().map(Doc::Script),
+			DocKey::Theme(id) => {
+				if !self.themes.contains_key(id) {
+					return None;
+				}
+				let mut files = BTreeMap::new();
+				read_tree(&self.root.join("themes").join(id), "", &mut files);
+				Some(Doc::Theme(ThemeFiles { files }))
+			}
 			DocKey::Media => fs::read_to_string(self.root.join("installer.toml"))
 				.ok()
 				.map(Doc::Media),
@@ -249,6 +315,9 @@ impl Project {
 		}
 		if *key == DocKey::Media {
 			return self.put_media(doc);
+		}
+		if let DocKey::Theme(id) = key {
+			return self.put_theme(id, doc);
 		}
 		let path = self.root.join(key.relative_path());
 		match doc {
@@ -285,7 +354,7 @@ impl Project {
 						};
 						self.scripts.insert(p.clone(), s).map(drop)
 					}
-					Doc::Tauri(_) | Doc::Media(_) => None,
+					Doc::Tauri(_) | Doc::Media(_) | Doc::Theme(_) => None,
 				};
 			}
 			None => {
@@ -296,9 +365,79 @@ impl Project {
 					DocKey::Flow(id) => self.flows.remove(id).map(drop),
 					DocKey::Layout(id) => self.layouts.remove(id).map(drop),
 					DocKey::Script(p) => self.scripts.remove(p).map(drop),
-					DocKey::Tauri | DocKey::Media => None,
+					DocKey::Tauri | DocKey::Media | DocKey::Theme(_) => None,
 				};
 			}
+		}
+		Ok(())
+	}
+
+	fn put_theme(&mut self, id: &str, doc: Option<Doc>) -> Result<(), StudioError> {
+		let dir = self.root.join("themes").join(id);
+		let prefix = format!("{id}/");
+		let Some(doc) = doc else {
+			if dir.exists() {
+				fs::remove_dir_all(&dir).map_err(|e| StudioError::io(&dir, e))?;
+			}
+			self.themes.remove(id);
+			self.layouts.retain(|k, _| !k.starts_with(&prefix));
+			return Ok(());
+		};
+		let Doc::Theme(files) = doc else {
+			return Err(StudioError::invalid(
+				"document",
+				"the document does not match its name",
+			));
+		};
+		// Check everything first, so a refused theme leaves the folder as it was.
+		for path in files.files.keys() {
+			if !safe_theme_path(path) {
+				return Err(StudioError::invalid(
+					"theme",
+					format!("`{path}` would leave the theme's folder"),
+				));
+			}
+		}
+		let manifest = files
+			.files
+			.get("theme.toml")
+			.ok_or_else(|| StudioError::invalid("theme", "the theme has no theme.toml"))?;
+		let text = std::str::from_utf8(manifest)
+			.map_err(|_| StudioError::invalid("theme.toml", "it is not UTF-8"))?;
+		let theme: ThemeFile =
+			toml::from_str(text).map_err(|e| StudioError::invalid("theme.toml", e))?;
+		if theme.theme.id != id {
+			return Err(StudioError::invalid(
+				"theme.toml",
+				format!("its id is `{}`, not `{id}`", theme.theme.id),
+			));
+		}
+		let mut layouts = Vec::new();
+		for (path, bytes) in &files.files {
+			if path
+				.strip_prefix("layouts/")
+				.is_some_and(|n| n.ends_with(".layout.json") && !n.contains('/'))
+			{
+				let mut layout: Layout = serde_json::from_slice(bytes)
+					.map_err(|e| StudioError::invalid(format!("themes/{id}/{path}"), e))?;
+				layout.id = format!("{id}/{}", layout.id);
+				layouts.push(layout);
+			}
+		}
+		if dir.exists() {
+			fs::remove_dir_all(&dir).map_err(|e| StudioError::io(&dir, e))?;
+		}
+		for (path, bytes) in &files.files {
+			let target = dir.join(path);
+			if let Some(parent) = target.parent() {
+				fs::create_dir_all(parent).map_err(|e| StudioError::io(parent, e))?;
+			}
+			fs::write(&target, bytes).map_err(|e| StudioError::io(&target, e))?;
+		}
+		self.themes.insert(id.to_owned(), theme);
+		self.layouts.retain(|k, _| !k.starts_with(&prefix));
+		for layout in layouts {
+			self.layouts.insert(layout.id.clone(), layout);
 		}
 		Ok(())
 	}

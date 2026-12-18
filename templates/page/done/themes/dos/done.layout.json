@@ -1,0 +1,110 @@
+{
+	"$schema": "https://liminal-hq.github.io/installer/schema/layout.json",
+	"version": 1,
+	"id": "done",
+	"root": {
+		"kind": "dialog",
+		"props": {
+			"title": "Setup complete",
+			"label": "Setup complete",
+			"border": "double",
+			"shadow": true,
+			"width": 56
+		},
+		"children": [
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "column",
+					"gap": 1
+				},
+				"children": [
+					{
+						"kind": "text",
+						"props": {
+							"text": "{product.name} is installed. Thank you for installing it.",
+							"role": "body"
+						}
+					},
+					{
+						"kind": "checklist",
+						"bind": "finish.launch",
+						"props": {
+							"label": "After setup",
+							"items": [
+								{
+									"id": "launch",
+									"label": "Launch {product.name}"
+								}
+							]
+						}
+					}
+				]
+			},
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "row",
+					"gap": 2,
+					"align": "centre",
+					"region": "footer"
+				},
+				"children": [
+					{
+						"kind": "button",
+						"props": {
+							"label": "Finish",
+							"action": "finish",
+							"default": true,
+							"hotkey": "F"
+						}
+					}
+				]
+			},
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "column",
+					"gap": 1,
+					"region": "side"
+				},
+				"children": [
+					{
+						"kind": "text",
+						"props": {
+							"text": "{product.name}",
+							"role": "title"
+						}
+					},
+					{
+						"kind": "progress",
+						"props": {
+							"label": "Setup steps",
+							"role": "steps",
+							"value": 8,
+							"max": 8,
+							"text": "Step 8 of 8"
+						}
+					}
+				]
+			},
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "row",
+					"gap": 3,
+					"region": "hints"
+				},
+				"children": [
+					{
+						"kind": "text",
+						"props": {
+							"text": "Finish",
+							"key": "Enter"
+						}
+					}
+				]
+			}
+		]
+	}
+}

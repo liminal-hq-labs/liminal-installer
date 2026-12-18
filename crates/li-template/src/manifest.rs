@@ -142,6 +142,8 @@ const RESERVED: &[&str] = &[
 	"product.name",
 	"product.publisher",
 	"product.slug",
+	"theme.id",
+	"theme.name",
 	"year",
 ];
 
@@ -332,7 +334,8 @@ impl Template {
 		})
 	}
 
-	/// Every parameter a person fills in: a project template's fixed three, then the declared ones.
+	/// Every parameter a person fills in: a project template's fixed three (a theme template's
+	/// `theme.id` and `theme.name`), then the declared ones.
 	pub fn all_params(&self) -> Vec<Param> {
 		let mut out = Vec::new();
 		if self.kind == Kind::Project {
@@ -347,6 +350,18 @@ impl Template {
 			out.push(fixed("product.id", "Product id", ParamKind::Id));
 			out.push(fixed("product.name", "Product name", ParamKind::Text));
 			out.push(fixed("product.publisher", "Publisher", ParamKind::Text));
+		}
+		if self.kind == Kind::Theme {
+			let fixed = |id: &str, label: &str, kind| Param {
+				id: id.to_owned(),
+				label: label.to_owned(),
+				kind,
+				multi: false,
+				choices: Vec::new(),
+				default: None,
+			};
+			out.push(fixed("theme.id", "Theme id", ParamKind::Text));
+			out.push(fixed("theme.name", "Theme name", ParamKind::Text));
 		}
 		out.extend(self.params.iter().cloned());
 		out

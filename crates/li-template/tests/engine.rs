@@ -7,7 +7,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use li_template::{
-	ApplyOptions, Catalog, ErrorKind, Kind, Params, Template, TemplateFile, Value, apply, plan,
+	ApplyOptions, Catalog, ErrorKind, Kind, Params, Template, TemplateFile, Value, apply,
+	fill_files, plan,
 };
 
 const HEADER: &str =
@@ -379,11 +380,11 @@ fn applying_refuses_to_write_through_a_link_in_the_destination() {
 fn page_and_theme_templates_are_not_applied_here_and_a_person_s_folder_is_listed_after_the_bundled()
 {
 	let tmp = tempfile::tempdir().unwrap();
-	let folder = tmp.path().join("page").join("licence");
+	let folder = tmp.path().join("page").join("my-own-page");
 	std::fs::create_dir_all(&folder).unwrap();
 	std::fs::write(
 		folder.join("template.toml"),
-		"[template]\nformat = 1\nkind = \"page\"\nid = \"licence\"\nversion = 1\nname = \"Licence\"\n",
+		"[template]\nformat = 1\nkind = \"page\"\nid = \"my-own-page\"\nversion = 1\nname = \"My own page\"\n",
 	)
 	.unwrap();
 	let bad = tmp.path().join("project").join("broken");
@@ -391,11 +392,17 @@ fn page_and_theme_templates_are_not_applied_here_and_a_person_s_folder_is_listed
 	std::fs::write(bad.join("template.toml"), "nope [").unwrap();
 	let catalog = Catalog::with_dir(tmp.path());
 	let ids: Vec<_> = catalog.list().iter().map(|t| t.id.as_str()).collect();
-	let at = |id: &str| ids.iter().position(|i| *i == id).unwrap();
-	assert!(at("neutral") < at("licence"), "bundled first");
-	assert_eq!(ids.last(), Some(&"licence"));
+	assert!(
+		ids.contains(&"neutral") && ids.contains(&"licence"),
+		"bundled listed"
+	);
+	assert_eq!(
+		ids.last(),
+		Some(&"my-own-page"),
+		"a person's own come after the bundled"
+	);
 	assert_eq!(catalog.problems().len(), 1, "{:?}", catalog.problems());
-	let page = catalog.get(Kind::Page, "licence").unwrap();
+	let page = catalog.get(Kind::Page, "my-own-page").unwrap();
 	let params = Params::resolve_text(page, &[]).unwrap();
 	let err = plan(page, &params, Path::new("out"), &ApplyOptions::default()).unwrap_err();
 	assert_eq!(err.kind, ErrorKind::Unsupported);
@@ -403,4 +410,67 @@ fn page_and_theme_templates_are_not_applied_here_and_a_person_s_folder_is_listed
 		catalog.get(Kind::Project, "nope").unwrap_err().kind,
 		ErrorKind::UnknownTemplate
 	);
+}
+
+#[test]
+fn a_theme_template_asks_for_its_id_and_name_and_fills_below_files() {
+	let manifest = "[template]\nformat = 1\nkind = \"theme\"\nid = \"t\"\nversion = 1\nname = \"T\"\n\n[[param]]\nid = \"dark\"\nkind = \"bool\"\ndefault = false\n";
+	let t = Template::parse(vec![
+		file("template.toml", manifest.as_bytes()),
+		file(
+			"files/theme.toml",
+			b"[theme]\nid = \"{{theme.id}}\"\nname = \"{{theme.name}}\"\n",
+		),
+		file("files/dark.toml", b"# template: when dark\nx = 1\n"),
+		file("files/assets/side.bmp", b"BM{{theme.id}}"),
+		file("other/readme.txt", b"left alone"),
+	])
+	.unwrap();
+	let ids: Vec<_> = t.all_params().into_iter().map(|p| p.id).collect();
+	assert_eq!(ids, ["theme.id", "theme.name", "dark"]);
+	let params = Params::resolve_text(
+		&t,
+		&[
+			("theme.id".into(), "mine".into()),
+			("theme.name".into(), "Mine".into()),
+		],
+	)
+	.unwrap();
+	let files = fill_files(&t, &params, "files/").unwrap();
+	let by_path: BTreeMap<_, _> = files.iter().map(|f| (f.path.as_str(), &f.bytes)).collect();
+	assert_eq!(
+		by_path.keys().copied().collect::<Vec<_>>(),
+		["assets/side.bmp", "theme.toml"],
+		"a false `when` leaves a file out, and only files/ is read"
+	);
+	assert_eq!(
+		by_path["theme.toml"].as_slice(),
+		b"[theme]\nid = \"mine\"\nname = \"Mine\"\n"
+	);
+	assert_eq!(
+		by_path["assets/side.bmp"].as_slice(),
+		b"BM{{theme.id}}",
+		"binary is copied"
+	);
+	assert!(
+		Params::resolve_text(&t, &[]).is_err(),
+		"the theme id has no default"
+	);
+}
+
+#[test]
+fn a_page_template_can_use_values_from_the_project() {
+	let manifest =
+		"[template]\nformat = 1\nkind = \"page\"\nid = \"p\"\nversion = 1\nname = \"P\"\n";
+	let t = Template::parse(vec![
+		file("template.toml", manifest.as_bytes()),
+		file("step.json", b"{\"title\": \"{{product.name}}\"}"),
+	])
+	.unwrap();
+	let params = Params::resolve_text(&t, &[])
+		.unwrap()
+		.with_context("product.name", Value::Text("Demo".into()));
+	let files = fill_files(&t, &params, "").unwrap();
+	assert_eq!(files[0].bytes.as_slice(), b"{\"title\": \"Demo\"}");
+	assert!(fill_files(&t, &Params::resolve_text(&t, &[]).unwrap(), "").is_err());
 }

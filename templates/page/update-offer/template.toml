@@ -1,0 +1,13 @@
+# Page template: Update available.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+[template]
+format      = 1
+kind        = "page"
+id          = "update-offer"
+version     = 1
+name        = "Update available"
+description = "Offers a newer version found by the update check"
+renderers   = []

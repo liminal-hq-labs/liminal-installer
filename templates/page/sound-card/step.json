@@ -1,0 +1,7 @@
+{
+	"id": "sound-card",
+	"type": "page",
+	"layout": "sound-card",
+	"when": "target.renderer in ['tui-retro', 'win16']",
+	"on_enter": "builtin:detect-sound"
+}

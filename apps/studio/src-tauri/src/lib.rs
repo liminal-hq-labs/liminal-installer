@@ -18,6 +18,7 @@ use li_model::{Flow, Layout};
 use li_studio::mcp::McpInfo;
 use li_studio::media::{MediaEdit, MediaInfo, MediaKind, MediaPlan};
 use li_studio::studio::{FlowView, HistoryView, ProjectSummary, TargetInfo};
+use li_studio::templates::{NewTheme, TemplateInfo, TemplateKind, TemplatePlan, TemplateRequest};
 use li_studio::{
 	EngineBackend, ErrorKind, Preview, Problem, ScriptDiagnostic, ScriptReport, Source, Studio,
 	StudioError, TauriImportResult, TauriSettingsChange, TauriView, TuiFrame, TuiKey, TuiKeyResult,
@@ -235,6 +236,32 @@ fn remove_media(state: State<AppState>, id: String, label: String) -> Res<()> {
 }
 
 #[tauri::command]
+fn list_templates(state: State<AppState>, kind: Option<TemplateKind>) -> Vec<TemplateInfo> {
+	state.studio.list_templates(kind)
+}
+
+#[tauri::command]
+fn plan_template(state: State<AppState>, request: TemplateRequest) -> Res<TemplatePlan> {
+	state.studio.plan_template(&request)
+}
+
+#[tauri::command]
+fn apply_template(
+	state: State<AppState>,
+	request: TemplateRequest,
+	label: Option<String>,
+) -> Res<TemplatePlan> {
+	state
+		.studio
+		.apply_template(&request, label.as_deref(), Source::Ui)
+}
+
+#[tauri::command]
+fn new_theme(state: State<AppState>, theme: NewTheme, label: Option<String>) -> Res<TemplatePlan> {
+	state.studio.new_theme(&theme, label.as_deref(), Source::Ui)
+}
+
+#[tauri::command]
 fn history(state: State<AppState>) -> HistoryView {
 	state.studio.history()
 }
@@ -417,6 +444,10 @@ pub fn run() {
 			add_media,
 			set_media,
 			remove_media,
+			list_templates,
+			plan_template,
+			apply_template,
+			new_theme,
 			history,
 			undo,
 			redo,
