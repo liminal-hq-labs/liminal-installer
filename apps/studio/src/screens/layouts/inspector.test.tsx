@@ -5,7 +5,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 import { act } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { startApp, type App } from '../../app/startApp';
 import { createChromeStore } from '../../chrome/chromeStore';
 import { SCREEN_ACTIONS } from '../../chrome/menuModel';
@@ -223,6 +223,14 @@ const click = (el: HTMLElement) =>
 	});
 const lastNode = (saved: { layout: Layout }[], index: number): LayoutNode =>
 	saved.at(-1)!.layout.root.children![index]!;
+
+// The condition box checks a moment after the last key (120 ms); let that finish before the
+// environment goes away, or the late timer updates a tree with no window left.
+afterAll(async () => {
+	await act(async () => {
+		await new Promise((resolve) => setTimeout(resolve, 200));
+	});
+});
 
 afterEach(() => {
 	document.body.replaceChildren();

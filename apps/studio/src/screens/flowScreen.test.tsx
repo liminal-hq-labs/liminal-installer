@@ -5,7 +5,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 import { act } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
 import { createChromeStore } from '../chrome/chromeStore';
 import { SCREEN_ACTIONS } from '../chrome/menuModel';
@@ -261,6 +261,14 @@ async function boot(flowView?: 'steps') {
 const button = (root: HTMLElement, name: string) =>
 	[...root.querySelectorAll('button')].find((b) => b.textContent === name)!;
 const tick = () => act(async () => new Promise((r) => setTimeout(r, 250)));
+
+// The condition box checks a moment after the last key (120 ms); let that finish before the
+// environment goes away, or the late timer updates a tree with no window left.
+afterAll(async () => {
+	await act(async () => {
+		await new Promise((resolve) => setTimeout(resolve, 200));
+	});
+});
 
 afterEach(() => {
 	document.body.replaceChildren();
