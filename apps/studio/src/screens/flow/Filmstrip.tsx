@@ -22,6 +22,7 @@ export function Filmstrip({ flow }: { flow: Flow }) {
 	const { settings } = useChromeState();
 	const summary = useProject((s) => s.summary)!;
 	const pv = usePreview((s) => s.preview);
+	const walk = usePreview((s) => s.walk);
 	const target = usePreview((s) => s.previewTarget);
 	const [failure, setFailure] = useState<string | null>(null);
 	const ids = summary.targets.map((x) => x.full_id);
@@ -51,7 +52,14 @@ export function Filmstrip({ flow }: { flow: Flow }) {
 		return <p className={cx(text.dim, text.small)}>{t('flow.filmstripOnlyInstall')}</p>;
 
 	const shown = pv && pv.target === wanted ? pv : null;
-	const steps = (shown?.steps ?? []).filter((s) => s.kind === 'page' && s.layout_tree);
+	// The pages the walk-through takes, when it has walked this flow for this target.
+	const taken =
+		walk && walk.flow === flow.id && walk.scenario.target === wanted
+			? new Set(walk.steps.filter((w) => w.taken).map((w) => w.id))
+			: null;
+	const steps = (shown?.steps ?? []).filter(
+		(s) => s.kind === 'page' && s.layout_tree && (!taken || taken.has(s.id)),
+	);
 	const chosenTarget = summary.targets.find((x) => x.full_id === wanted);
 	return (
 		<section className={cx(ui.card, styles.strip)} aria-label={t('flow.filmstrip')}>
@@ -71,6 +79,11 @@ export function Filmstrip({ flow }: { flow: Flow }) {
 					</select>
 				</label>
 			</div>
+			{taken ? (
+				<p className={cx(text.dim, text.small)}>
+					{t('walk.filmstripFiltered', { target: wanted })}
+				</p>
+			) : null}
 			{failure ? <p className={text.err}>{failure}</p> : null}
 			{!shown && !failure ? <p className={text.dim}>{t('flow.filmstripLoading')}</p> : null}
 			{shown && steps.length === 0 ? <p className={text.dim}>{t('flow.filmstripEmpty')}</p> : null}

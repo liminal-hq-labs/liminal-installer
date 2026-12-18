@@ -30,6 +30,7 @@ import { MEDIA_DOC } from './media';
 import { demoTauri } from './demoTauri';
 import { demoLook } from './demoLook';
 import { demoTerminal } from './demoTerminal';
+import { demoCompareFlowTargets, demoWalkFlow } from './demoWalk';
 import type {
 	ChangeEvent,
 	ConditionCompletion,
@@ -343,6 +344,8 @@ export function demoApi(): Api {
 			return flowView(moved);
 		},
 		checkCondition: async (text) => demoCheckCondition(text, componentIds(), completions()),
+		walkFlow: async (flow, scenario) => demoWalkFlow(flow, scenario),
+		compareFlowTargets: async (flow) => demoCompareFlowTargets(flow),
 		listPageTemplates: async () => demoPageTemplates(),
 		planPage: async (request) => {
 			const flow = flows.get(request.flow ?? 'install');

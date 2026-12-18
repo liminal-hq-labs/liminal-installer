@@ -17,7 +17,7 @@ import { errorMessage, isStudioError, type Api } from '../lib/api';
 import type { Settings } from '../lib/settings';
 import type { Flow, Layout } from '../lib/types';
 import type { TerminalView } from '../preview/TerminalPreview';
-import { createPreviewStore, type PreviewStore } from './preview';
+import { EMPTY_WALK_SCENARIO, createPreviewStore, type PreviewStore } from './preview';
 import { createMedia, type Media } from './media';
 import { createThemes, type Themes } from './themes';
 import { createProjectStore, type ProjectStore } from './project';
@@ -371,7 +371,13 @@ export function createStudio(options: StudioOptions): Studio {
 			showHistory: false,
 		});
 		scriptActions.clearScript();
-		preview.setState({ previewTarget: '', previewStep: 0, preview: null });
+		preview.setState({
+			previewTarget: '',
+			previewStep: 0,
+			preview: null,
+			walkScenario: EMPTY_WALK_SCENARIO,
+			walk: null,
+		});
 		tauri.clear();
 		media.clear();
 		themes.clear();

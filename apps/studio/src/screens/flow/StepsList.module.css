@@ -117,3 +117,24 @@
 	color: var(--lis-colour-error);
 	min-height: 1.2em;
 }
+
+/* The walk-through's path: a step on it is numbered, a skipped one is faded. */
+.walked {
+	border-inline-start-color: var(--lis-accent);
+	border-inline-start-width: 5px;
+}
+.walkSkipped {
+	opacity: 0.5;
+}
+.pathNumber {
+	min-width: 1.6em;
+	height: 1.6em;
+	line-height: 1.6em;
+	text-align: center;
+	border-radius: 999px;
+	background: var(--lis-accent);
+	color: var(--lis-bg-modal);
+	font-weight: 700;
+	font-size: 0.85em;
+	font-variant-numeric: tabular-nums;
+}

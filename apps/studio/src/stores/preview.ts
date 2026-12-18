@@ -4,9 +4,21 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import type { Preview } from '../lib/types';
+import type { FlowWalk, Preview } from '../lib/types';
 import type { Scheme } from '@liminal-hq/installer-renderer';
 import type { TerminalView } from '../preview/TerminalPreview';
+
+/** What the walk-through changes from the target's defaults; held for the session, never saved. */
+export interface WalkScenario {
+	/** The components ticked; `null` takes the target's defaults. */
+	components: string[] | null;
+	/** Values for `state.*`, as text. */
+	state: Record<string, string>;
+	/** Values for `system.*`, as text. */
+	system: Record<string, string>;
+}
+
+export const EMPTY_WALK_SCENARIO: WalkScenario = { components: null, state: {}, system: {} };
 
 export interface PreviewState {
 	previewTarget: string;
@@ -18,6 +30,10 @@ export interface PreviewState {
 	previewScheme: Scheme;
 	/** The in-page full-viewport preview, for a browser tab that has no windows to open. */
 	fullscreen: boolean;
+	/** The Flow screen's walk-through scenario; the target is `previewTarget`. */
+	walkScenario: WalkScenario;
+	/** The engine's walk of the open flow for that scenario. */
+	walk: FlowWalk | null;
 }
 
 export type PreviewStore = StoreApi<PreviewState>;
@@ -30,4 +46,6 @@ export const createPreviewStore = (): PreviewStore =>
 		previewView: 'rich',
 		previewScheme: 'system',
 		fullscreen: false,
+		walkScenario: EMPTY_WALK_SCENARIO,
+		walk: null,
 	}));

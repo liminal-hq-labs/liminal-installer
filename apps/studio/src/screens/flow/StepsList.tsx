@@ -5,7 +5,7 @@
 
 import { useRef, useState } from 'react';
 import { t, tn } from '../../i18n/messages';
-import type { FlowView, Problem, Step } from '../../lib/types';
+import type { FlowView, Problem, Step, WalkStep } from '../../lib/types';
 import { cx } from '../../ui/cx';
 import text from '../../ui/text.module.css';
 import styles from './StepsList.module.css';
@@ -23,6 +23,8 @@ interface Props {
 	view: FlowView;
 	selected: string | null;
 	onSelect: (id: string) => void;
+	/** The engine's walk for the walk-through's scenario: each row it reached is numbered or faded. */
+	walk?: WalkStep[];
 	/** Asks the backend to move `id` before or after `anchor`; rejects with its reason when refused. */
 	onMove: (id: string, anchor: string, after: boolean) => Promise<void>;
 }
@@ -33,10 +35,11 @@ export function problemsByStep(problems: Problem[]): Map<string, Problem[]> {
 	return out;
 }
 
-export function StepsList({ view, selected, onSelect, onMove }: Props) {
+export function StepsList({ view, selected, onSelect, onMove, walk }: Props) {
 	const { rows, flow } = view;
 	const byId = new Map(flow.steps.map((s) => [s.id, s]));
 	const problems = problemsByStep(view.errors);
+	const walked = new Map((walk ?? []).map((w) => [w.id, w]));
 	const refs = useRef(new Map<string, HTMLLIElement>());
 	const [dragging, setDragging] = useState<string | null>(null);
 	const [over, setOver] = useState<string | null>(null);
@@ -82,6 +85,8 @@ export function StepsList({ view, selected, onSelect, onMove }: Props) {
 								selected === row.id && styles.selected,
 								errored && styles.invalid,
 								!row.reachable && styles.stray,
+								walked.get(row.id)?.taken && styles.walked,
+								walked.get(row.id) && !walked.get(row.id)!.taken && styles.walkSkipped,
 								over === row.id && dragging !== row.id && styles.dropTarget,
 							)}
 							style={{ marginInlineStart: `${row.depth * 24}px` }}
@@ -143,6 +148,14 @@ export function StepsList({ view, selected, onSelect, onMove }: Props) {
 							<span className={styles.glyph} aria-hidden="true">
 								{GLYPH[step.type]}
 							</span>
+							{walked.get(row.id)?.number ? (
+								<span
+									className={styles.pathNumber}
+									aria-label={t('walk.number', { n: walked.get(row.id)!.number! })}
+								>
+									{walked.get(row.id)!.number}
+								</span>
+							) : null}
 							<span className={styles.main}>
 								<span className={styles.title}>
 									<span className={styles.id}>{step.id}</span>
@@ -160,6 +173,9 @@ export function StepsList({ view, selected, onSelect, onMove }: Props) {
 										>
 											{row.via}
 										</span>
+									) : null}
+									{walked.get(row.id) && !walked.get(row.id)!.taken ? (
+										<span className={styles.note}>{t('walk.skippedTag')}</span>
 									) : null}
 									{!row.reachable ? (
 										<span className={styles.note}>{t('flow.unreachable')}</span>

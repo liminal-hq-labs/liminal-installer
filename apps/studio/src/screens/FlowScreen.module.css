@@ -94,3 +94,23 @@
 	background: var(--lis-accent-soft);
 	border-color: var(--lis-accent);
 }
+
+/* The walk-through: the path the engine takes is bold and numbered, a skipped step is faded. */
+.edge.edgeWalked {
+	stroke: var(--lis-accent);
+	stroke-width: 3.5;
+}
+.node.walked rect {
+	stroke-width: 3;
+}
+.node.walkSkipped {
+	opacity: 0.45;
+}
+.pathBadge {
+	fill: var(--lis-accent);
+}
+.pathNumber {
+	fill: var(--lis-bg-modal);
+	font-size: 12px;
+	font-weight: 700;
+}
