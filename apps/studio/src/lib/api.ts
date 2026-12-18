@@ -6,6 +6,7 @@
 import { t } from '../i18n/messages';
 import type {
 	BindSuggestion,
+	ConditionCheck,
 	NodeSchema,
 	ChangeEvent,
 	ErrorKind,
@@ -153,7 +154,42 @@ export const noTemplates: TemplatesApi = {
 	},
 };
 
-export interface Api extends TuiApi, MediaApi {
+/** Editing a flow where the backend owns the rules: moving a step and checking a condition. */
+export interface FlowEditApi {
+	/** Moves `step` just before or after `anchor`, rewiring `next`; refused with the reason across a branch or the commit step. */
+	moveStep(
+		flow: string,
+		step: string,
+		anchor: string,
+		after: boolean,
+		label: string,
+	): Promise<FlowView>;
+	/** Parses a condition with the engine's parser: the error and its span, unknown components, and what could be typed next. */
+	checkCondition(text: string, flow?: string): Promise<ConditionCheck>;
+	/** The page templates (`list_templates` with kind `page`). */
+	listPageTemplates(): Promise<TemplateInfo[]>;
+	/** What adding the page `request` (kind `page`) would write, without writing it; refused with the reason when the flow cannot take it. */
+	planPage(request: TemplateRequest): Promise<TemplatePlan>;
+	/** Adds the page as one history entry named `label` (`apply_template`). */
+	addPage(request: TemplateRequest, label: string): Promise<TemplatePlan>;
+}
+
+/** Flow editing for a backend with no rules to ask, such as a test double. Moves and templates fail with a message; a condition is read as fine. */
+export const noFlowEdit: FlowEditApi = {
+	moveStep: async () => {
+		throw new StudioError('backend', t('flow.backendUnavailable'));
+	},
+	checkCondition: async () => ({ ok: true, unknown_components: [], completions: [] }),
+	listPageTemplates: async () => [],
+	planPage: async () => {
+		throw new StudioError('backend', t('flow.backendUnavailable'));
+	},
+	addPage: async () => {
+		throw new StudioError('backend', t('flow.backendUnavailable'));
+	},
+};
+
+export interface Api extends TuiApi, MediaApi, FlowEditApi {
 	openProject(path: string): Promise<ProjectSummary>;
 	projectSummary(): Promise<ProjectSummary>;
 	listTargets(): Promise<TargetInfo[]>;
@@ -268,6 +304,12 @@ async function tauriApi(): Promise<Api> {
 		listTargets: () => invoke('list_targets'),
 		getFlow: (id) => invoke('get_flow', { id }),
 		setFlow: (id, flow, label) => invoke('set_flow', { id, flow, label }),
+		moveStep: (flow, step, anchor, after, label) =>
+			invoke('move_step', { flow, step, anchor, after, label }),
+		checkCondition: (text, flow) => invoke('check_condition', { text, flow: flow ?? null }),
+		listPageTemplates: () => invoke('list_templates', { kind: 'page' }),
+		planPage: (request) => invoke('plan_template', { request }),
+		addPage: (request, label) => invoke('apply_template', { request, label }),
 		listLayouts: (flow) => invoke('list_layouts', { flow: flow ?? null }),
 		listBinds: (kind) => invoke('list_binds', { kind }),
 		getNodeSchema: () => invoke('get_node_schema'),

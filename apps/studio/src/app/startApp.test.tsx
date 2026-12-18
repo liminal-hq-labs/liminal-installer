@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { problemSummary } from '../lib/format';
 import { startApp, type App } from './startApp';
 import { createChromeStore } from '../chrome/chromeStore';
-import { StudioError, noMedia, noTerminal, type Api } from '../lib/api';
+import { StudioError, noFlowEdit, noMedia, noTerminal, type Api } from '../lib/api';
 import { browserSettings } from '../lib/settings';
 import { tauriViewFixture } from '../lib/tauriFixture';
 import type {
@@ -105,9 +105,9 @@ function fakeApi(overrides: Partial<Api> = {}): Fake {
 		getNodeSchema: async () => NODE_SCHEMA,
 		getFlow: async (id) => {
 			calls.push(`getFlow:${id}`);
-			return { flow: flowOf(id), errors: [] };
+			return { flow: flowOf(id), errors: [], rows: [] };
 		},
-		setFlow: async (_id, flow) => ({ flow, errors: [] }),
+		setFlow: async (_id, flow) => ({ flow, errors: [], rows: [] }),
 		getLayout: async (id) => {
 			calls.push(`getLayout:${id}`);
 			return { version: 1, id, root: { kind: 'window' } };
@@ -130,6 +130,7 @@ function fakeApi(overrides: Partial<Api> = {}): Fake {
 		},
 		getPreview: async () => null,
 		...noTerminal,
+		...noFlowEdit,
 		...noMedia,
 		checkProject: async () => fake.problems,
 		history: async () => view(),

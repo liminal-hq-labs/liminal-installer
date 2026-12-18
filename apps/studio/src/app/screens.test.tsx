@@ -8,7 +8,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createChromeStore } from '../chrome/chromeStore';
 import { SCREEN_ACTIONS } from '../chrome/menuModel';
-import { noTerminal, type Api } from '../lib/api';
+import { noFlowEdit, noTerminal, type Api } from '../lib/api';
 import { browserSettings } from '../lib/settings';
 import { tauriViewFixture } from '../lib/tauriFixture';
 import type { Flow, Layout, Preview, ProjectSummary } from '../lib/types';
@@ -110,10 +110,10 @@ function fake() {
 		],
 		listBinds: async () => [],
 		getNodeSchema: async () => NODE_SCHEMA,
-		getFlow: async () => ({ flow, errors: [] }),
+		getFlow: async () => ({ flow, errors: [], rows: [] }),
 		setFlow: async (_id: string, next: Flow, label: string) => {
 			saved.flow.push(label);
-			return { flow: next, errors: [] };
+			return { flow: next, errors: [], rows: [] };
 		},
 		getLayout: async () => layout,
 		setLayout: async (_id: string, next: Layout, label: string) => {
@@ -127,6 +127,7 @@ function fake() {
 		runPreview: async () => preview,
 		getPreview: async () => null,
 		...noTerminal,
+		...noFlowEdit,
 		checkProject: async () => [],
 		history: async () => ({ entries: [], can_undo: false, can_redo: false }),
 		undo: async () => ({ entries: [], can_undo: false, can_redo: false }),

@@ -71,6 +71,8 @@ pub fn tool_list() -> Value {
 		{"name": "preview_template", "description": "The first page of the project a `project` template would make: the step its `preview.json` names, run for its target with a normal preview (`layout_tree`, vars and the target's renderer and theme). Answers that are missing or do not fit are replaced by samples, so it works while a form is half filled. Writes nothing and needs no open project.", "inputSchema": schema(json!({"id": id, "params": {"type": "object"}}), &["id"])},
 		{"name": "new_theme", "description": "Make a theme from a theme template: `template`, the new theme's `id` and optional `name`, any template `params`, and `use_for` (`project` or a target's os-arch:renderer) to switch to it. One undoable change.", "inputSchema": schema(json!({"template": id, "id": id, "name": {"type": "string"}, "params": {"type": "object"}, "use_for": {"type": "string"}, "label": label}), &["template", "id"])},
 		{"name": "get_history", "description": "The undo history: each entry's label, source and every document it changed, and whether it is applied. A template or a new theme is one entry.", "inputSchema": schema(json!({}), &[])},
+		{"name": "check_condition", "description": "Check a condition (a step's `when`, a branch's `when` or a button's `enabled_when`) with the engine's own parser: whether it reads, the span of the error as UTF-16 offsets into `text`, components it names that the project lacks, and what could be typed next (target fields, components, the state the flow's layouts bind, system facts). `flow` (optional) limits the state to that flow's layouts.", "inputSchema": schema(json!({"text": {"type": "string"}, "flow": id}), &["text"])},
+		{"name": "move_step", "description": "Move a step of a flow just before or after another (`after` true for after), rewiring the `next` links of the run it leaves and the run it joins. Refused with a reason across a branch or the commit step, for a step with several ways in, and for a branch, commit or finish step. Returns the flow, its problems and its steps in walk order.", "inputSchema": schema(json!({"flow": id, "step": id, "anchor": id, "after": {"type": "boolean"}, "label": label}), &["flow", "step", "anchor"])},
 		{"name": "check_project", "description": "The same checks as `liminst check`.", "inputSchema": schema(json!({}), &[])}
 	])
 }
@@ -435,6 +437,20 @@ pub fn call_tool(studio: &Studio, name: &str, args: &Value) -> Result<Value, Stu
 			)?)
 		}
 		"get_history" => to_value(&studio.history()),
+		"check_condition" => to_value(&studio.check_condition(
+			str_arg(args, "text")?,
+			args.get("flow").and_then(Value::as_str),
+		)?),
+		"move_step" => {
+			let (flow, step, anchor) = (
+				str_arg(args, "flow")?,
+				str_arg(args, "step")?,
+				str_arg(args, "anchor")?,
+			);
+			let after = args.get("after").and_then(Value::as_bool).unwrap_or(true);
+			let label = label(format!("Agent: move step `{step}`"));
+			to_value(&studio.move_step(flow, step, anchor, after, &label, Source::Mcp)?)
+		}
 		"check_project" => to_value(&studio.check_project()?),
 		"tui_render" => tui_render(studio, args),
 		"tui_key" => tui_key(studio, args),
@@ -805,9 +821,43 @@ mod tests {
 				"preview_template",
 				"new_theme",
 				"get_history",
+				"check_condition",
+				"move_step",
 				"check_project"
 			]
 		);
+	}
+
+	#[test]
+	fn an_agent_checks_a_condition_and_moves_a_step() {
+		let (_d, s, _r) = open_example("neutral");
+		let (bad, check) = call(&s, "check_condition", json!({"text": "state.x and )"}));
+		assert!(!bad, "{check}");
+		assert_eq!(check["ok"], false);
+		assert_eq!(check["span"], json!({"start": 12, "end": 13}));
+		let (_, fine) = call(
+			&s,
+			"check_condition",
+			json!({"text": "system.installed", "flow": "install"}),
+		);
+		assert_eq!(fine["ok"], true);
+
+		let (_, flow) = call(&s, "get_flow", json!({"id": "install"}));
+		let first = flow["rows"][0]["id"].as_str().unwrap().to_owned();
+		let second = flow["rows"][1]["id"].as_str().unwrap().to_owned();
+		let (is_err, moved) = call(
+			&s,
+			"move_step",
+			json!({"flow": "install", "step": second, "anchor": first, "after": false}),
+		);
+		assert!(!is_err, "{moved}");
+		assert_eq!(moved["rows"][0]["id"], json!(second));
+		let (is_err, refused) = call(
+			&s,
+			"move_step",
+			json!({"flow": "install", "step": "nope", "anchor": first}),
+		);
+		assert!(is_err, "{refused}");
 	}
 
 	#[test]

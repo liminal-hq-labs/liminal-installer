@@ -14,6 +14,8 @@ export const DENSITIES = ['comfortable', 'compact'] as const;
 export type Density = (typeof DENSITIES)[number];
 export const MOTIONS = ['system', 'on', 'off'] as const;
 export type MotionSetting = (typeof MOTIONS)[number];
+export const FLOW_VIEWS = ['graph', 'steps'] as const;
+export type FlowViewSetting = (typeof FLOW_VIEWS)[number];
 
 /** Inclusive bounds of the numeric settings. Kept equal to the ones in the Rust schema. */
 export const LIMITS = {
@@ -57,6 +59,10 @@ export interface Settings {
 	previewAutoRun: boolean;
 	showSkippedSteps: boolean;
 
+	// Flow
+	/** How the Flow screen lists a flow: the graph, or the Steps list. */
+	flowView: FlowViewSetting;
+
 	// Agents
 	mcpEnabled: boolean;
 	/** 0 picks a free port. */
@@ -90,6 +96,7 @@ export const defaultSettings: Settings = {
 	previewTarget: '',
 	previewAutoRun: false,
 	showSkippedSteps: true,
+	flowView: 'graph',
 	// The desktop shell decides this one (on in development, off in a release build); the page only shows it.
 	mcpEnabled: false,
 	mcpPort: 0,
@@ -134,6 +141,7 @@ const CHECKS: { [K in Exclude<SettingKey, 'version'>]: [(v: unknown) => boolean,
 	previewTarget: [text, 'not a valid target'],
 	previewAutoRun: [bool, 'must be on or off'],
 	showSkippedSteps: [bool, 'must be on or off'],
+	flowView: [oneOf(FLOW_VIEWS), 'unknown flow view'],
 	mcpEnabled: [bool, 'must be on or off'],
 	mcpPort: [inRange(LIMITS.mcpPort), 'the port must be between 0 and 65535'],
 	projectsFolder: [text, 'not a valid path'],

@@ -25,6 +25,7 @@ pub const VERSION: u32 = 1;
 const THEMES: [&str; 4] = ["afterglow", "afterglow-dark", "afterglow-light", "system"];
 const DENSITIES: [&str; 2] = ["comfortable", "compact"];
 const MOTIONS: [&str; 3] = ["system", "on", "off"];
+const FLOW_VIEWS: [&str; 2] = ["graph", "steps"];
 
 /// The most recent projects kept, and the bounds of the limit a person may choose.
 pub const RECENT_LIMIT: std::ops::RangeInclusive<u32> = 5..=20;
@@ -69,6 +70,10 @@ pub struct Settings {
 	pub preview_auto_run: bool,
 	pub show_skipped_steps: bool,
 
+	// Flow
+	/// How the Flow screen lists a flow: `graph` or `steps`.
+	pub flow_view: String,
+
 	// Agents
 	pub mcp_enabled: bool,
 	/// 0 picks a free port.
@@ -106,6 +111,7 @@ impl Default for Settings {
 			preview_target: String::new(),
 			preview_auto_run: false,
 			show_skipped_steps: true,
+			flow_view: "graph".into(),
 			// On while developing; a release build serves nothing until it is asked to.
 			mcp_enabled: cfg!(debug_assertions),
 			mcp_port: 0,
@@ -151,6 +157,7 @@ impl Settings {
 		one_of("theme", &self.theme, &THEMES)?;
 		one_of("density", &self.density, &DENSITIES)?;
 		one_of("motion setting", &self.reduce_motion, &MOTIONS)?;
+		one_of("flow view", &self.flow_view, &FLOW_VIEWS)?;
 		within(
 			"the recent projects limit",
 			self.recent_limit,
@@ -455,6 +462,7 @@ mod tests {
 		assert!(s.confirm_discard);
 		assert_eq!((s.recent_limit, s.text_size, s.tab_width), (10, 100, 4));
 		assert_eq!(s.theme, "afterglow");
+		assert_eq!(s.flow_view, "graph");
 		assert_eq!(s.mcp_enabled, cfg!(debug_assertions));
 		assert_eq!(s.mcp_port, 0);
 		assert!(s.validate().is_ok());
@@ -478,6 +486,7 @@ mod tests {
 			json!({ "theme": "neon" }),
 			json!({ "density": "tiny" }),
 			json!({ "reduceMotion": "maybe" }),
+			json!({ "flowView": "tree" }),
 			json!({ "textSize": 89 }),
 			json!({ "textSize": 131 }),
 			json!({ "editorFontSize": 9 }),

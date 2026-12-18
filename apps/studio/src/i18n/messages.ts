@@ -184,6 +184,66 @@ export const enMessages = {
 	'flow.valid': 'Valid',
 	'flow.problems': 'Problems ({count})',
 	'flow.passes': 'The flow passes validation.',
+	// Flow editor: the Steps list, conditions, Add page and the filmstrip. Added as one block.
+	// translator: Label of the control that switches the Flow screen between the graph and the Steps list.
+	'flow.view': 'View',
+	// translator: The step graph, as a way to see a flow.
+	'flow.viewGraph': 'Graph',
+	// translator: The ordered list of a flow's steps, as a way to see a flow.
+	'flow.viewSteps': 'Steps',
+	'flow.stepsLabel': 'Steps of {id}, in the order they run',
+	'flow.stepsHint':
+		'Drag a step, or press Alt+Up or Alt+Down, to move it. Arrow keys move between steps.',
+	// translator: A step that no path from the start reaches.
+	'flow.unreachable': 'Not reached',
+	// translator: Row text in the Steps list. {id} is the step, {type} its type.
+	'flow.rowLabel': '{type} step {id}',
+	// translator: Accessible name of the condition a step is reached through. {when} is the condition.
+	'flow.viaLabel': 'Through the branch when {when}',
+	// translator: Short text for the number of problems on a step in the Steps list.
+	'flow.rowProblems.one': '{count} problem',
+	'flow.rowProblems.other': '{count} problems',
+	// translator: Spoken after a step is moved in the Steps list. {id} is the step.
+	'flow.moved': 'Moved {id}',
+	'history.moveStep': 'Move step {id}',
+	'flow.moveRefused': 'The step was not moved: {reason}',
+	'flow.conditionOk': 'The condition reads correctly.',
+	'flow.conditionEmpty': 'No condition: the step always runs.',
+	// translator: A condition names a component the project does not define. {id} is the component's id.
+	'flow.conditionUnknownComponent': 'No component `{id}` in components.toml.',
+	// translator: Heading of the list of things that can be typed in a condition.
+	'flow.conditionSuggestions': 'Suggestions',
+	'flow.conditionGroup.target': 'Target',
+	'flow.conditionGroup.component': 'Component',
+	'flow.conditionGroup.state': 'State',
+	'flow.conditionGroup.system': 'System',
+	'flow.branchWhen': 'Branch condition',
+	'flow.addPage': 'Add page…',
+	'flow.addPageTitle': 'Add a page from a template',
+	'flow.addPageIntro': 'The page goes into {flow} as one step, with the layouts it needs.',
+	'flow.addPageLoading': 'Loading page templates…',
+	'flow.addPageNone': 'This build has no page templates.',
+	'flow.addPageList': 'Page templates',
+	'flow.addPageAfter': 'Add after',
+	'flow.addPageBeforeCommit': '(before the commit step)',
+	'flow.addPageFiles': 'Files to be written',
+	'flow.addPageRenames': 'Renamed because the project already uses them',
+	// translator: One rename. {what} is step or layout; {from} and {to} are ids.
+	'flow.addPageRename': '{what} {from} becomes {to}',
+	'flow.addPageReplaces': 'replaces the file',
+	'flow.addPageRefused': 'This page cannot go there: {reason}',
+	'flow.addPageSubmit': 'Add page',
+	'history.addPage': 'Add page {id}',
+	'flow.filmstrip': 'Pages',
+	'flow.filmstripLabel': 'Pages of the install flow on {target}, in the order they run',
+	'flow.filmstripTarget': 'Target',
+	'flow.filmstripOnlyInstall': 'The pages strip shows the install flow.',
+	'flow.filmstripEmpty': 'This target shows no pages.',
+	'flow.filmstripLoading': 'Drawing the pages…',
+	// translator: Accessible name of a page thumbnail; activating it opens the layout. {id} is the step, {layout} the layout.
+	'flow.filmstripOpen': 'Open the layout {layout} of step {id}',
+	'flow.filmstripSkipped': 'skipped',
+	'flow.backendUnavailable': 'This part of the Studio needs its backend.',
 	// translator: Label of the control that picks how a terminal-style screen is drawn.
 	'terminal.view': 'View',
 	// translator: The Studio's own drawing of a screen, as opposed to the renderer's real terminal output.

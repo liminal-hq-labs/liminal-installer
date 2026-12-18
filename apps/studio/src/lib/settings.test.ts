@@ -49,6 +49,7 @@ describe('validation', () => {
 			{ theme: 'neon' },
 			{ density: 'tiny' },
 			{ reduceMotion: 'maybe' },
+			{ flowView: 'tree' },
 			{ tabWidth: 2.5 },
 			{ recentProjects: [''] },
 			{ recentProjects: 'a' },

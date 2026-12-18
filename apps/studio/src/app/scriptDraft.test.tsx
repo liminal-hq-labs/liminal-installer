@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startApp, type App } from './startApp';
 import { createChromeStore, type ChromeStore } from '../chrome/chromeStore';
 import { SCREEN_ACTIONS } from '../chrome/menuModel';
-import { noTerminal, type Api } from '../lib/api';
+import { noFlowEdit, noTerminal, type Api } from '../lib/api';
 import { browserSettings } from '../lib/settings';
 import type { ProjectSummary, ScriptReport } from '../lib/types';
 import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
@@ -93,6 +93,7 @@ function fakeApi() {
 		},
 		getPreview: async () => null,
 		...noTerminal,
+		...noFlowEdit,
 		checkProject: async () => [],
 		history: async () => ({ entries: [], can_undo: false, can_redo: false }),
 		undo: async () => ({ entries: [], can_undo: false, can_redo: false }),

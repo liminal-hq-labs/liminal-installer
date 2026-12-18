@@ -117,7 +117,11 @@ pub struct ProjectSummary {
 #[ts(export)]
 pub struct FlowView {
 	pub flow: Flow,
+	/// What is wrong with the flow, each with the step it concerns where there is one: the flow's
+	/// own rules and the engine's checks of its conditions, hooks and built-in actions.
 	pub errors: Vec<Problem>,
+	/// The steps in the order a person walks them, for the Steps list.
+	pub rows: Vec<crate::flow_edit::FlowRow>,
 }
 
 #[derive(Debug, Clone, Serialize, ts_rs::TS)]
@@ -271,9 +275,20 @@ impl Studio {
 				.flows
 				.get(id)
 				.ok_or_else(|| StudioError::NotFound(format!("flow `{id}`")))?;
+			let mut errors = match self.backend.check(p) {
+				Ok(all) => all
+					.into_iter()
+					.filter(|x| x.scope == format!("flow:{id}"))
+					.collect(),
+				// Without the engine the flow still gets its own rules.
+				Err(_) => flow_problems(flow),
+			};
+			let mut seen = std::collections::BTreeSet::new();
+			errors.retain(|x: &Problem| seen.insert((x.message.clone(), x.step.clone())));
 			Ok(FlowView {
 				flow: flow.clone(),
-				errors: flow_problems(flow),
+				errors,
+				rows: crate::flow_edit::walk_rows(flow),
 			})
 		})
 	}

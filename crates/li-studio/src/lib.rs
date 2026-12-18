@@ -7,11 +7,16 @@
 //! call [`Studio`], so a change made by a person or an agent goes through one undo history
 //! and raises one event.
 
+// The MCP tool list is one large `json!` literal.
+#![recursion_limit = "256"]
+
 pub mod backend;
 pub mod checks;
 pub mod compiled;
+pub mod conditions;
 pub mod engine;
 pub mod error;
+pub mod flow_edit;
 pub mod history;
 pub mod layout_checks;
 pub mod layouts;
@@ -33,8 +38,10 @@ pub use backend::{
 	StudioBackend,
 };
 pub use compiled::{CompiledDifference, CompiledItem, CompiledPage, CompiledWidget};
+pub use conditions::{ConditionCheck, ConditionCompletion, ConditionSpan};
 pub use engine::EngineBackend;
 pub use error::{ErrorKind, ErrorPayload, StudioError};
+pub use flow_edit::FlowRow;
 pub use history::{Change, Entry, EntrySummary, History, Source};
 pub use layouts::{BindOrigin, BindSuggestion, LayoutEntry};
 pub use li_script::check::Diagnostic as ScriptDiagnostic;

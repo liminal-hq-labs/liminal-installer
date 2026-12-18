@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { startApp, type App } from '../app/startApp';
 import { createChromeStore } from '../chrome/chromeStore';
 import { SCREEN_ACTIONS } from '../chrome/menuModel';
-import { noTerminal, type Api } from '../lib/api';
+import { noFlowEdit, noTerminal, type Api } from '../lib/api';
 import { browserSettings } from '../lib/settings';
 import { tauriViewFixture } from '../lib/tauriFixture';
 import { resetActiveLocale, setActiveLocale } from '../i18n/active';
@@ -105,13 +105,14 @@ function fake() {
 			return suggestions[kind] ?? [];
 		},
 		getNodeSchema: async () => NODE_SCHEMA,
-		getFlow: async () => ({ flow, errors: [] }),
+		getFlow: async () => ({ flow, errors: [], rows: [] }),
 		getLayout: async () => layout,
 		setLayout: async (_id: string, next: Layout, label: string) => {
 			binds.push(`${label}|${JSON.stringify(next.root.children?.map((c) => c.bind ?? null))}`);
 			return next;
 		},
 		...noTerminal,
+		...noFlowEdit,
 		checkProject: async () => [],
 		history: async () => ({ entries: [], can_undo: false, can_redo: false }),
 		undo: async () => ({ entries: [], can_undo: false, can_redo: false }),

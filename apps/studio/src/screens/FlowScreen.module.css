@@ -76,3 +76,21 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
+
+.viewToggle {
+	display: inline-flex;
+	margin-inline-start: auto;
+}
+.viewButton:first-child {
+	border-start-end-radius: 0;
+	border-end-end-radius: 0;
+}
+.viewButton:last-child {
+	border-start-start-radius: 0;
+	border-end-start-radius: 0;
+	margin-inline-start: -1px;
+}
+.viewOn {
+	background: var(--lis-accent-soft);
+	border-color: var(--lis-accent);
+}
