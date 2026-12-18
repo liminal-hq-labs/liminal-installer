@@ -126,6 +126,18 @@ impl<M: Machine> Machine for FaultMachine<M> {
 	fn schedule_removal(&mut self, path: &Path) -> io::Result<bool> {
 		self.inner.schedule_removal(path)
 	}
+	fn shortcut_extension(&self) -> &str {
+		self.inner.shortcut_extension()
+	}
+	fn write_shortcut(
+		&mut self,
+		file: &Path,
+		target: &Path,
+		args: Option<&str>,
+		app_id: Option<&str>,
+	) -> io::Result<bool> {
+		self.inner.write_shortcut(file, target, args, app_id)
+	}
 	fn script_fs(&self) -> Arc<dyn ScriptFs> {
 		self.inner.script_fs()
 	}

@@ -222,6 +222,27 @@ fn slug(name: &str) -> String {
 	s.trim_matches('-').to_owned()
 }
 
+/// The file a shortcut named `name` is written to. A freedesktop entry is a lowercase slug; a
+/// Windows `.lnk` keeps the name as shown in the Start menu (as Tauri's installer names its own),
+/// with the characters a file name cannot hold replaced.
+fn shortcut_file_name(name: &str, extension: &str) -> String {
+	if extension == "lnk" {
+		let stem: String = name
+			.chars()
+			.map(|c| {
+				if "<>:\"/\\|?*".contains(c) || c.is_control() {
+					'_'
+				} else {
+					c
+				}
+			})
+			.collect();
+		format!("{}.{extension}", stem.trim_matches([' ', '.']))
+	} else {
+		format!("{}.{extension}", slug(name))
+	}
+}
+
 fn desktop_entry(name: &str, target: &Path, args: Option<&str>) -> String {
 	let exec = target
 		.to_string_lossy()
@@ -494,6 +515,12 @@ impl<'a, 'o> Session<'a, 'o> {
 	// Journalled primitives.
 
 	fn put(&mut self, path: &Path, data: &[u8], executable: bool) -> Result<()> {
+		self.journal_replace(path)?;
+		self.m.write(path, data, executable).map_err(io_err(path))
+	}
+
+	/// Journals what undoes a write to `path`: the old file restored, or the new one deleted.
+	fn journal_replace(&mut self, path: &Path) -> Result<()> {
 		let undo = match self.m.kind(path) {
 			Some(NodeKind::File) => {
 				let old = self.m.read(path).map_err(io_err(path))?;
@@ -514,8 +541,7 @@ impl<'a, 'o> Session<'a, 'o> {
 				path: path.to_owned(),
 			},
 		};
-		self.journal.record(self.m, undo)?;
-		self.m.write(path, data, executable).map_err(io_err(path))
+		self.journal.record(self.m, undo)
 	}
 
 	fn delete(&mut self, path: &Path) -> Result<()> {
@@ -620,7 +646,7 @@ impl<'a, 'o> Session<'a, 'o> {
 		Ok(self
 			.res
 			.resolve(&place)?
-			.join(format!("{}.desktop", slug(name))))
+			.join(shortcut_file_name(name, self.m.shortcut_extension())))
 	}
 
 	fn registry_entry(op: &Operation) -> Option<String> {
@@ -713,6 +739,7 @@ impl<'a, 'o> Session<'a, 'o> {
 				target,
 				place,
 				args,
+				app_id,
 			} => {
 				let file = self.shortcut_path(name, place)?;
 				if let Some(dir) = file.parent() {
@@ -721,11 +748,20 @@ impl<'a, 'o> Session<'a, 'o> {
 					done.extend(created.into_iter().map(|path| Operation::Mkdir { path }));
 				}
 				let target = self.res.resolve(target)?;
-				self.put(
-					&file,
-					desktop_entry(name, &target, args.as_deref()).as_bytes(),
-					true,
-				)?;
+				self.journal_replace(&file)?;
+				let native = self
+					.m
+					.write_shortcut(&file, &target, args.as_deref(), app_id.as_deref())
+					.map_err(io_err(&file))?;
+				if !native {
+					self.m
+						.write(
+							&file,
+							desktop_entry(name, &target, args.as_deref()).as_bytes(),
+							true,
+						)
+						.map_err(io_err(&file))?;
+				}
 				done.push(op.clone());
 			}
 			// Nothing happens now: the receipt carries it to the uninstall, update or repair
@@ -1046,8 +1082,10 @@ pub(crate) fn is_intact(m: &dyn Machine, res: &Resolver, op: &Operation) -> bool
 				} else {
 					format!("{{{place}}}")
 				};
-				m.kind(&res.resolve(&place)?.join(format!("{}.desktop", slug(name))))
-					== Some(NodeKind::File)
+				m.kind(
+					&res.resolve(&place)?
+						.join(shortcut_file_name(name, m.shortcut_extension())),
+				) == Some(NodeKind::File)
 			}
 			Operation::ReceiptWrite { .. } | Operation::UninstallPre { .. } => true,
 			Operation::PrereqWebview2 { mode, path, .. } => match mode {
@@ -1076,6 +1114,16 @@ pub(crate) fn is_intact(m: &dyn Machine, res: &Resolver, op: &Operation) -> bool
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn shortcut_files_are_named_for_their_platform() {
+		assert_eq!(
+			shortcut_file_name("Plume Notes", "desktop"),
+			"plume-notes.desktop"
+		);
+		assert_eq!(shortcut_file_name("Plume Notes", "lnk"), "Plume Notes.lnk");
+		assert_eq!(shortcut_file_name("A/B: \"C\"?", "lnk"), "A_B_ _C__.lnk");
+	}
 
 	#[test]
 	fn ini_edits() {

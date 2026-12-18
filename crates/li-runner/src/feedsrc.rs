@@ -76,10 +76,11 @@ pub fn artefact_location(feed_loc: &str, url: &str) -> String {
 	if is_url(url) || url.starts_with("file://") || Path::new(url).is_absolute() {
 		return url.to_owned();
 	}
-	if let Some(base) = feed_loc.rsplit_once('/').map(|(b, _)| b)
-		&& !base.is_empty()
+	// A Windows feed location uses backslashes; keep whichever separator the location has.
+	if let Some(at) = feed_loc.rfind(['/', '\\'])
+		&& at > 0
 	{
-		return format!("{base}/{url}");
+		return format!("{}{url}", &feed_loc[..=at]);
 	}
 	url.to_owned()
 }
@@ -97,6 +98,10 @@ mod tests {
 		assert_eq!(
 			artefact_location("https://x.org/f/feed.json", "app.lip"),
 			"https://x.org/f/app.lip"
+		);
+		assert_eq!(
+			artefact_location(r"C:\feeds\plume\feed.json", "app.lip"),
+			r"C:\feeds\plume\app.lip"
 		);
 		assert_eq!(
 			artefact_location("/srv/feed/feed.json", "https://cdn.org/app.lip"),

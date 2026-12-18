@@ -44,6 +44,8 @@ pub mod plan;
 pub mod progress;
 pub mod project;
 pub mod real;
+#[cfg(windows)]
+pub mod real_windows;
 pub mod scripts;
 pub mod sim;
 pub mod tauri;

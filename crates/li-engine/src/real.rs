@@ -1,32 +1,69 @@
-// The real machine: the local file system with Linux user-scope conventions.
+// The real machine: the local file system, with the platform's own registry and shortcuts on Windows.
 //
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use li_model::Scope;
 use li_script::ScriptFs;
 
+#[cfg(windows)]
+use crate::machine::decode_registry_value;
 use crate::machine::{Dirs, Machine, NodeKind};
 
 /// The local machine. Files go through `std::fs`. The registry stand-in is a JSON file,
 /// `{user_data}/liminal-installer/registry.json`, deleted when it empties.
+///
+/// On Windows, a machine made by [`RealMachine::from_environment`] (or its scoped form) uses the
+/// real registry for `registry.set` values, writes shortcuts as `.lnk` files with their
+/// AppUserModelID, and can ask for elevation. A machine from [`RealMachine::new`] or
+/// [`RealMachine::sandboxed`] never touches the system's registry or shell: it is for tests and
+/// dry runs against a scratch directory, and behaves the same on every platform.
 pub struct RealMachine {
 	dirs: Dirs,
+	/// Whether this machine is the person's own, and so may use the platform's registry and shell.
+	native: bool,
+}
+
+/// The registry key and value name inside an engine registry key (`registry:HKLM\...:Name`).
+/// `None` for the other kinds of stand-in entry (file types, `PATH` entries and so on).
+#[cfg(windows)]
+fn registry_value_target(key: &str) -> Option<(&str, &str)> {
+	key.strip_prefix("registry:")?.split_once(':')
 }
 
 impl RealMachine {
 	pub fn new(dirs: Dirs) -> Self {
-		RealMachine { dirs }
+		RealMachine {
+			dirs,
+			native: false,
+		}
 	}
 
 	/// User-scope directories from the XDG variables and `HOME`:
 	/// `{user_data}` is `$XDG_DATA_HOME` or `~/.local/share`, `{start_menu}` is its `applications`
 	/// directory, `{desktop}` is `~/Desktop`, `{system_data}` is `/usr/share`.
+	///
+	/// On Windows the directories are the person's known folders (`%LOCALAPPDATA%`, their Start
+	/// menu, desktop and Startup folders, `%ProgramData%`, the Windows and system folders).
 	pub fn from_environment() -> Self {
+		Self::from_environment_scoped(Scope::User)
+	}
+
+	/// The same machine for an install `scope`. Only Windows tells the two apart: a machine scope
+	/// puts shortcuts in the shared Start menu, desktop and Startup folders.
+	pub fn from_environment_scoped(scope: Scope) -> Self {
+		#[cfg(windows)]
+		if let Some(dirs) = crate::real_windows::dirs(scope == Scope::Machine) {
+			return RealMachine { dirs, native: true };
+		}
+		#[cfg(not(windows))]
+		let _ = scope;
 		let home = std::env::var_os("HOME")
 			.map(PathBuf::from)
 			.unwrap_or_else(|| PathBuf::from("/"));
@@ -34,7 +71,7 @@ impl RealMachine {
 			.map(PathBuf::from)
 			.filter(|p| p.is_absolute())
 			.unwrap_or_else(|| home.join(".local/share"));
-		RealMachine::new(Dirs {
+		let mut machine = RealMachine::new(Dirs {
 			start_menu: user_data.join("applications"),
 			desktop: home.join("Desktop"),
 			startup: std::env::var_os("XDG_CONFIG_HOME")
@@ -47,7 +84,39 @@ impl RealMachine {
 			windows: None,
 			system: None,
 			user_data,
-		})
+		});
+		machine.native = cfg!(windows);
+		machine
+	}
+
+	/// Whether this process may write machine-wide places (`HKLM`, Program Files, the shared
+	/// Start menu). On Windows that is an elevated token. Elsewhere the engine does not ask, so
+	/// this is always `true`.
+	pub fn is_elevated(&self) -> bool {
+		#[cfg(windows)]
+		{
+			crate::real_windows::is_elevated()
+		}
+		#[cfg(not(windows))]
+		{
+			true
+		}
+	}
+
+	/// Runs this program again with `args` and the Windows `runas` verb (the elevation prompt),
+	/// waits for it and returns its exit code. `Ok(None)` when this platform has no such prompt.
+	/// A prompt the person declines is a `PermissionDenied` error.
+	pub fn relaunch_elevated(&self, args: &[OsString]) -> io::Result<Option<i32>> {
+		#[cfg(windows)]
+		{
+			let program = std::env::current_exe()?;
+			crate::real_windows::run_elevated(&program, args).map(Some)
+		}
+		#[cfg(not(windows))]
+		{
+			let _ = args;
+			Ok(None)
+		}
 	}
 
 	/// A machine whose directories all live under `root`. Existing directories are created so
@@ -102,6 +171,30 @@ impl Machine for RealMachine {
 
 	fn arch(&self) -> &str {
 		std::env::consts::ARCH
+	}
+
+	fn shortcut_extension(&self) -> &str {
+		if self.native && cfg!(windows) {
+			"lnk"
+		} else {
+			"desktop"
+		}
+	}
+
+	fn write_shortcut(
+		&mut self,
+		file: &Path,
+		target: &Path,
+		args: Option<&str>,
+		app_id: Option<&str>,
+	) -> io::Result<bool> {
+		#[cfg(windows)]
+		if self.native {
+			crate::real_windows::write_link(file, target, args, app_id)?;
+			return Ok(true);
+		}
+		let _ = (file, target, args, app_id);
+		Ok(false)
 	}
 
 	fn kind(&self, path: &Path) -> Option<NodeKind> {
@@ -174,6 +267,10 @@ impl Machine for RealMachine {
 	}
 
 	fn free_space(&self, path: &Path) -> u64 {
+		#[cfg(windows)]
+		{
+			crate::real_windows::free_space(path)
+		}
 		#[cfg(unix)]
 		{
 			let mut probe = path;
@@ -188,7 +285,7 @@ impl Machine for RealMachine {
 				Err(_) => u64::MAX,
 			}
 		}
-		#[cfg(not(unix))]
+		#[cfg(not(any(unix, windows)))]
 		{
 			let _ = path;
 			u64::MAX
@@ -196,10 +293,29 @@ impl Machine for RealMachine {
 	}
 
 	fn registry_get(&self, key: &str) -> Option<String> {
+		#[cfg(windows)]
+		if self.native
+			&& let Some((path, name)) = registry_value_target(key)
+			&& let Some(path) = crate::real_windows::KeyPath::parse(path)
+		{
+			return crate::real_windows::read_value(&path, name);
+		}
 		self.load_registry().get(key).cloned()
 	}
 
 	fn registry_set(&mut self, key: &str, value: Option<&str>) -> io::Result<()> {
+		#[cfg(windows)]
+		if self.native
+			&& let Some((path, name)) = registry_value_target(key)
+			&& let Some(path) = crate::real_windows::KeyPath::parse(path)
+		{
+			return match value {
+				Some(stored) => {
+					crate::real_windows::write_value(&path, name, &decode_registry_value(stored))
+				}
+				None => crate::real_windows::delete_value(&path, name),
+			};
+		}
 		let mut reg = self.load_registry();
 		match value {
 			Some(v) => {
@@ -240,11 +356,25 @@ impl Machine for RealMachine {
 	}
 
 	fn run(&mut self, program: &Path, args: &[String]) -> io::Result<i32> {
-		let status = std::process::Command::new(program)
-			.args(args)
-			.stdin(std::process::Stdio::null())
-			.status()?;
-		Ok(status.code().unwrap_or(-1))
+		#[cfg(windows)]
+		let mut command = crate::real_windows::command(program, args);
+		#[cfg(not(windows))]
+		let mut command = std::process::Command::new(program);
+		#[cfg(not(windows))]
+		command.args(args);
+		let started = command.stdin(std::process::Stdio::null()).status();
+		match started {
+			Ok(status) => Ok(status.code().unwrap_or(-1)),
+			// A setup that asks for administrator rights (a Tauri NSIS setup built for `both` or
+			// `perMachine`) cannot start with `CreateProcess`: Windows says 740. Start it with the
+			// `runas` verb, which raises the elevation prompt, and wait for it.
+			#[cfg(windows)]
+			Err(e) if self.native && e.raw_os_error() == Some(740) => {
+				let argv: Vec<OsString> = args.iter().map(OsString::from).collect();
+				crate::real_windows::run_elevated(program, &argv)
+			}
+			Err(e) => Err(e),
+		}
 	}
 
 	fn run_for(

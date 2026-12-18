@@ -70,6 +70,7 @@ pub fn describe(op: &Operation) -> String {
 			target,
 			place,
 			args,
+			..
 		} => format!(
 			"shortcut       {name} -> {target}{} in {place}",
 			args.as_deref()

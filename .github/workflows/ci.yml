@@ -331,3 +331,38 @@ jobs:
 
       - name: Format, lints, packer tests, build, NE check and sizes
         run: bash retro/win16/check.sh
+
+  # The engine's real machine on Windows: the registry in both views, elevation, and a shortcut's AppUserModelID. The hosted Windows runner is an
+  # administrator with an elevated token, so the `HKLM` and view tests run there; the rest of the suite is Linux-first and runs in `test`.
+  windows:
+    name: Windows real machine
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned Rust toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Cache Rust build output
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: liminal-installer-windows
+
+      # `cargo fmt --all` on Linux never sees the `cfg(windows)` files.
+      - name: Check the Windows-only sources are formatted
+        run: rustfmt --edition 2024 --check crates/li-engine/src/real_windows.rs crates/li-engine/tests/windows_real.rs
+
+      - name: Run clippy
+        run: cargo clippy -p li-engine -p li-runner --all-targets --locked -- -D warnings
+
+      - name: Test the real machine
+        run: |
+          cargo test --locked -p li-engine --lib real_windows
+          cargo test --locked -p li-engine --test windows_real -- --test-threads=1
+
+      - name: Build the runner
+        run: cargo build --locked -p li-runner
