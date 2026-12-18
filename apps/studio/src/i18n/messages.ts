@@ -228,7 +228,7 @@ export const enMessages = {
 	'layouts.nodeProperties': 'Node properties',
 	'layouts.livePreview': 'Live preview',
 	'layouts.previewAs': 'Preview as',
-	// translator: {look} is the name of a visual look: dos, win95, afterglow or neutral.
+	// translator: {look} is the name of a visual look: dos, win31, win95, afterglow, neutral or win11.
 	'layouts.look': '{look} look',
 	'layouts.hasOverride': 'Has an override for {renderer}',
 	'layouts.kindToAdd': 'Node kind to add',

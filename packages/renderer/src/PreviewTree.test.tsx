@@ -6,7 +6,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Layout, LayoutNode } from './types';
-import { fill, lookFor, type RenderOptions } from './model';
+import { STAGE, fill, lookFor, type RenderOptions } from './model';
 import { ArtSvg, LayoutPreview, PreviewTree } from './PreviewTree';
 
 const renderTreeHtml = (root: LayoutNode, options: RenderOptions): string =>
@@ -116,22 +116,29 @@ const opts = {
 };
 
 describe('lookFor', () => {
-	it('gives text-mode, classic Windows and canvas renderers their own looks', () => {
-		expect(lookFor('tui-retro')).toBe('dos');
-		expect(lookFor('tui')).toBe('dos');
-		expect(lookFor('win32-classic')).toBe('win95');
-		expect(lookFor('win16')).toBe('win95');
-		expect(lookFor('canvas', 'afterglow')).toBe('afterglow');
-		expect(lookFor('web')).toBe('afterglow');
-		expect(lookFor('canvas', 'neutral')).toBe('neutral');
-		expect(lookFor('canvas', null, 'neutral')).toBe('neutral');
+	const table: [string, string | null | undefined, string | undefined, string][] = [
+		['tui-retro', undefined, undefined, 'dos'],
+		['tui', undefined, undefined, 'dos'],
+		['win16', undefined, undefined, 'win31'],
+		['win16', 'fizz-modern', 'neutral', 'win31'],
+		['win32-classic', undefined, undefined, 'win95'],
+		['win32-classic', 'fizz-modern', undefined, 'win95'],
+		['canvas', 'afterglow', undefined, 'afterglow'],
+		['web', undefined, undefined, 'afterglow'],
+		['canvas', 'neutral', undefined, 'neutral'],
+		['canvas', null, 'neutral', 'neutral'],
+		['web', 'fizz-modern', undefined, 'win11'],
+		['canvas', null, 'win11', 'win11'],
+		['tui', 'fizz-modern', undefined, 'dos'],
+	];
+	it.each(table)('%s with theme %s and style %s draws %s', (renderer, theme, style, look) => {
+		expect(lookFor(renderer, theme, style)).toBe(look);
 	});
-
-	it('gives the Fizz Windows 11 theme, or a root styled win11, the Fluent look on web and canvas', () => {
-		expect(lookFor('web', 'fizz-modern')).toBe('win11');
-		expect(lookFor('canvas', null, 'win11')).toBe('win11');
-		expect(lookFor('tui', 'fizz-modern')).toBe('dos');
-		expect(lookFor('win32-classic', 'fizz-modern')).toBe('win95');
+	it('gives every look a stage size', () => {
+		expect(STAGE.win31).toEqual({ w: 800, h: 600 });
+		expect(Object.keys(STAGE).sort()).toEqual(
+			['afterglow', 'dos', 'neutral', 'win11', 'win31', 'win95'].sort(),
+		);
 	});
 });
 
@@ -390,8 +397,9 @@ describe('Afterglow and Neutral', () => {
 			id: 'x',
 			root: { kind: 'window', props: { title: 'T' }, children: [{ kind: 'custom' }] },
 		};
-		expect(renderLayoutHtml(layout, 'tui-retro')).not.toContain('custom content');
-		expect(renderLayoutHtml(layout, 'canvas')).toContain('custom content');
+		expect(renderLayoutHtml(layout, 'tui-retro')).not.toContain('Web content');
+		expect(renderLayoutHtml(layout, 'canvas')).toContain('Drawn by the theme on a canvas');
+		expect(renderLayoutHtml(layout, 'web')).toContain('Web content');
 	});
 });
 
@@ -527,5 +535,89 @@ describe('a button the page switched off', () => {
 			interact: { mode: 'edit', isDisabled: () => true },
 		});
 		expect(idle).not.toContain('disabled=""');
+	});
+});
+
+describe('the Windows 3.1 look', () => {
+	const html = renderTreeHtml(classic, { ...opts, renderer: 'win16', theme: 'fizz-win95' });
+	it('draws the 3.1 frame: system-menu box, no close button, no taskbar, no side column', () => {
+		expect(html).toContain('pvWin31');
+		expect(html).toContain('data-look="win31"');
+		expect(html).toContain('data-w="800" data-h="600"');
+		expect(html).toContain('pvW31Sys');
+		expect(html).toContain('pvW31Client');
+		expect(html).toContain('Choose Destination Location');
+		expect(html).not.toContain('pvWClose');
+		expect(html).not.toContain('pvWTask');
+		expect(html).not.toContain('pvWSide');
+		expect(html).not.toContain('Start');
+	});
+	it('draws buttons without the arrows of Windows 95 and meters as gauges with a percentage', () => {
+		expect(html).toContain('<u>N</u>ext</button>');
+		expect(html).toContain('<u>B</u>ack</button>');
+		expect(html).not.toContain('&gt;</button>');
+		expect(html).toContain('pvBarFill');
+		expect(html).toContain('Current file 50%');
+		expect(html).not.toContain('pvVmeter');
+	});
+	it('differs from the Windows 95 look the same page gets on win32-classic', () => {
+		const win95 = renderTreeHtml(classic, opts);
+		expect(win95).toContain('data-look="win95"');
+		expect(win95).toContain('pvWTask');
+		expect(win95).not.toContain('pvW31Sys');
+	});
+	it('matches its golden markup', () => {
+		expect(html).toMatchSnapshot();
+	});
+});
+
+describe('golden markup of each look', () => {
+	const page: LayoutNode = {
+		kind: 'window',
+		props: { title: 'Welcome' },
+		children: [
+			{ kind: 'text', props: { text: 'Welcome to {product.name}', role: 'heading' } },
+			{ kind: 'meter', props: { label: 'Overall progress', source: 'total' } },
+			{ kind: 'button', props: { label: 'Next', action: 'next', default: true, hotkey: 'n' } },
+		],
+	};
+	it.each([
+		['tui-retro', 'fizz-dos'],
+		['win16', 'fizz-win95'],
+		['win32-classic', 'fizz-win95'],
+		['canvas', 'afterglow'],
+		['web', 'neutral'],
+		['web', 'fizz-modern'],
+	])('%s with %s', (renderer, theme) => {
+		expect(renderTreeHtml(page, { renderer, theme })).toMatchSnapshot();
+	});
+});
+
+describe('web and canvas previews', () => {
+	const custom: LayoutNode = {
+		kind: 'window',
+		props: { title: 'Game' },
+		children: [{ kind: 'custom', props: { id: 'game' } }],
+	};
+	it('carry a badge naming the renderer', () => {
+		const canvas = renderTreeHtml(custom, { renderer: 'canvas', theme: 'afterglow' });
+		const web = renderTreeHtml(custom, { renderer: 'web', theme: 'afterglow' });
+		expect(canvas).toContain('data-renderer-badge="canvas"');
+		expect(canvas).toContain('Canvas renderer');
+		expect(web).toContain('data-renderer-badge="web"');
+		expect(web).toContain('Web renderer');
+	});
+	it('draw a custom node by what hosts it', () => {
+		expect(renderTreeHtml(custom, { renderer: 'canvas' })).toContain(
+			'Drawn by the theme on a canvas',
+		);
+		expect(renderTreeHtml(custom, { renderer: 'web' })).toContain('Web content');
+	});
+	it('leave the badge off when asked, and never badge another renderer', () => {
+		expect(renderTreeHtml(custom, { renderer: 'web', badge: false })).not.toContain(
+			'data-renderer-badge',
+		);
+		expect(renderTreeHtml(custom, { renderer: 'win16' })).not.toContain('data-renderer-badge');
+		expect(renderTreeHtml(custom, { renderer: 'tui' })).not.toContain('data-kind="custom"');
 	});
 });

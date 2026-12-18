@@ -5,8 +5,11 @@
 
 import type { LayoutNode } from './types';
 
-/** The five looks the Studio draws. The renderer and theme pick one. */
-export type Look = 'dos' | 'win95' | 'afterglow' | 'neutral' | 'win11';
+/** The six looks the Studio draws. The renderer and theme pick one. */
+export type Look = 'dos' | 'win31' | 'win95' | 'afterglow' | 'neutral' | 'win11';
+
+/** The classic Windows looks (3.1 and 95), which share one set of control rules. */
+export const isClassicWindows = (look: Look): boolean => look === 'win31' || look === 'win95';
 
 /** The modern looks share one set of design tokens (`.pvModern`) and one window structure. */
 export const isModern = (look: Look): boolean =>
@@ -22,6 +25,7 @@ export const hasSchemes = (look: Look): boolean => look === 'win11';
 /** Stage sizes, in CSS pixels, that each look is composed at. A host scales the stage to fit. */
 export const STAGE: Record<Look, { w: number; h: number }> = {
 	dos: { w: 960, h: 600 },
+	win31: { w: 800, h: 600 },
 	win95: { w: 1024, h: 768 },
 	afterglow: { w: 1024, h: 720 },
 	neutral: { w: 1024, h: 720 },
@@ -29,16 +33,22 @@ export const STAGE: Record<Look, { w: number; h: number }> = {
 };
 
 /**
- * Picks the look for a target. Text-mode and Windows renderers have one look each. The canvas and
+ * Picks the look for a target. Text-mode and Windows renderers have one look each: `win16` draws
+ * Windows 3.1 and `win32-classic` draws Windows 95. The canvas and
  * web renderers draw Neutral for the Neutral theme (or a layout that says `style: "neutral"`),
  * Windows 11 for the `fizz-modern` theme (or `style: "win11"`) and Afterglow otherwise.
  */
 export function lookFor(renderer: string, theme?: string | null, rootStyle?: string): Look {
 	if (renderer === 'tui-retro' || renderer === 'tui') return 'dos';
-	if (renderer === 'win32-classic' || renderer === 'win16') return 'win95';
+	if (renderer === 'win16') return 'win31';
+	if (renderer === 'win32-classic') return 'win95';
 	if (theme === 'neutral' || rootStyle === 'neutral') return 'neutral';
 	return theme === 'fizz-modern' || rootStyle === 'win11' ? 'win11' : 'afterglow';
 }
+
+/** Whether a renderer draws `custom` nodes, which only the canvas and web renderers do. */
+export const drawsCustom = (renderer: string): boolean =>
+	renderer === 'canvas' || renderer === 'web';
 
 /** Stand-in values for the `{placeholders}` a running engine would fill. */
 export const SAMPLE: Record<string, string> = {
@@ -103,6 +113,8 @@ export interface RenderOptions {
 	live?: Live;
 	/** Light, dark or the system's colours, for a look that has both (Windows 11). Default `system`. */
 	scheme?: Scheme;
+	/** Whether a `web` or `canvas` preview carries its renderer badge. Default true; the web runner turns it off. */
+	badge?: boolean;
 	/** `contain` fills the parent and fits the whole stage in it; the default fits its width. */
 	fit?: 'width' | 'contain';
 	/** Where a node came from, as its `data-node-path` key, so a click can select it. */

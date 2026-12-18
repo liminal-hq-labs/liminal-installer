@@ -1,4 +1,4 @@
-// Draws a layout tree as themed React elements: DOS text mode, Windows 95 classic, Afterglow, Neutral and Windows 11.
+// Draws a layout tree as themed React elements: DOS text mode, Windows 3.1, Windows 95 classic, Afterglow, Neutral and Windows 11.
 //
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
@@ -11,8 +11,10 @@ import type { Layout, LayoutNode } from './types';
 import {
 	SAMPLE,
 	STAGE,
+	drawsCustom,
 	fill,
 	fraction,
+	isClassicWindows,
 	isLow,
 	isModern,
 	lookFor,
@@ -148,7 +150,7 @@ function HotLabel({ cx, label, hot }: { cx: Ctx; label: string; hot: string }): 
 	return (
 		<>
 			{s.slice(0, i)}
-			{cx.look === 'win95' ? <u>{mark}</u> : <span className={pv('pv-hot')}>{mark}</span>}
+			{isClassicWindows(cx.look) ? <u>{mark}</u> : <span className={pv('pv-hot')}>{mark}</span>}
 			{s.slice(i + 1)}
 		</>
 	);
@@ -334,9 +336,13 @@ function Node({ cx, node }: { cx: Ctx; node: LayoutNode }): ReactNode {
 		case 'path':
 			return <FieldNode cx={cx} node={node} label={label} />;
 		case 'custom':
-			return cx.renderer === 'canvas' || cx.renderer === 'web' ? (
-				<div className={pv('pv-custom')} data-kind="custom" {...at(cx, node)}>
-					{t('renderer.customContent')}
+			return drawsCustom(cx.renderer) ? (
+				<div
+					className={pv('pv-custom', `pv-custom-${cx.renderer}`)}
+					data-kind="custom"
+					{...at(cx, node)}
+				>
+					{cx.renderer === 'canvas' ? t('renderer.customCanvas') : t('renderer.customWeb')}
 				</div>
 			) : null;
 		case 'slot':
@@ -562,6 +568,7 @@ function Meter({ cx, node, label }: { cx: Ctx; node: LayoutNode; label: string }
 		>
 			<span className={pv('pv-meter-label')}>
 				{label}
+				{cx.look === 'win31' ? ` ${pct}%` : null}
 				{cx.look === 'win11' && isLow(node, pct) ? (
 					<span className={pv('pv-low')}>{str(node, 'warn_label') || t('renderer.low')}</span>
 				) : null}
@@ -933,9 +940,48 @@ function WinFrame({ cx, pt }: { cx: Ctx; pt: Parts }): ReactNode {
 					</svg>
 					{t('renderer.start')}
 				</span>
-				<span className={pv('pv-w-win')}>{text(cx, String(bd.taskbar ?? t('renderer.setup')))}</span>
+				<span className={pv('pv-w-win')}>
+					{text(cx, String(bd.taskbar ?? t('renderer.setup')))}
+				</span>
 				<span className={pv('pv-w-spacer')} />
 				<span className={pv('pv-w-clock')}>{SAMPLE_CLOCK}</span>
+			</div>
+		</div>
+	);
+}
+
+/**
+ * Windows 3.1 as the Win16 runtime draws it: a flat blue Setup backdrop, a dialog with the 3.1
+ * frame, a title bar with the system-menu box at the left (no close button, no taskbar), the
+ * controls in the system font, and the stage's status meters as gauges inside the dialog. The
+ * runtime leaves out the side column, the hint bar and images, so the preview does too.
+ */
+function Win31Frame({ cx, pt }: { cx: Ctx; pt: Parts }): ReactNode {
+	const bd = pt.backdrop ? props(pt.backdrop) : {};
+	const fp = props(pt.frame);
+	const title = text(cx, String(fp.title ?? ''));
+	return (
+		<div className={pv('pv-stage')} {...at(cx, pt.backdrop)}>
+			<div className={pv('pv-w31-mark')}>{text(cx, String(bd.title ?? ''))}</div>
+			<div className={pv('pv-w31-sub')}>{text(cx, String(bd.subtitle ?? ''))}</div>
+			<div className={pv('pv-w-dialog')} role="dialog" aria-label={title} {...at(cx, pt.frame)}>
+				<div className={pv('pv-w-title')}>
+					<span className={pv('pv-w31-sys')} aria-hidden="true">
+						<i />
+					</span>
+					<span className={pv('pv-w31-name')}>{title}</span>
+				</div>
+				<div className={pv('pv-w31-client')}>
+					<div className={pv('pv-w-main')}>
+						<div className={pv('pv-w-content')}>
+							<List cx={cx} nodes={pt.body} />
+							<List cx={cx} nodes={pt.status} />
+						</div>
+					</div>
+					<div className={pv('pv-w-footer')}>
+						<List cx={cx} nodes={pt.footer.flatMap((f) => f.children ?? [])} />
+					</div>
+				</div>
 			</div>
 		</div>
 	);
@@ -1114,6 +1160,8 @@ export function PreviewTree({ root, options: o }: { root: LayoutNode; options: R
 					'pv',
 					`pv-${look}`,
 					isModern(look) && 'pv-modern',
+					// The two classic Windows looks share the Windows 95 control rules; Windows 3.1 overrides them.
+					isClassicWindows(look) && 'pv-win95',
 					o.renderer === 'tui' && 'pv-tui',
 					editing && 'pv-editing',
 				)}
@@ -1136,6 +1184,8 @@ export function PreviewTree({ root, options: o }: { root: LayoutNode; options: R
 			>
 				{look === 'dos' ? (
 					<DosFrame cx={cx} pt={pt} />
+				) : look === 'win31' ? (
+					<Win31Frame cx={cx} pt={pt} />
 				) : look === 'win95' ? (
 					<WinFrame cx={cx} pt={pt} />
 				) : look === 'win11' ? (
@@ -1143,6 +1193,14 @@ export function PreviewTree({ root, options: o }: { root: LayoutNode; options: R
 				) : (
 					<ModernFrame cx={cx} pt={pt} />
 				)}
+				{drawsCustom(o.renderer) && o.badge !== false ? (
+					<span
+						className={pv('pv-badge', `pv-badge-${o.renderer}`)}
+						data-renderer-badge={o.renderer}
+					>
+						{o.renderer === 'canvas' ? t('renderer.badgeCanvas') : t('renderer.badgeWeb')}
+					</span>
+				) : null}
 			</div>
 		</StageBox>
 	);
