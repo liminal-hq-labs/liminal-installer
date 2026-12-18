@@ -1,0 +1,16 @@
+What lands where: Lieutenant Fizz — Episode One on windows-x86_64:web
+From the engine's plan.
+Components: game, levels, bonus (off)
+
+{install}  C:\LT-FIZZ
+    FIZZ.EXE  36 bytes  [game]
+    LEVELS/
+      EP1.LVL  35 bytes  [levels]
+      EP1.PAL  36 bytes  [levels]
+
+Registrations
+    shortcut Lieutenant Fizz -> {install}/FIZZ.EXE in {start_menu}  [game]
+    receipt {install}/.liminal/receipt.json
+
+Totals: 3 files, 1 folders, 107 bytes; 2 registrations
+Free space on the sample machine: 12,400,000,000 bytes

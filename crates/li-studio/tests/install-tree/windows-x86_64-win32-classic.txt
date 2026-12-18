@@ -1,0 +1,23 @@
+What lands where: Lieutenant Fizz — Episode One on windows-x86_64:win32-classic
+From the real li-retro install of the compiled project, run on the host.
+Components: game, levels, bonus (off)
+
+{install}  C:\Program Files\Lieutenant Fizz — Episode One
+    FIZZ.EXE  36 bytes  [game]
+    LEVELS/
+      EP1.LVL  35 bytes  [levels]
+      EP1.PAL  36 bytes  [levels]
+    UNINST.DAT  4,262 bytes
+    UNINST.EXE  7 bytes
+
+{start_menu}  C:\WINDOWS\Start Menu\Programs
+    Lieutenant Fizz — Episode One/
+      Lieutenant Fizz.lnk  154 bytes
+
+Registrations
+    shortcut Lieutenant Fizz -> {install}/FIZZ.EXE in {start_menu}  [game]
+    registry hq.liminal.lt-fizz -> Add/Remove Programs
+    receipt INSTALL.LIR -> C:\Program Files\Lieutenant Fizz — Episode One\INSTALL.LIR
+
+Totals: 6 files, 2 folders, 4,530 bytes; 3 registrations
+Free space on the sample machine: 12,400,000,000 bytes

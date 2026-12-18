@@ -62,6 +62,22 @@ describe('the Tauri commands', () => {
 		expect(await api.pickTauriConfig()).toBeNull();
 	});
 
+	it('asks for the install tree by the name the shell registers', async () => {
+		const api = await createApi();
+		await api.getInstallTree('win16-x86');
+		expect(invoke).toHaveBeenLastCalledWith('get_install_tree', {
+			target: 'win16-x86',
+			components: null,
+			against: null,
+		});
+		await api.getInstallTree('win16-x86', ['bonus'], ['sound']);
+		expect(invoke).toHaveBeenLastCalledWith('get_install_tree', {
+			target: 'win16-x86',
+			components: ['bonus'],
+			against: ['sound'],
+		});
+	});
+
 	it('lists, plans, adds, changes and removes media by the names the shell registers', async () => {
 		const api = await createApi();
 		await api.listMedia();

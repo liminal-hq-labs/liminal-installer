@@ -17,6 +17,7 @@ use agent::Agent;
 use li_model::{Flow, Layout};
 use li_studio::layouts::LayoutChoice;
 use li_studio::mcp::McpInfo;
+use li_studio::install_tree::InstallTree;
 use li_studio::media::{MediaEdit, MediaInfo, MediaKind, MediaPlan};
 use li_studio::studio::{FlowView, HistoryView, ProjectSummary, TargetInfo};
 use li_studio::templates::{
@@ -449,6 +450,20 @@ async fn get_media_plan(
 		.media_plan(&id, overrides.as_ref())
 }
 
+/// What lands where for a target (D171). Async, so the retro install that reads the files runs off
+/// the thread that draws the window.
+#[tauri::command]
+async fn get_install_tree(
+	app: tauri::AppHandle,
+	target: String,
+	components: Option<Vec<String>>,
+	against: Option<Vec<String>>,
+) -> Res<InstallTree> {
+	app.state::<AppState>()
+		.studio
+		.install_tree(&target, components.as_deref(), against.as_deref())
+}
+
 #[tauri::command]
 fn add_media(state: State<AppState>, kind: MediaKind, label: String) -> Res<MediaInfo> {
 	state.studio.add_media(kind, &label, Source::Ui)
@@ -759,6 +774,7 @@ pub fn run() {
 			set_tauri_settings,
 			list_media,
 			get_media_plan,
+			get_install_tree,
 			add_media,
 			set_media,
 			remove_media,

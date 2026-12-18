@@ -1,0 +1,20 @@
+What lands where: Lieutenant Fizz — Episode One on dos-x86:tui-retro
+From the real li-retro install of the compiled project, run on the host.
+Components: game, sound, levels, bonus (off)
+
+{install}  C:\LTFIZZ
+    FIZZ.BAT  49 bytes
+    FIZZ.EXE  34 bytes  [game]
+    LEVELS/
+      EP1.LVL  35 bytes  [levels]
+      EP1.PAL  36 bytes  [levels]
+    SOUND/
+      ADLIB.DRV  29 bytes  [sound]
+      SBPRO.DRV  41 bytes  [sound]
+
+Registrations
+    shortcut Lieutenant Fizz -> {install}/FIZZ.EXE in launcher {install}/FIZZ.BAT  [game]
+    receipt INSTALL.LIR -> C:\LTFIZZ\INSTALL.LIR
+
+Totals: 6 files, 2 folders, 224 bytes; 2 registrations
+Free space on the sample machine: 12,400,000,000 bytes

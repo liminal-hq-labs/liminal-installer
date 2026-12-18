@@ -159,6 +159,12 @@ pub struct CheckArgs {
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum ShowArg {
+	Steps,
+	Tree,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
 pub enum OnlyArg {
 	All,
 	Plan,
@@ -191,6 +197,14 @@ pub struct PreviewArgs {
 	/// Print JSON instead of text
 	#[arg(long)]
 	pub json: bool,
+	/// What to show: the steps and the plan, or the install tree (what lands where, with sizes and
+	/// the disks it ships on)
+	#[arg(long, value_enum, default_value = "steps")]
+	pub show: ShowArg,
+	/// With `--show tree`: the optional components to tick, comma separated (default: the ones that
+	/// start ticked; required ones are always on)
+	#[arg(long, value_delimiter = ',', value_name = "ID")]
+	pub components: Option<Vec<String>>,
 }
 
 #[derive(Debug, Args)]
@@ -420,6 +434,17 @@ pub fn execute(cli: &Cli) -> CliResult<u8> {
 			print_report(&report, a.json);
 			Ok(report.exit_code())
 		}
+		Command::Preview(a) if matches!(a.show, ShowArg::Tree) => {
+			let project = load(cli)?;
+			let target = find_target(&project, &a.target)?;
+			let tree = install_tree(&cli.project, &target.full_id(), a.components.as_deref())?;
+			if a.json {
+				print!("{}", to_json_tabs(&tree));
+			} else {
+				print!("{}", tree.to_text());
+			}
+			Ok(0)
+		}
 		Command::Preview(a) => {
 			let project = load(cli)?;
 			let target = find_target(&project, &a.target)?;
@@ -625,6 +650,24 @@ fn import_tauri(cli: &Cli, a: &ImportTauriArgs) -> CliResult<u8> {
 	}
 	println!("Next: liminst check");
 	Ok(0)
+}
+
+/// The install tree of a target, as the Studio and its agents see it: the engine's plan for a modern
+/// target and the real `li-retro` install on the host for a retro one.
+fn install_tree(
+	project: &std::path::Path,
+	target: &str,
+	components: Option<&[String]>,
+) -> CliResult<li_studio::InstallTree> {
+	use li_studio::{EngineBackend, Studio};
+
+	let studio = Studio::new(Box::new(EngineBackend));
+	studio
+		.open(project)
+		.map_err(|e| CliError::new(format!("cannot open the project: {e}")))?;
+	studio
+		.install_tree(target, components, None)
+		.map_err(|e| CliError::new(e.to_string()))
 }
 
 /// Opens the project and serves it over MCP until the process is interrupted.

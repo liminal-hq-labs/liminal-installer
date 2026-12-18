@@ -199,7 +199,7 @@ impl Sample<'_> {
 }
 
 /// How the target's platform writes the install folder, for display.
-fn display_path(target: &Target, slug: &str) -> String {
+pub(crate) fn display_path(target: &Target, slug: &str) -> String {
 	if target.id.starts_with("dos") || target.id.starts_with("win") {
 		format!("C:\\{}", slug.to_uppercase())
 	} else if target.id.starts_with("macos") {

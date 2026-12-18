@@ -6,6 +6,7 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 import type { ChromeState } from '../chrome/chromeStore';
+import type { InstallTreeState } from '../stores/installTree';
 import type { MediaState } from '../stores/media';
 import type { PreviewState } from '../stores/preview';
 import type { ProjectState } from '../stores/project';
@@ -43,6 +44,10 @@ export function useTauri<T>(select: (state: TauriState) => T): T {
 
 export function useMedia<T>(select: (state: MediaState) => T): T {
 	return useStore(useStudio().media.store, select);
+}
+
+export function useInstallTree<T>(select: (state: InstallTreeState) => T): T {
+	return useStore(useStudio().installTree.store, select);
 }
 
 export function useThemes<T>(select: (state: ThemesState) => T): T {

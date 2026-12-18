@@ -243,6 +243,57 @@ fn preview_draws_each_step_and_prints_the_plan() {
 }
 
 #[test]
+fn preview_shows_what_lands_where_for_modern_and_retro_targets() {
+	let fizz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/lt-fizz");
+	// A modern target is the engine's plan, with sizes from the staged files.
+	liminst(&fizz)
+		.args(["preview", "-t", "linux-x86_64", "--show", "tree"])
+		.assert()
+		.success()
+		.stdout(predicate::str::contains("From the engine's plan."))
+		.stdout(predicate::str::contains(
+			"{install}  ~/.local/share/lt-fizz",
+		))
+		.stdout(predicate::str::contains("EP1.LVL  35 bytes  [levels]"));
+	// Ticking an optional component adds its files.
+	liminst(&fizz)
+		.args([
+			"preview",
+			"-t",
+			"linux-x86_64",
+			"--show",
+			"tree",
+			"--components",
+			"bonus",
+		])
+		.assert()
+		.success()
+		.stdout(predicate::str::contains("BONUS1.LVL"));
+	// A retro target is the real install of the compiled project, with the Program Manager group.
+	liminst(&fizz)
+		.args(["preview", "-t", "win16-x86", "--show", "tree"])
+		.assert()
+		.success()
+		.stdout(predicate::str::contains("From the real li-retro install"))
+		.stdout(predicate::str::contains("in Program Manager"));
+	// The same tree as JSON.
+	let out = liminst(&fizz)
+		.args(["preview", "-t", "dos-x86", "--show", "tree", "--json"])
+		.assert()
+		.success()
+		.get_output()
+		.stdout
+		.clone();
+	let tree = json_of(&out);
+	assert_eq!(tree["source"], "compiled");
+	assert_eq!(tree["roots"][0]["placeholder"], "{install}");
+	liminst(&fizz)
+		.args(["preview", "-t", "nope", "--show", "tree"])
+		.assert()
+		.failure();
+}
+
+#[test]
 fn a_target_is_found_by_its_full_id_when_a_platform_has_two() {
 	let dir = project();
 	let manifest = dir.path().join("installer/installer.toml");

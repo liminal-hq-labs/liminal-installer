@@ -159,3 +159,17 @@ export type { Phase } from '@liminal-hq/installer-protocol/generated/Phase';
 export type { RuntimeKind } from '@liminal-hq/installer-protocol/generated/RuntimeKind';
 export type { RuntimeStatus } from '@liminal-hq/installer-protocol/generated/RuntimeStatus';
 export type { TargetBuild } from '@liminal-hq/installer-protocol/generated/TargetBuild';
+
+// The Dry run's "What lands where" tab: the install tree (D171).
+export type { InstallTree } from '@liminal-hq/installer-protocol/generated/InstallTree';
+export type { TreeChange } from '@liminal-hq/installer-protocol/generated/TreeChange';
+export type { TreeComponent } from '@liminal-hq/installer-protocol/generated/TreeComponent';
+export type { TreeDiskLink } from '@liminal-hq/installer-protocol/generated/TreeDiskLink';
+export type { TreeDropped } from '@liminal-hq/installer-protocol/generated/TreeDropped';
+export type { TreeEntry } from '@liminal-hq/installer-protocol/generated/TreeEntry';
+export type { TreeEntryKind } from '@liminal-hq/installer-protocol/generated/TreeEntryKind';
+export type { TreeRegKind } from '@liminal-hq/installer-protocol/generated/TreeRegKind';
+export type { TreeRegistration } from '@liminal-hq/installer-protocol/generated/TreeRegistration';
+export type { TreeRoot } from '@liminal-hq/installer-protocol/generated/TreeRoot';
+export type { TreeSource } from '@liminal-hq/installer-protocol/generated/TreeSource';
+export type { TreeTotals } from '@liminal-hq/installer-protocol/generated/TreeTotals';

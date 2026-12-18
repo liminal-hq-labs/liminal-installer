@@ -3,7 +3,7 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { t, type MessageId } from '../../i18n/messages';
 import { formatBytes, siblings, visibleRows, volumeKey, type TreeRow } from '../../lib/media';
 import type { EntryRole, MediaPlan } from '../../lib/types';
@@ -154,7 +154,16 @@ function DiskTree({
 }
 
 /** The Disk map tab. A medium of one disk shows one tree; a set shows a tree for each disk, side by side. */
-export function DiskMap({ plan }: { plan: MediaPlan }) {
+export function DiskMap({
+	plan,
+	reveal,
+	onRevealed,
+}: {
+	plan: MediaPlan;
+	/** A row to open and pick, by its key, from a link elsewhere. */
+	reveal?: string | null;
+	onRevealed?(): void;
+}) {
 	// A disk's root and the folders start open, so what is on the disk shows without a click.
 	const [expanded, setExpanded] = useState<ReadonlySet<string>>(
 		() =>
@@ -168,6 +177,19 @@ export function DiskMap({ plan }: { plan: MediaPlan }) {
 	// Each disk's tree has one tab stop of its own: the row last focused in it, or its root.
 	const [focus, setFocus] = useState<Record<number, string>>({});
 	const [selected, setSelected] = useState<string | null>(null);
+	// A link from the install tree opens the folders and the pack above its row, picks it and moves focus there.
+	useEffect(() => {
+		if (!reveal) return;
+		const parts = reveal.split('/');
+		const above = parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join('/'));
+		setExpanded((open) => new Set([...open, ...above]));
+		setSelected(reveal);
+		setFocus((f) => ({ ...f, [Number(parts[0])]: reveal }));
+		onRevealed?.();
+		queueMicrotask(() =>
+			document.getElementById(itemId(reveal))?.scrollIntoView?.({ block: 'nearest' }),
+		);
+	}, [reveal, onRevealed]);
 	const trees = useMemo(
 		() => plan.volumes.map((v) => visibleRows(v, expanded)),
 		[plan.volumes, expanded],

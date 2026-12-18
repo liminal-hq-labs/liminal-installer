@@ -3,6 +3,7 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+import { demoInstallTree } from './demoInstallTree';
 import { demoMedia } from './demoMedia';
 import { MEDIA_DOC } from './media';
 import type { MediaApi } from './api';
@@ -73,6 +74,10 @@ export function fakeMedia(initial: MediaInfo[] = []): FakeMedia {
 		calls,
 		edits: () => calls.filter((c) => c.startsWith('setMedia')),
 		picked: '/project/installer/media/README.TXT',
+		getInstallTree: async (target, components, against) => {
+			calls.push(`getInstallTree(${target})`);
+			return demoInstallTree(target, components, against, core);
+		},
 		listMedia: async () => {
 			calls.push('listMedia()');
 			return core.list();

@@ -12,7 +12,7 @@ import { fakeMedia, type FakeMedia } from '../lib/fakeMedia';
 import { browserSettings } from '../lib/settings';
 import { tauriViewFixture } from '../lib/tauriFixture';
 import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
-import type { MediaInfo, ProjectSummary } from '../lib/types';
+import type { MediaInfo, ProjectSummary, TargetInfo } from '../lib/types';
 import { startApp, type App } from './startApp';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -37,6 +37,8 @@ export interface MountOptions {
 	answer?: string | null;
 	/** Leave the media API out, as the desktop shell does until the planner exists. */
 	unavailable?: boolean;
+	/** The project's targets, for a screen that lists them (the Dry run's install tree). */
+	targets?: TargetInfo[];
 }
 
 /** Mounts the app over a fake media backend that starts with `initial`, on the Media screen. */
@@ -47,9 +49,10 @@ export async function mountMedia(initial: MediaInfo[] = [], options: MountOption
 		asked.push(spec);
 		return options.answer === undefined ? 'remove' : options.answer;
 	});
+	const summary = { ...project, targets: options.targets ?? project.targets };
 	const api = {
-		openProject: async () => project,
-		projectSummary: async () => project,
+		openProject: async () => summary,
+		projectSummary: async () => summary,
 		getFlow: async () => ({ flow: { id: 'x', steps: [] }, errors: [], rows: [] }),
 		getLayout: async () => ({ id: 'x' }),
 		getPreview: async () => null,

@@ -19,6 +19,8 @@ export interface MediaState {
 	/** The id of the medium shown, or null with none. */
 	selected: string | null;
 	tab: MediaTab;
+	/** A disk map row to open and pick, by its key: set by a link from the install tree. */
+	reveal: string | null;
 	/** The media have been read at least once for this project. */
 	loaded: boolean;
 	loading: boolean;
@@ -33,6 +35,7 @@ export const initialMediaState: MediaState = {
 	plans: {},
 	selected: null,
 	tab: 'map',
+	reveal: null,
 	loaded: false,
 	loading: false,
 	busy: false,
@@ -49,6 +52,9 @@ export interface Media {
 	refresh(): Promise<void>;
 	select(id: string): void;
 	setTab(tab: MediaTab): void;
+	/** Shows medium `id`'s disk map with the row `key` open and picked. */
+	showRow(id: string, key: string): void;
+	clearReveal(): void;
 	/** Adds a medium of `kind` and picks it. True when it worked. */
 	add(kind: MediaKind): Promise<boolean>;
 	/** Removes a medium; the caller has asked the person. True when it worked. */
@@ -126,6 +132,8 @@ export function createMedia(api: Api): Media {
 		},
 		select: (id) => store.setState({ selected: id }),
 		setTab: (tab) => store.setState({ tab }),
+		showRow: (id, key) => store.setState({ selected: id, tab: 'map', reveal: key }),
+		clearReveal: () => store.setState({ reveal: null }),
 		add: (kind) =>
 			change(
 				() => api.addMedia(kind, t('history.mediaAdd', { kind: t(kindMessage(kind)) })),

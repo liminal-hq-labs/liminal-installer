@@ -3,6 +3,7 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+import { useMedia, useStudio } from '../../app/StudioContext';
 import { t, tn, type MessageId } from '../../i18n/messages';
 import { fitMessage, formatBytes } from '../../lib/media';
 import { toggleChange, warningTab, type Change } from '../../lib/mediaEdit';
@@ -72,6 +73,8 @@ export function MediaDetail({
 	onPickReadme,
 	onOpenOverview,
 }: MediaDetailProps) {
+	const studio = useStudio();
+	const reveal = useMedia((m) => m.reveal);
 	/** Opens the tab that fixes a warning and moves focus to it. */
 	const open = (next: MediaTab) => {
 		onTab(next);
@@ -166,7 +169,12 @@ export function MediaDetail({
 						) : tab === 'autorun' ? (
 							<AutorunPreview info={info} plan={plan} busy={busy} onChange={onChange} />
 						) : (
-							<DiskMap key={info.id} plan={plan} />
+							<DiskMap
+								key={info.id}
+								plan={plan}
+								reveal={reveal}
+								onRevealed={studio.media.clearReveal}
+							/>
 						)}
 					</div>
 				</>
