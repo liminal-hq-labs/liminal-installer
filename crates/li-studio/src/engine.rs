@@ -3,14 +3,12 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::screens::{TreeCtx, prepare_tree, seed_meters};
-use li_engine::{
-	CondContext, DirPayload, InstallRequest, Machine, ProjectScripts, SimMachine, State, cond,
-};
-use li_model::{Layout, Node, Operation, Plan, Step, StepType, Target};
+use li_engine::{DirPayload, InstallRequest, Machine, SimMachine, State};
+use li_model::{Layout, Node, Operation, Plan, Target};
 use li_render_tui::{Look, MapBindings, Screen, dump_with_controls};
 use li_script::{Limits, Page, Script, ScriptContext, ScriptError};
 use serde_json::{Value, json};
@@ -22,6 +20,7 @@ use crate::backend::{
 use crate::checks::check_project;
 use crate::mock::HOOKS;
 use crate::project::Project;
+use crate::walk::{WalkEnv, script_env, slug_of, walk_steps};
 
 /// Cells a step's screen is drawn at.
 const COLS: u16 = 80;
@@ -47,7 +46,7 @@ const COVERED_BY_STUDIO: &[&str] = &[
 #[derive(Debug, Default, Clone, Copy)]
 pub struct EngineBackend;
 
-fn engine_project(project: &Project) -> Result<li_engine::Project, BackendError> {
+pub(crate) fn engine_project(project: &Project) -> Result<li_engine::Project, BackendError> {
 	let root = project.root.canonicalize().unwrap_or(project.root.clone());
 	li_engine::Project::load_installer_dir(&root).map_err(|e| BackendError(e.to_string()))
 }
@@ -222,43 +221,14 @@ fn bindings_of(vars: &BTreeMap<String, String>, state: &State) -> MapBindings {
 	b
 }
 
-fn slug_of(eng: &li_engine::Project) -> String {
-	eng.installer
-		.product
-		.id
-		.rsplit('.')
-		.next()
-		.unwrap_or("app")
-		.to_owned()
-}
-
-/// The sample machine's `BLASTER` variable, which the scripts and `builtin:detect-sound` read.
-const SAMPLE_BLASTER: &str = "A220 I5 D1 T4";
-
-fn script_env(target: &Target, install: &Path, version: &str) -> BTreeMap<String, String> {
-	let (os, arch) = target.id.split_once('-').unwrap_or((&target.id, ""));
-	BTreeMap::from([
-		("os".to_owned(), os.to_owned()),
-		("arch".to_owned(), arch.to_owned()),
-		("target".to_owned(), target.id.clone()),
-		("install".to_owned(), install.to_string_lossy().into_owned()),
-		("version".to_owned(), version.to_owned()),
-		// The sample machine has a Sound Blaster, as DOS drivers read it.
-		("BLASTER".to_owned(), SAMPLE_BLASTER.to_owned()),
-	])
-}
-
 /// The flow's steps as one target walks them: a step whose `when` is false is listed as
 /// skipped and passed over, a branch takes its first condition that holds, and a page's
-/// `detect` hook runs against the sample state.
-#[allow(clippy::too_many_arguments)]
+/// `detect` hook runs against the sample state. The walking itself is [`walk_steps`], which the
+/// Flow screen's walk-through shares.
 fn walk_install(
 	eng: &li_engine::Project,
 	target: &Target,
-	selected: &[String],
-	scripts: Option<&ProjectScripts>,
-	sim: &SimMachine,
-	install: &Path,
+	env: &WalkEnv,
 	sample: &Sample,
 	root: &Path,
 	problems: &mut Vec<Problem>,
@@ -272,108 +242,35 @@ fn walk_install(
 		Look::Plain
 	};
 	let vars = sample.vars();
-	let mut state = State::new();
-	state.insert("components".into(), json!(selected));
-	state.insert("components.selected".into(), json!(selected));
-	state.insert(
-		"install.path".into(),
-		json!(install.to_string_lossy().into_owned()),
-	);
-	state.insert("install.scope".into(), json!("user"));
-	state.insert("licence.accepted".into(), json!("yes"));
-	state.insert("finish.launch".into(), json!(["launch"]));
 	let components: Vec<&li_model::Component> = eng
 		.components
 		.components
 		.iter()
 		.filter(|c| c.applies_to(&target.id))
 		.collect();
-	let (os, arch) = target.id.split_once('-').unwrap_or((&target.id, ""));
-	let target_value = json!({
-		"id": target.id,
-		"renderer": target.renderer,
-		"os": os,
-		"arch": arch,
-	});
-	let system = li_engine::system_info(sim, install);
-	let holds = |expr: &str, state: &State, step: &Step, problems: &mut Vec<Problem>| {
-		let ctx = CondContext {
-			target: target_value.clone(),
-			components: state.get("components").cloned().unwrap_or(json!([])),
-			state: Value::Object(state.clone()),
-			system: system.clone(),
-		};
-		match cond::eval_bool(expr, &ctx) {
-			Ok(v) => v,
-			Err(e) => {
-				problems.push(
-					Problem::error("flow:install", format!("condition `{expr}`: {e}"))
-						.at_step(&step.id),
-				);
-				false
-			}
-		}
-	};
-
+	let mut state = env.base_state();
+	let system = env.system();
 	let mut steps = Vec::new();
-	let mut seen = BTreeSet::new();
-	let mut cursor = flow.start_id().map(str::to_owned);
-	while let Some(id) = cursor {
-		if !seen.insert(id.clone()) {
-			break;
-		}
-		let Some(step) = flow.step(&id) else { break };
-		let skipped = match &step.when {
-			Some(w) => !holds(w, &state, step, problems),
-			None => false,
-		};
-		let mut screenshot_of = None;
-		let mut tree_of = None;
-		let mut shown_state = State::new();
-		let mut cursor_next = step.next.clone();
-		if !skipped {
-			if let (Some(spec), Some(scripts)) = (&step.on_enter, scripts)
-				&& let Some((path, "detect")) = spec.split_once('#')
-				&& let Some(script) = scripts.get(path)
-			{
-				let mut page = Page {
-					id: step.id.clone(),
-					fields: state.clone(),
-				};
-				match script.detect(&mut page) {
-					Ok(()) => state = page.fields,
-					Err(e) => problems.push(
-						Problem::error(format!("script:{path}"), format!("detect: {e}"))
-							.at_step(&step.id),
-					),
-				}
-			}
-			if step.on_enter.as_deref() == Some("builtin:detect-sound") {
-				// What the DOS runtime finds on the sample machine.
-				let field =
-					|tag| li_retro::sound::blaster_field(SAMPLE_BLASTER, tag).unwrap_or_default();
-				state.insert("sound.card".into(), json!("sbpro"));
-				state.insert("sound.port".into(), json!(field('A')));
-				state.insert("sound.irq".into(), json!(field('I')));
-				state.insert("sound.dma".into(), json!(field('D')));
-				state.insert("sound.detected".into(), json!("Sound Blaster"));
-			}
-			if step.kind == StepType::Branch {
-				for b in &step.branches {
-					if holds(&b.when, &state, step, problems) {
-						cursor_next = Some(b.next.clone());
-						break;
-					}
-				}
-			}
-			if let Some(layout) = step.layout.as_deref().and_then(|l| {
-				eng.screen_for(
-					target,
-					l,
-					&step.id,
-					&format!("{:?}", step.kind).to_lowercase(),
-				)
-			}) {
+	walk_steps(
+		flow,
+		target,
+		&mut state,
+		&system,
+		env.scripts.as_ref(),
+		problems,
+		|step, visit, state| {
+			let mut screenshot_of = None;
+			let mut tree_of = None;
+			let mut shown_state = State::new();
+			if !visit.skipped
+				&& let Some(layout) = step.layout.as_deref().and_then(|l| {
+					eng.screen_for(
+						target,
+						l,
+						&step.id,
+						&format!("{:?}", step.kind).to_lowercase(),
+					)
+				}) {
 				let mut shown = state.clone();
 				shown.insert("install.path".into(), json!(sample.display_path));
 				let tree_in = |renderer: &str, st: &State| {
@@ -394,21 +291,17 @@ fn walk_install(
 				tree_of = Some(tree);
 				shown_state = shown;
 			}
-		}
-		steps.push(PreviewStep {
-			id: step.id.clone(),
-			kind: format!("{:?}", step.kind).to_lowercase(),
-			layout: step.layout.clone(),
-			skipped,
-			screenshot: screenshot_of,
-			layout_tree: tree_of,
-			state: shown_state,
-		});
-		if step.kind == StepType::Finish && !skipped {
-			break;
-		}
-		cursor = cursor_next;
-	}
+			steps.push(PreviewStep {
+				id: step.id.clone(),
+				kind: format!("{:?}", step.kind).to_lowercase(),
+				layout: step.layout.clone(),
+				skipped: visit.skipped,
+				screenshot: screenshot_of,
+				layout_tree: tree_of,
+				state: shown_state,
+			});
+		},
+	);
 	steps
 }
 
@@ -445,25 +338,8 @@ impl StudioBackend for EngineBackend {
 				.filter(|p| p.scope.starts_with("flow:install") || p.scope.starts_with("target:")),
 		);
 
-		// A Windows Tauri product is drawn against a Windows machine with no WebView2 runtime, so
-		// the plan shows what its WebView2 step does when the runtime is missing.
-		let sim = if eng.installer.tauri.is_some() && t.id.starts_with("windows") {
-			SimMachine::new().with_os("windows")
-		} else {
-			SimMachine::new()
-		};
-		let install = PathBuf::from(format!("/opt/{}", slug_of(&eng)));
-		let version = eng.literal_version().unwrap_or("0.0.0").to_owned();
-		let selected =
-			li_engine::select_components(&eng, &t.id, None).unwrap_or_else(|_| Vec::new());
-		let scripts =
-			match ProjectScripts::load(&eng, script_env(&t, &install, &version), sim.script_fs()) {
-				Ok(s) => Some(s),
-				Err(e) => {
-					problems.push(Problem::error("script", e.to_string()));
-					None
-				}
-			};
+		let env = WalkEnv::new(&eng, &t, None, &mut problems);
+		let (sim, install) = (&env.sim, &env.install);
 		let plan = match DirPayload::new(&eng.dir) {
 			Ok(payload) => {
 				let req = InstallRequest {
@@ -475,7 +351,7 @@ impl StudioBackend for EngineBackend {
 					feed: None,
 					channel: None,
 				};
-				li_engine::preview(&eng, &payload, &req, &sim).unwrap_or_else(|e| {
+				li_engine::preview(&eng, &payload, &req, sim).unwrap_or_else(|e| {
 					problems.push(Problem::error(format!("target:{target}"), e.to_string()));
 					Plan::default()
 				})
@@ -491,17 +367,7 @@ impl StudioBackend for EngineBackend {
 			plan: &plan,
 			display_path: display_path(&t, &slug_of(&eng)),
 		};
-		let steps = walk_install(
-			&eng,
-			&t,
-			&selected,
-			scripts.as_ref(),
-			&sim,
-			&install,
-			&sample,
-			&project.root,
-			&mut problems,
-		);
+		let steps = walk_install(&eng, &t, &env, &sample, &project.root, &mut problems);
 		let p = &eng.installer.product;
 		Ok(Preview {
 			target: target.to_owned(),

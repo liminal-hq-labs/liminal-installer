@@ -18,7 +18,7 @@ import {
 	updateStep,
 } from '../lib/flowEdit';
 import type { Flow, Step } from '../lib/types';
-import { useChromeState, useProject, useStudio } from '../app/StudioContext';
+import { useChromeState, usePreview, useProject, useStudio } from '../app/StudioContext';
 import { cx } from '../ui/cx';
 import text from '../ui/text.module.css';
 import ui from '../ui/ui.module.css';
@@ -26,6 +26,7 @@ import { AddPage } from './flow/AddPage';
 import { ConditionBox } from './flow/ConditionBox';
 import { Filmstrip } from './flow/Filmstrip';
 import { StepsList } from './flow/StepsList';
+import { WalkPanel } from './flow/WalkPanel';
 import styles from './FlowScreen.module.css';
 
 const trim = (s: string, max: number) => (s.length > max ? s.slice(0, max - 1) + '…' : s);
@@ -36,6 +37,15 @@ function Graph({ flow, errorSteps }: { flow: Flow; errorSteps: Set<string> }) {
 	const connectFrom = useProject((s) => s.connectFrom);
 	const g = layoutGraph(flow);
 	const pos = new Map(g.nodes.map((n) => [n.id, n]));
+	// The engine's walk for the walk-through's scenario: which steps it took and in what order.
+	const walk = usePreview((s) => s.walk);
+	const walked = new Map((walk?.flow === flow.id ? walk.steps : []).map((w) => [w.id, w]));
+	const onPath = new Set<string>();
+	if (walk?.flow === flow.id)
+		walk.steps.forEach((w, i) => {
+			const next = walk.steps[i + 1];
+			if (next) onPath.add(`${w.id}>${next.id}`);
+		});
 
 	const activate = (id: string) => {
 		if (connectFrom && connectFrom !== id) {
@@ -95,7 +105,11 @@ function Graph({ flow, errorSteps }: { flow: Flow; errorSteps: Set<string> }) {
 					<g key={i}>
 						<path
 							d={d}
-							className={cx(styles.edge, e.label && styles.branch)}
+							className={cx(
+								styles.edge,
+								e.label && styles.branch,
+								onPath.has(`${e.from}>${e.to}`) && styles.edgeWalked,
+							)}
 							fill="none"
 							markerEnd="url(#arrow)"
 						/>
@@ -118,6 +132,8 @@ function Graph({ flow, errorSteps }: { flow: Flow; errorSteps: Set<string> }) {
 							selectedStep === step.id && styles.selected,
 							errorSteps.has(step.id) && styles.invalid,
 							connectFrom && styles.connectable,
+							walked.get(step.id)?.taken && styles.walked,
+							walked.get(step.id) && !walked.get(step.id)!.taken && styles.walkSkipped,
 						)}
 						transform={`translate(${n.x} ${n.y})`}
 						tabIndex={0}
@@ -131,7 +147,20 @@ function Graph({ flow, errorSteps }: { flow: Flow; errorSteps: Set<string> }) {
 							}
 						}}
 					>
+						{walked.get(step.id) && !walked.get(step.id)!.taken ? (
+							<title>
+								{t('walk.skippedBecause', { when: walked.get(step.id)!.skipped_because ?? '' })}
+							</title>
+						) : null}
 						<rect width={NODE_W} height={NODE_H} rx={8} />
+						{walked.get(step.id)?.number ? (
+							<g aria-label={t('walk.number', { n: walked.get(step.id)!.number! })}>
+								<circle cx={NODE_W - 4} cy={4} r={11} className={styles.pathBadge} />
+								<text x={NODE_W - 4} y={8} textAnchor="middle" className={styles.pathNumber}>
+									{walked.get(step.id)!.number}
+								</text>
+							</g>
+						) : null}
 						<text x={12} y={21} className={styles.nodeId}>
 							{trim(step.id, 17)}
 						</text>
@@ -370,6 +399,7 @@ export function FlowScreen() {
 	const connectFrom = useProject((s) => s.connectFrom);
 	const { settings } = useChromeState();
 	const [adding, setAdding] = useState(false);
+	const walk = usePreview((s) => s.walk);
 	if (!view) return <p className={text.muted}>{t('common.loading')}</p>;
 	const flow = view.flow;
 	// Every problem comes from the backend, which checks the flow with the engine.
@@ -476,6 +506,7 @@ export function FlowScreen() {
 						<StepsList
 							view={view}
 							selected={selectedStep}
+							walk={walk?.flow === flow.id ? walk.steps : undefined}
 							onSelect={(id) => studio.project.setState({ selectedStep: id })}
 							onMove={async (id, anchor, after) => {
 								const moved = await studio.api.moveStep(
@@ -529,6 +560,7 @@ export function FlowScreen() {
 					)}
 				</aside>
 			</div>
+			<WalkPanel flow={flow} />
 			<Filmstrip flow={flow} />
 		</div>
 	);

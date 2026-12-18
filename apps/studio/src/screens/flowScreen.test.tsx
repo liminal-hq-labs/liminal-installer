@@ -15,10 +15,13 @@ import { tauriViewFixture } from '../lib/tauriFixture';
 import type {
 	ConditionCheck,
 	Flow,
+	FlowCompare,
 	FlowView,
+	FlowWalk,
 	Layout,
 	Preview,
 	ProjectSummary,
+	Scenario,
 	TemplateRequest,
 } from '../lib/types';
 import { startApp, type App } from '../app/startApp';
@@ -122,6 +125,54 @@ const view: FlowView = {
 	],
 };
 
+/** What the engine answers for the sample flow: `extras` is skipped, and `pick` goes by the answer. */
+function walkOf(scenario: Scenario): FlowWalk {
+	const yes = scenario.state['extras.wanted'] === 'true';
+	return {
+		flow: 'install',
+		scenario: { ...scenario, components: [] },
+		system: { installed: 'false', os: 'linux' },
+		problems: [],
+		steps: [
+			{
+				id: 'welcome',
+				kind: 'page',
+				taken: true,
+				number: 1,
+				screen: 'welcome',
+				screen_missing: false,
+			},
+			{
+				id: 'pick',
+				kind: 'branch',
+				taken: true,
+				number: 2,
+				screen_missing: false,
+				branch_taken: yes ? { when: 'state.extras.wanted', next: 'extras' } : { next: 'copy' },
+			},
+			{
+				id: 'extras',
+				kind: 'page',
+				taken: yes,
+				...(yes ? { number: 3 } : { skipped_because: 'state.x ==' }),
+				screen: 'welcome',
+				screen_missing: false,
+			},
+			{ id: 'copy', kind: 'commit', taken: true, number: yes ? 4 : 3, screen_missing: false },
+		],
+	};
+}
+const comparison: FlowCompare = {
+	flow: 'install',
+	steps: ['welcome', 'extras'],
+	targets: [
+		{
+			target: 'linux-x86_64:tui',
+			cells: [{ status: 'shown' }, { status: 'skipped', why: 'state.x ==' }],
+		},
+	],
+};
+
 function fake() {
 	const calls = {
 		moves: [] as [string, string, boolean][],
@@ -129,6 +180,7 @@ function fake() {
 		saved: [] as Flow[],
 		checks: [] as string[],
 		opened: [] as string[],
+		walks: [] as Scenario[],
 	};
 	const api = {
 		openProject: async () => summary,
@@ -228,6 +280,11 @@ function fake() {
 				flow: 'install',
 			};
 		},
+		walkFlow: async (_flow: string, scenario: Scenario) => {
+			calls.walks.push(scenario);
+			return walkOf(scenario);
+		},
+		compareFlowTargets: async () => comparison,
 		checkProject: async () => [],
 		history: async () => ({ entries: [], can_undo: false, can_redo: false }),
 		undo: async () => ({ entries: [], can_undo: false, can_redo: false }),
@@ -431,13 +488,66 @@ describe('the filmstrip', () => {
 		const frames = [
 			...root.querySelectorAll('ol[aria-label^="Pages of the install flow"] [role="button"]'),
 		];
+		// `extras` is skipped for the walk-through's scenario, so the strip leaves its page out.
 		expect(frames.map((b) => b.getAttribute('aria-label'))).toEqual([
 			'Open the layout welcome of step welcome',
-			'Open the layout welcome of step extras',
 		]);
-		expect(frames[1]!.textContent).toContain('skipped');
 		await act(async () => (frames[0] as HTMLElement).click());
 		expect(calls.opened).toContain('welcome');
 		expect(root.querySelector('main h1')?.textContent).toBe('Layouts');
+	});
+});
+
+describe('the walk-through', () => {
+	it("shows the engine's path: numbered steps, why one is skipped and which way the branch went", async () => {
+		const { root, calls } = await boot();
+		await tick();
+		expect(calls.walks.at(-1)).toMatchObject({ target: 'linux-x86_64:tui', state: {} });
+		const path = root.querySelector(
+			'ol[aria-label="Path of the install flow on linux-x86_64:tui"]',
+		)!;
+		const items = [...path.querySelectorAll(':scope > li')];
+		expect(items[0]!.textContent).toContain('1');
+		expect(items[1]!.textContent).toContain('no condition held, so it went on to copy');
+		expect(items[2]!.textContent).toContain('skipped: state.x == is false');
+		expect(items[2]!.textContent).toContain('–');
+	});
+
+	it('walks again with an answer the person adds, and says which condition then decided', async () => {
+		const { root, calls } = await boot();
+		await tick();
+		const input = (label: string) =>
+			root.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+		const type = (el: HTMLInputElement, value: string) => {
+			const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+			set.call(el, value);
+			el.dispatchEvent(new Event('input', { bubbles: true }));
+		};
+		await act(async () => type(input('Name, such as update.available'), 'extras.wanted'));
+		await act(async () => type(input('Value'), 'true'));
+		await act(async () => button(root, 'Add answer').click());
+		await tick();
+		expect(calls.walks.at(-1)!.state).toEqual({ 'extras.wanted': 'true' });
+		expect(root.textContent).toContain('went to extras because state.extras.wanted');
+		await act(async () => button(root, 'Back to the defaults').click());
+		await tick();
+		expect(calls.walks.at(-1)!.state).toEqual({});
+	});
+
+	it('compares the targets in a table and keeps only the walked pages in the strip', async () => {
+		const { root } = await boot();
+		await tick();
+		await act(async () => button(root, 'Compare targets').click());
+		await tick();
+		const table = root.querySelector(
+			'table[aria-label="Each step of the install flow on every target"]',
+		)!;
+		expect(table.textContent).toContain('linux-x86_64:tui');
+		const cells = [...table.querySelectorAll('tbody td')].map((td) => td.textContent);
+		expect(cells).toEqual(['shown', 'skipped']);
+		// `extras` is skipped for the walk, so its page is not in the strip.
+		const strip = root.querySelector('ol[aria-label^="Pages of the install flow"]')!;
+		expect(strip.textContent).toContain('welcome');
+		expect(strip.textContent).not.toContain('extras');
 	});
 });

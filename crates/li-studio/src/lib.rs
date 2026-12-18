@@ -34,6 +34,7 @@ pub mod tauri;
 pub mod templates;
 pub mod theme_edit;
 pub mod tui;
+pub mod walk;
 
 pub use backend::{
 	BackendError, HookInfo, Preview, PreviewStep, Problem, Screenshot, ScriptReport, Severity,
@@ -63,3 +64,7 @@ pub use theme_edit::{
 	ThemeSummary, ThemeView,
 };
 pub use tui::{TuiFrame, TuiKey, TuiKeyResult, TuiOpened, TuiOutcome};
+pub use walk::{
+	BranchTaken, CompareCell, CompareColumn, CompareStatus, FlowCompare, FlowWalk, Scenario,
+	WalkStep,
+};

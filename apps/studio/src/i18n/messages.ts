@@ -243,6 +243,46 @@ export const enMessages = {
 	// translator: Accessible name of a page thumbnail; activating it opens the layout. {id} is the step, {layout} the layout.
 	'flow.filmstripOpen': 'Open the layout {layout} of step {id}',
 	'flow.filmstripSkipped': 'skipped',
+	// translator: Title of the Flow screen's walk-through panel, which follows a flow for a chosen target and answers.
+	'walk.title': 'Walk-through',
+	'walk.intro':
+		'Choose a target and what the person answers, and the engine follows the flow: the path it takes, why a page is passed over and which branch is chosen. Nothing here is saved.',
+	'walk.target': 'Target',
+	'walk.components': 'Components',
+	'walk.componentsDefault': 'The target’s own choice',
+	'walk.state': 'Page answers (state)',
+	// translator: Placeholder of a text box for the name of a value, such as update.available.
+	'walk.stateKey': 'Name, such as update.available',
+	'walk.stateValue': 'Value',
+	'walk.stateAdd': 'Add answer',
+	// translator: Accessible name of the button that removes one answer. {key} is its name.
+	'walk.stateRemove': 'Remove the answer {key}',
+	'walk.system': 'The machine (system)',
+	'walk.reset': 'Back to the defaults',
+	'walk.path': 'Path',
+	// translator: Accessible name of the list of steps the walk reached. {flow} is the flow and {target} the target.
+	'walk.pathLabel': 'Path of the {flow} flow on {target}',
+	'walk.loading': 'Following the flow…',
+	'walk.skippedBecause': 'skipped: {when} is false',
+	// translator: What a branch did. {when} is the condition that held and {next} the step it went to.
+	'walk.branchWhen': 'went to {next} because {when}',
+	// translator: What a branch did when none of its conditions held. {next} is the step it went to.
+	'walk.branchDefault': 'no condition held, so it went on to {next}',
+	'walk.branchEnds': 'no condition held, and the flow ends here',
+	'walk.missingLayout': 'no page for this target',
+	'walk.compare': 'Compare targets',
+	'walk.compareHide': 'Hide the comparison',
+	'walk.compareLabel': 'Each step of the {flow} flow on every target',
+	'walk.compareStep': 'Step',
+	'walk.shown': 'shown',
+	'walk.skipped': 'skipped',
+	'walk.notReached': 'not reached',
+	'walk.missing': 'missing page',
+	// translator: Caption under the pages strip when the walk-through limits it. {target} is the target.
+	'walk.filmstripFiltered': 'Only the pages the walk-through takes on {target}.',
+	// translator: The place of a step on the path, in a badge. {n} is a number.
+	'walk.number': 'Step {n} on the path',
+	'walk.skippedTag': 'skipped',
 	'flow.backendUnavailable': 'This part of the Studio needs its backend.',
 	// translator: Label of the control that picks how a terminal-style screen is drawn.
 	'terminal.view': 'View',

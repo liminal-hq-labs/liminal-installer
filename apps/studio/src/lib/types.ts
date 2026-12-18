@@ -135,3 +135,13 @@ export type { PlaceholderInfo } from '@liminal-hq/installer-protocol/generated/P
 export type { PropCheck } from '@liminal-hq/installer-protocol/generated/PropCheck';
 export type { PropNote } from '@liminal-hq/installer-protocol/generated/PropNote';
 export type { Swatch } from '@liminal-hq/installer-protocol/generated/Swatch';
+
+// The Flow screen's walk-through.
+export type { BranchTaken } from '@liminal-hq/installer-protocol/generated/BranchTaken';
+export type { CompareCell } from '@liminal-hq/installer-protocol/generated/CompareCell';
+export type { CompareColumn } from '@liminal-hq/installer-protocol/generated/CompareColumn';
+export type { CompareStatus } from '@liminal-hq/installer-protocol/generated/CompareStatus';
+export type { FlowCompare } from '@liminal-hq/installer-protocol/generated/FlowCompare';
+export type { FlowWalk } from '@liminal-hq/installer-protocol/generated/FlowWalk';
+export type { Scenario } from '@liminal-hq/installer-protocol/generated/Scenario';
+export type { WalkStep } from '@liminal-hq/installer-protocol/generated/WalkStep';

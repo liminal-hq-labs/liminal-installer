@@ -624,6 +624,23 @@ impl Studio {
 		Ok(preview)
 	}
 
+	/// Walks the flow `flow` for `scenario` with the engine's own walker.
+	pub fn walk_flow(
+		&self,
+		flow: &str,
+		scenario: &crate::walk::Scenario,
+	) -> Result<crate::walk::FlowWalk, StudioError> {
+		self.with_project(|p| Ok(self.backend.walk_flow(p, flow, scenario)?))
+	}
+
+	/// Walks the flow `flow` for every target and lines the results up by step.
+	pub fn compare_flow_targets(
+		&self,
+		flow: &str,
+	) -> Result<crate::walk::FlowCompare, StudioError> {
+		self.with_project(|p| Ok(self.backend.compare_flow_targets(p, flow)?))
+	}
+
 	/// The last preview, or `None` if none was run since the project last changed.
 	pub fn get_preview(&self) -> Result<Option<Preview>, StudioError> {
 		let inner = self.inner.lock().expect("studio");

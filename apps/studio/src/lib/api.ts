@@ -20,7 +20,9 @@ import type {
 	ChangeEvent,
 	ErrorKind,
 	Flow,
+	FlowCompare,
 	FlowView,
+	FlowWalk,
 	HistoryView,
 	Layout,
 	LayoutChoice,
@@ -38,6 +40,7 @@ import type {
 	RealRenderJob,
 	RealRenderKey,
 	RealRenderTool,
+	Scenario,
 	ScriptDiagnostic,
 	ScriptReport,
 	TargetInfo,
@@ -259,6 +262,10 @@ export interface FlowEditApi {
 	): Promise<FlowView>;
 	/** Parses a condition with the engine's parser: the error and its span, unknown components, and what could be typed next. */
 	checkCondition(text: string, flow?: string): Promise<ConditionCheck>;
+	/** Walks the flow for a scenario with the engine's walker (`walk_flow`): the steps taken, what skipped the rest and how each branch went. */
+	walkFlow(flow: string, scenario: Scenario): Promise<FlowWalk>;
+	/** Walks the flow for every target with its default scenario (`compare_flow_targets`). */
+	compareFlowTargets(flow: string): Promise<FlowCompare>;
 	/** The page templates (`list_templates` with kind `page`). */
 	listPageTemplates(): Promise<TemplateInfo[]>;
 	/** What adding the page `request` (kind `page`) would write, without writing it; refused with the reason when the flow cannot take it. */
@@ -273,6 +280,12 @@ export const noFlowEdit: FlowEditApi = {
 		throw new StudioError('backend', t('flow.backendUnavailable'));
 	},
 	checkCondition: async () => ({ ok: true, unknown_components: [], completions: [] }),
+	walkFlow: async () => {
+		throw new StudioError('backend', t('flow.backendUnavailable'));
+	},
+	compareFlowTargets: async () => {
+		throw new StudioError('backend', t('flow.backendUnavailable'));
+	},
 	listPageTemplates: async () => [],
 	planPage: async () => {
 		throw new StudioError('backend', t('flow.backendUnavailable'));
@@ -464,6 +477,8 @@ async function tauriApi(): Promise<Api> {
 		moveStep: (flow, step, anchor, after, label) =>
 			invoke('move_step', { flow, step, anchor, after, label }),
 		checkCondition: (text, flow) => invoke('check_condition', { text, flow: flow ?? null }),
+		walkFlow: (flow, scenario) => invoke('walk_flow', { flow, scenario }),
+		compareFlowTargets: (flow) => invoke('compare_flow_targets', { flow }),
 		listPageTemplates: () => invoke('list_templates', { kind: 'page' }),
 		planPage: (request) => invoke('plan_template', { request }),
 		addPage: (request, label) => invoke('apply_template', { request, label }),

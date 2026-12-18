@@ -140,6 +140,20 @@ fn check_condition(
 }
 
 #[tauri::command]
+fn walk_flow(
+	state: State<AppState>,
+	flow: String,
+	scenario: li_studio::Scenario,
+) -> Res<li_studio::FlowWalk> {
+	state.studio.walk_flow(&flow, &scenario)
+}
+
+#[tauri::command]
+fn compare_flow_targets(state: State<AppState>, flow: String) -> Res<li_studio::FlowCompare> {
+	state.studio.compare_flow_targets(&flow)
+}
+
+#[tauri::command]
 fn move_step(
 	state: State<AppState>,
 	flow: String,
@@ -629,6 +643,8 @@ pub fn run() {
 			get_flow,
 			set_flow,
 			check_condition,
+			walk_flow,
+			compare_flow_targets,
 			move_step,
 			get_layout,
 			get_layout_choice,

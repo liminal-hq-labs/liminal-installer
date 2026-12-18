@@ -90,6 +90,8 @@ pub fn tool_list() -> Value {
 		{"name": "get_history", "description": "The undo history: each entry's label, source and every document it changed, and whether it is applied. A template or a new theme is one entry.", "inputSchema": schema(json!({}), &[])},
 		{"name": "check_condition", "description": "Check a condition (a step's `when`, a branch's `when` or a button's `enabled_when`) with the engine's own parser: whether it reads, the span of the error as UTF-16 offsets into `text`, components it names that the project lacks, and what could be typed next (target fields, components, the state the flow's layouts bind, system facts). `flow` (optional) limits the state to that flow's layouts.", "inputSchema": schema(json!({"text": {"type": "string"}, "flow": id}), &["text"])},
 		{"name": "move_step", "description": "Move a step of a flow just before or after another (`after` true for after), rewiring the `next` links of the run it leaves and the run it joins. Refused with a reason across a branch or the commit step, for a step with several ways in, and for a branch, commit or finish step. Returns the flow, its problems and its steps in walk order.", "inputSchema": schema(json!({"flow": id, "step": id, "anchor": id, "after": {"type": "boolean"}, "label": label}), &["flow", "step", "anchor"])},
+		{"name": "walk_flow", "description": "Walk a flow for a scenario with the engine's own walker, the one the Dry run uses: for each step reached, whether it was taken, its place on the path, the `when` that skipped it, the condition that decided a branch, and the layout it draws (or `screen_missing` when the target has no page for it). `scenario` is `target` (os-arch:renderer), optional `components` (default: the target's), `state` (values for `state.*`, as text; JSON such as `true` is read as JSON) and `system` (values for `system.os`, `system.arch`, `system.free_space`, `system.installed`). Nothing is saved.", "inputSchema": schema(json!({"flow": {"type": "string"}, "scenario": {"type": "object", "properties": {"target": {"type": "string"}, "components": {"type": "array", "items": {"type": "string"}}, "state": {"type": "object", "additionalProperties": {"type": "string"}}, "system": {"type": "object", "additionalProperties": {"type": "string"}}}, "required": ["target"]}}), &["flow", "scenario"])},
+		{"name": "compare_flow_targets", "description": "Walk a flow for every target with its default scenario and line the results up by step: for each target and step, `shown`, `skipped` (with the `when`), `missing_layout` or `not_reached`.", "inputSchema": schema(json!({"flow": {"type": "string"}}), &["flow"])},
 		{"name": "check_project", "description": "The same checks as `liminst check`.", "inputSchema": schema(json!({}), &[])}
 	]);
 	if let Value::Array(list) = &mut tools {
@@ -514,6 +516,13 @@ pub fn call_tool(studio: &Studio, name: &str, args: &Value) -> Result<Value, Stu
 			str_arg(args, "text")?,
 			args.get("flow").and_then(Value::as_str),
 		)?),
+		"walk_flow" => {
+			let scenario = args
+				.get("scenario")
+				.ok_or_else(|| StudioError::invalid("arguments", "`scenario` is required"))?;
+			to_value(&studio.walk_flow(str_arg(args, "flow")?, &parse(scenario, "scenario")?)?)
+		}
+		"compare_flow_targets" => to_value(&studio.compare_flow_targets(str_arg(args, "flow")?)?),
 		"move_step" => {
 			let (flow, step, anchor) = (
 				str_arg(args, "flow")?,
@@ -902,6 +911,8 @@ mod tests {
 				"get_history",
 				"check_condition",
 				"move_step",
+				"walk_flow",
+				"compare_flow_targets",
 				"check_project",
 				"list_pickable_files",
 				"list_art_presets",
@@ -910,6 +921,38 @@ mod tests {
 				"check_prop",
 			]
 		);
+	}
+
+	#[test]
+	fn an_agent_walks_a_flow_and_compares_targets() {
+		let (_d, s, _r) = open_example("lt-fizz");
+		let (err, walk) = call(
+			&s,
+			"walk_flow",
+			json!({"flow": "update", "scenario": {
+				"target": "windows-x86_64:win32-classic",
+				"state": {"update.available": "true"}
+			}}),
+		);
+		assert!(!err, "{walk}");
+		let branch = walk["steps"]
+			.as_array()
+			.unwrap()
+			.iter()
+			.find(|x| x["id"] == "has-update")
+			.unwrap();
+		assert_eq!(branch["branch_taken"]["when"], "state.update.available");
+		let (err, bad) = call(&s, "walk_flow", json!({"flow": "update"}));
+		assert!(err, "{bad}");
+		let (err, bad) = call(
+			&s,
+			"walk_flow",
+			json!({"flow": "nope", "scenario": {"target": "dos-x86:tui-retro"}}),
+		);
+		assert!(err, "{bad}");
+		let (err, table) = call(&s, "compare_flow_targets", json!({"flow": "install"}));
+		assert!(!err, "{table}");
+		assert!(!table["targets"].as_array().unwrap().is_empty());
 	}
 
 	#[test]

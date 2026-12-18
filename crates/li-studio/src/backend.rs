@@ -205,6 +205,26 @@ pub trait StudioBackend: Send + Sync {
 		target: Option<&str>,
 	) -> Result<ScriptReport, BackendError>;
 
+	/// Walks the flow `flow` for a scenario (with the engine's walker, which every backend shares): the steps it takes, the condition that skipped each
+	/// one it does not, the way each branch went and the page each step draws.
+	fn walk_flow(
+		&self,
+		project: &Project,
+		flow: &str,
+		scenario: &crate::walk::Scenario,
+	) -> Result<crate::walk::FlowWalk, BackendError> {
+		crate::walk::walk_flow(project, flow, scenario)
+	}
+
+	/// Walks the flow `flow` for every target with its default scenario, step by target.
+	fn compare_flow_targets(
+		&self,
+		project: &Project,
+		flow: &str,
+	) -> Result<crate::walk::FlowCompare, BackendError> {
+		crate::walk::compare_flow_targets(project, flow)
+	}
+
 	/// Resolves a page for a live terminal session. `page` is a step of the install flow, or a
 	/// layout id (`welcome`, or `theme/welcome` for a theme's own). Only `tui` targets have one.
 	/// `state` is the page state the screen starts from.
