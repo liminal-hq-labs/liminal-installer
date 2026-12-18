@@ -1,0 +1,21 @@
+/*
+ * (c) Copyright 2026 Liminal HQ, Scott Morris
+ * SPDX-License-Identifier: Apache-2.0 OR MIT
+ */
+
+.zone {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	padding: 8px 10px;
+	border: 1px dashed var(--lis-border-default);
+	border-radius: var(--lis-radius-lg);
+}
+.over {
+	border-color: var(--lis-accent);
+	background: var(--lis-accent-soft);
+}
+.off {
+	opacity: 0.6;
+}

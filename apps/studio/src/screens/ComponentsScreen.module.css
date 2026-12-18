@@ -1,0 +1,241 @@
+/*
+ * (c) Copyright 2026 Liminal HQ, Scott Morris
+ * SPDX-License-Identifier: Apache-2.0 OR MIT
+ */
+
+.body {
+	display: grid;
+	grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+	gap: 16px;
+	align-items: start;
+}
+@media (max-width: 860px) {
+	.body {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+.listColumn {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+.empty {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	align-items: flex-start;
+}
+.empty h2,
+.empty p {
+	margin: 0;
+}
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+.row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	padding: 10px 12px;
+	border: 1px solid var(--lis-border-subtle);
+	border-radius: var(--lis-radius-lg);
+	background: var(--lis-bg-card);
+	cursor: pointer;
+}
+.row:hover {
+	border-color: var(--lis-border-default);
+}
+.row:focus-visible {
+	outline: 2px solid var(--lis-border-focus);
+	outline-offset: 1px;
+}
+.rowOn {
+	border-color: var(--lis-accent);
+	background: var(--lis-accent-soft);
+}
+.rowMain {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+}
+.rowTitle {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: baseline;
+	color: var(--lis-text-bright);
+}
+.problemDot {
+	inline-size: 8px;
+	block-size: 8px;
+	border-radius: 50%;
+	background: var(--lis-colour-error);
+	align-self: center;
+}
+.chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+.editor {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	min-width: 0;
+}
+.detailHead {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.headText {
+	flex: 1;
+	min-width: 0;
+}
+.headText h2,
+.headText p {
+	margin: 0;
+}
+.generated {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	align-items: center;
+	justify-content: space-between;
+}
+.generated p {
+	margin: 0;
+}
+.section {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+.section h2,
+.section h3 {
+	margin: 0;
+}
+.sectionHead {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	align-items: center;
+	justify-content: space-between;
+}
+.inlineField {
+	display: inline-flex;
+	gap: 8px;
+	align-items: center;
+}
+.formGrid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: 0 16px;
+}
+.fieldset {
+	border: 1px solid var(--lis-border-subtle);
+	border-radius: var(--lis-radius-lg);
+	padding: 8px 12px;
+	min-width: 0;
+}
+.fieldset legend {
+	padding-inline: 4px;
+	font-size: 12px;
+	color: var(--lis-text-secondary);
+}
+.rules {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+.rule {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 10px 12px;
+	border: 1px solid var(--lis-border-subtle);
+	border-radius: var(--lis-radius-lg);
+	min-width: 0;
+}
+.ruleHead {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+	gap: 12px;
+	align-items: end;
+}
+@media (max-width: 1700px) {
+	.ruleHead {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+.fieldBlock {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+}
+.ruleActions {
+	display: flex;
+	gap: 6px;
+}
+.matches {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.problems {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.warn {
+	color: var(--lis-colour-warning);
+}
+.notice {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.notice h2,
+.notice p {
+	margin: 0;
+}
+.thumb {
+	display: inline-block;
+	inline-size: 32px;
+	block-size: 32px;
+	object-fit: contain;
+	border-radius: var(--lis-radius-sm);
+	background: var(--lis-bg-input);
+}
+.rowButtons {
+	display: flex;
+	gap: 6px;
+	justify-content: flex-end;
+}
+.srOnly {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.listColumn :global(button) {
+	padding-inline: 8px;
+}

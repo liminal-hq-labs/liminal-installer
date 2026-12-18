@@ -9,7 +9,15 @@ import type { IconName } from '../ui/iconPaths';
 import { menuIcon } from './menuIcons';
 
 export type Screen =
-	'project' | 'flow' | 'layouts' | 'script' | 'preview' | 'tauri' | 'media' | 'themes';
+	| 'project'
+	| 'flow'
+	| 'layouts'
+	| 'script'
+	| 'preview'
+	| 'tauri'
+	| 'media'
+	| 'themes'
+	| 'components';
 
 export type ActionId =
 	| 'file.new'
@@ -29,6 +37,7 @@ export type ActionId =
 	| 'view.tauri'
 	| 'view.media'
 	| 'view.themes'
+	| 'view.components'
 	| 'view.fullScreenPreview'
 	| 'view.menuBar'
 	| 'project.check'
@@ -85,6 +94,7 @@ export const SCREEN_ACTIONS: Record<Screen, ActionId> = {
 	tauri: 'view.tauri',
 	media: 'view.media',
 	themes: 'view.themes',
+	components: 'view.components',
 };
 
 const screenAction = (screen: Screen, label: MessageId, key: string, icon: IconName): Action => ({
@@ -134,6 +144,7 @@ export const ACTIONS: Record<ActionId, Action> = {
 	'view.tauri': screenAction('tauri', 'menu.viewTauri', '6', 'package'),
 	'view.media': screenAction('media', 'menu.viewMedia', '7', 'floppy'),
 	'view.themes': screenAction('themes', 'menu.viewThemes', '8', 'palette'),
+	'view.components': screenAction('components', 'menu.viewComponents', '9', 'components'),
 	'view.fullScreenPreview': {
 		label: 'menu.fullScreenPreview',
 		icon: 'fullScreen',
@@ -237,6 +248,7 @@ export const MENUS: Menu[] = [
 					'view.tauri',
 					'view.media',
 					'view.themes',
+					'view.components',
 				],
 			},
 			{ items: ['view.fullScreenPreview', 'view.menuBar'] },

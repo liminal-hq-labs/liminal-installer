@@ -7,6 +7,7 @@ import { createContext, useContext, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 import type { ChromeState } from '../chrome/chromeStore';
 import type { BuildState } from '../stores/build';
+import type { ComponentsState } from '../stores/components';
 import type { InstallTreeState } from '../stores/installTree';
 import type { MediaState } from '../stores/media';
 import type { PreviewState } from '../stores/preview';
@@ -62,6 +63,10 @@ export function useBuild<T>(select: (state: BuildState) => T): T {
 
 export function useTargets<T>(select: (state: TargetsState) => T): T {
 	return useStore(useStudio().targets.store, select);
+}
+
+export function useComponents<T>(select: (state: ComponentsState) => T): T {
+	return useStore(useStudio().components.store, select);
 }
 
 export function useToast<T>(select: (state: ToastState) => T): T {

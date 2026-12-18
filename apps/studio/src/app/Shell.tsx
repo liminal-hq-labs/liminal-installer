@@ -29,6 +29,7 @@ const NAV: { route: Screen; icon: string }[] = [
 	{ route: 'tauri', icon: ICON_PATHS.package },
 	{ route: 'media', icon: ICON_PATHS.floppy },
 	{ route: 'themes', icon: ICON_PATHS.palette },
+	{ route: 'components', icon: ICON_PATHS.components },
 ];
 
 function NavIcon({ d }: { d: string }) {

@@ -3,6 +3,7 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+import { convertFileSrc } from '@tauri-apps/api/core';
 import { t } from '../i18n/messages';
 import { StudioError, invokeCommand } from './api';
 import type {
@@ -12,6 +13,7 @@ import type {
 	ComponentView,
 	JobProgress,
 	OutputSpec,
+	PickKind,
 	Placeholder,
 	RenameReport,
 	ShortcutPlace,
@@ -79,6 +81,18 @@ export interface AuthoringApi {
 	refreshStaged(paths?: string[]): Promise<StageStarted>;
 	/** Lets the web view load one staged file by address; answers the file's path for the asset protocol. */
 	grantStagedAsset(path: string): Promise<string>;
+	/** The address the page loads a granted file from (Tauri's asset protocol); the path `grantStagedAsset` answered. */
+	stagedAssetUrl(absolute: string): string;
+	/** Asks the person for the files a rule needs (one, several or a folder); an empty list when cancelled or unsupported. */
+	pickStageFiles(kind: PickKind, startIn?: string, source?: string): Promise<string[]>;
+	/**
+	 * Hears files dropped on the window, as absolute paths with the point they were dropped at (CSS pixels).
+	 * Answers a function that stops listening. The shell's drag-and-drop event carries the paths; a page's own
+	 * `drop` event does not reach the web view while the shell has it switched on.
+	 */
+	onFilesDropped(
+		handler: (paths: string[], at: { x: number; y: number }) => void,
+	): Promise<() => void>;
 }
 
 /** The desktop shell's authoring calls: Tauri commands. */
@@ -123,6 +137,29 @@ export function tauriAuthoring(): AuthoringApi {
 		unstageFiles: (paths, force) => invoke('unstage_files', { paths, force: force ?? null }),
 		refreshStaged: (paths) => invoke('refresh_staged', { paths: paths ?? null }),
 		grantStagedAsset: (path) => invoke('grant_staged_asset', { path }),
+		stagedAssetUrl: (absolute) => convertFileSrc(absolute),
+		// `source` is for a stand-in that has to make up names; the shell's dialog lets the person choose any file.
+		pickStageFiles: async (kind, startIn) => {
+			const { open } = await import('@tauri-apps/plugin-dialog');
+			const picked = await open({
+				directory: kind === 'folder',
+				multiple: kind !== 'file',
+				title: t(kind === 'folder' ? 'staging.pickFolderTitle' : 'staging.pickFilesTitle'),
+				...(startIn ? { defaultPath: startIn } : {}),
+			});
+			return picked === null ? [] : Array.isArray(picked) ? picked : [picked];
+		},
+		onFilesDropped: async (handler) => {
+			const { getCurrentWebview } = await import('@tauri-apps/api/webview');
+			return getCurrentWebview().onDragDropEvent((event) => {
+				if (event.payload.type !== 'drop') return;
+				const ratio = window.devicePixelRatio || 1;
+				handler(event.payload.paths, {
+					x: event.payload.position.x / ratio,
+					y: event.payload.position.y / ratio,
+				});
+			});
+		},
 	};
 }
 
@@ -214,4 +251,7 @@ export const noAuthoring: AuthoringApi = {
 	grantStagedAsset: async () => {
 		throw unavailable();
 	},
+	stagedAssetUrl: (absolute) => absolute,
+	pickStageFiles: async () => [],
+	onFilesDropped: async () => () => undefined,
 };

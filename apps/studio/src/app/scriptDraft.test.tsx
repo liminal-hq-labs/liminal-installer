@@ -11,6 +11,7 @@ import { startApp, type App } from './startApp';
 import { createChromeStore, type ChromeStore } from '../chrome/chromeStore';
 import { SCREEN_ACTIONS } from '../chrome/menuModel';
 import { noBuild, noFlowEdit, noLook, noTerminal, type Api } from '../lib/api';
+import { noAuthoring } from '../lib/authoringApi';
 import { browserSettings } from '../lib/settings';
 import type { ProjectSummary, ScriptReport } from '../lib/types';
 import { NODE_SCHEMA } from '@liminal-hq/installer-protocol/generated/NodeSchemaData';
@@ -96,6 +97,7 @@ function fakeApi() {
 		...noFlowEdit,
 		...noLook,
 		...noBuild,
+		...noAuthoring,
 		checkProject: async () => [],
 		history: async () => ({ entries: [], can_undo: false, can_redo: false }),
 		undo: async () => ({ entries: [], can_undo: false, can_redo: false }),

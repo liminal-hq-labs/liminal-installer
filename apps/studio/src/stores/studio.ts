@@ -30,6 +30,7 @@ import { createBuilds, type Builds } from './build';
 import { createInstallTrees, type InstallTrees } from './installTree';
 import { createMedia, type Media } from './media';
 import { createTargets, type Targets } from './targets';
+import { createComponents, type Components } from './components';
 import { createThemes, type Themes } from './themes';
 import { createProjectStore, type ProjectStore } from './project';
 import { createScriptStore, initialScriptState, type ScriptStore } from './script';
@@ -53,6 +54,7 @@ export const SCREEN_TITLE: Record<Screen, Parameters<typeof t>[0]> = {
 	tauri: 'nav.tauri',
 	media: 'nav.media',
 	themes: 'nav.themes',
+	components: 'nav.components',
 };
 
 /** How a project is opened. */
@@ -115,6 +117,8 @@ export interface Studio {
 	readonly builds: Builds;
 	/** Asks in a confirmation window; null when nothing can ask (a test without one) or the window is closed. */
 	ask(spec: DialogSpec): Promise<DialogResult | null>;
+	/** The project's components, what their files match and the staged files. */
+	readonly components: Components;
 	/** The live editor, registered by the Scripts screen while it is on screen. */
 	readonly editor: { current: ScriptEditor | null };
 	readonly settings: () => Settings;
@@ -150,6 +154,12 @@ export interface Studio {
 	showOnDisk(link: TreeDiskLink): Promise<void>;
 	/** Removes an asset of the picked theme after the person confirms it in a window of its own. True when it was removed. */
 	removeThemeAsset(name: string): Promise<boolean>;
+	/** Removes a component after the person confirms it in a window of its own. True when it was removed. */
+	removeComponent(id: string): Promise<boolean>;
+	/** Removes staged files after the person confirms it in a window of its own. True when they were removed. */
+	removeStagedFiles(paths: string[]): Promise<boolean>;
+	/** Shows a component on the Components screen. */
+	showComponent(id: string): Promise<void>;
 	/** Opens one of a theme's layouts on the Layouts screen. */
 	openThemeLayout(id: string): Promise<void>;
 	openProject(): Promise<void>;
@@ -182,6 +192,7 @@ export function createStudio(options: StudioOptions): Studio {
 	const themes = createThemes(api);
 	const targets = createTargets(api);
 	const builds = createBuilds(api);
+	const components = createComponents(api);
 	const editor: Studio['editor'] = { current: null };
 	const disposers: (() => void)[] = [];
 
@@ -437,6 +448,7 @@ export function createStudio(options: StudioOptions): Studio {
 		themes.clear();
 		targets.clear();
 		builds.clear();
+		components.clear();
 	}
 
 	/** Reloads whatever the current project and screen show. A dirty script is kept. A selection the project no longer has falls back to its first. */
@@ -453,6 +465,7 @@ export function createStudio(options: StudioOptions): Studio {
 		await media.refresh();
 		await installTree.refresh();
 		await themes.refresh();
+		await components.refresh();
 		if (!summary.targets.some((x) => x.full_id === pv().previewTarget))
 			preview.setState({ previewTarget: defaultTarget(summary.targets.map((x) => x.full_id)) });
 		const current = await api.getPreview();
@@ -513,6 +526,7 @@ export function createStudio(options: StudioOptions): Studio {
 		if (screen === 'tauri' && !tauri.store.getState().view) await tauri.load();
 		if (screen === 'media' && !media.store.getState().loaded) await media.load();
 		if (screen === 'themes' && !themes.store.getState().loaded) await themes.load();
+		if (screen === 'components' && !components.store.getState().loaded) await components.load();
 		if (screen === 'script' && !sc().scriptPath && s.summary?.scripts[0])
 			await scriptActions.loadScript(s.summary.scripts[0]);
 	}
@@ -689,6 +703,7 @@ export function createStudio(options: StudioOptions): Studio {
 		targets,
 		builds,
 		ask: async (spec) => (options.confirm ? options.confirm(spec) : null),
+		components,
 		editor,
 		settings,
 		run,
@@ -760,6 +775,48 @@ export function createStudio(options: StudioOptions): Studio {
 			];
 			media.showRow(link.medium, key.join('/'));
 			await goTo('media');
+		},
+		removeComponent: async (id) => {
+			const found = components.store.getState().items.find((c) => c.component.id === id);
+			if (!found || !options.confirm) return false;
+			const alone = (components.store.getState().staged?.files ?? [])
+				.filter((f) => f.users.length > 0 && f.users.every((u) => u.component === id))
+				.map((f) => f.path);
+			const answer = await options.confirm({
+				kind: 'confirm',
+				title: t('components.remove.title'),
+				message: t('components.remove.message', { name: found.component.name, id }),
+				detail:
+					alone.length > 0
+						? t('components.remove.detailFiles', { files: alone.join(', ') })
+						: t('components.remove.detail'),
+				buttons: [
+					{ id: 'remove', label: t('components.remove.confirm'), danger: true },
+					{ id: 'cancel', label: t('common.cancel') },
+				],
+			});
+			return answer === 'remove' && (await components.remove(id));
+		},
+		removeStagedFiles: async (paths) => {
+			if (paths.length === 0 || !options.confirm) return false;
+			const answer = await options.confirm({
+				kind: 'confirm',
+				title: t('components.staged.removeTitle'),
+				message: t('components.staged.removeMessage', { files: paths.join(', ') }),
+				detail: t('components.staged.removeDetail'),
+				buttons: [
+					{ id: 'remove', label: t('components.staged.removeConfirm'), danger: true },
+					{ id: 'cancel', label: t('common.cancel') },
+				],
+			});
+			if (answer !== 'remove') return false;
+			const result = await components.unstage(paths);
+			return result !== null && result.removed.length > 0;
+		},
+		showComponent: async (id) => {
+			if (!components.store.getState().loaded) await components.load();
+			await components.select(id);
+			await goTo('components');
 		},
 		openThemeLayout: async (id) => {
 			await loadLayout(id);
