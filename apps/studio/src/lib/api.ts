@@ -25,6 +25,7 @@ import type {
 	NodeSchema,
 	Placement,
 	ChangeEvent,
+	PreviewEvent,
 	ErrorKind,
 	Flow,
 	FlowCompare,
@@ -509,6 +510,8 @@ export interface Api
 	setTauriSettings(change: TauriSettingsChange, label: string): Promise<TauriView>;
 	/** Calls `handler` after every change from any source; resolves to an unsubscribe function. */
 	onChange(handler: (e: ChangeEvent) => void): Promise<() => void>;
+	/** Calls `handler` when the backend's rerun of the dry run ends (the `studio://preview` event, D166). */
+	onPreview(handler: (e: PreviewEvent) => void): Promise<() => void>;
 	/** Asks the person for a project folder; null if cancelled or unsupported. */
 	pickProject(startIn?: string): Promise<string | null>;
 	/** Asks the person for a `tauri.conf.json`; null if cancelled or unsupported. */
@@ -516,6 +519,8 @@ export interface Api
 }
 
 export const CHANGE_EVENT = 'studio://changed';
+/** The event a rerun of the dry run ends on. */
+export const PREVIEW_EVENT = 'studio://preview';
 /** The event a build's progress arrives on. */
 export const JOB_EVENT = 'studio://job';
 
@@ -726,6 +731,7 @@ async function tauriApi(): Promise<Api> {
 		importTauri: (config, label) => invoke('import_tauri', { config, label }),
 		setTauriSettings: (change, label) => invoke('set_tauri_settings', { change, label }),
 		onChange: async (handler) => listen<ChangeEvent>(CHANGE_EVENT, (e) => handler(e.payload)),
+		onPreview: async (handler) => listen<PreviewEvent>(PREVIEW_EVENT, (e) => handler(e.payload)),
 		pickProject: async (startIn) => {
 			const { open } = await import('@tauri-apps/plugin-dialog');
 			const picked = await open({

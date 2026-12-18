@@ -625,13 +625,18 @@ export const enMessages = {
 	'preview.title': 'Dry run',
 	'preview.intro': 'The plan and the screens a person would see, without changing anything.',
 	'preview.target': 'Target',
-	'preview.run': 'Run preview',
+	'preview.run': 'Run again',
 	// translator: {target} is a target such as linux-x86_64:tui.
 	'preview.stale': 'Stale: showing {target}',
 	// translator: {theme} is empty or ` · theme <name>`; {look} is the visual look the preview uses.
 	'preview.showing': 'Showing {target}{theme} · {renderer} look: {look}',
 	'preview.theme': 'theme {theme}',
-	'preview.runToSee': 'Run a preview to see the plan. Editing the project clears it.',
+	'preview.runToSee': 'Running the preview…',
+	// The dry run follows edits (D166).
+	'preview.updating': 'Updating…',
+	// translator: {why} is the engine's reason, such as "unknown target".
+	'preview.rerunFailed': 'The preview did not update: {why}. Showing the last one that worked.',
+	'preview.rerunFailedFirst': 'The preview could not run: {why}',
 	'preview.steps': 'Steps',
 	'preview.skippedForTarget': 'skipped for this target',
 	'preview.screen': 'Screen',
@@ -892,9 +897,9 @@ export const enMessages = {
 		'The target the Dry run screen starts on. It is shown only when the project has it.',
 	'prefs.previewTarget.first': 'First target of the project',
 	'prefs.previewTarget.missing': '{target} (not in this project)',
-	'prefs.autoRun.label': 'Run the preview again when a flow or layout changes',
+	'prefs.autoRun.label': 'Keep the dry run up to date as the project changes',
 	'prefs.autoRun.desc':
-		'Keeps the Dry run screen current as you or an agent edit. Off, a change clears the preview.',
+		'The Studio runs the preview again after you or an agent change the project, once a burst of edits has settled. Off, the Dry run keeps what it showed until you choose Run again.',
 	'prefs.skipped.label': 'Show skipped steps',
 	'prefs.skipped.desc': 'List the steps that do not apply to the target, dimmed, in the step list.',
 	'prefs.group.agentServer': 'Agent server',

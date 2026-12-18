@@ -8,7 +8,7 @@ import { formatOp, screenshotSrc } from '../lib/format';
 import { FullScreenBody, type FullScreenBodyProps } from '../preview/FullScreenBody';
 import { PlaybackBar, RunStage } from '../preview/RunStage';
 import { useRun } from '../preview/useRun';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
 	stepFor,
 	TerminalPreview,
@@ -88,6 +88,8 @@ export function PreviewScreen() {
 	const setTab = (next: DryRunTab) => studio.preview.setState({ dryRunTab: next });
 	const closeFullscreen = () => studio.preview.setState({ fullscreen: false });
 	const go = (delta: -1 | 1) => run.onAction(delta < 0 ? 'back' : 'next');
+	const updating = usePreview((s) => s.previewUpdating);
+	const rerunError = usePreview((s) => s.previewError);
 	const targetInfo = targets.find((x) => x.full_id === previewTarget);
 	const stale = Boolean(pv && pv.target !== previewTarget);
 	const skippedCount = pv?.steps.filter((x) => x.skipped).length ?? 0;
@@ -101,6 +103,16 @@ export function PreviewScreen() {
 	// A retro target's own setup program draws its pages: its compiled content and a real render of the step.
 	const history = useProject((s) => s.history);
 	const [compiledOpen, setCompiledOpen] = useState(false);
+	// The first visit runs the preview, and so does a target the held preview is not for (D166).
+	const needsRun = Boolean(previewTarget) && (!pv || pv.target !== previewTarget);
+	const asked = useRef<string | null>(null);
+	useEffect(() => {
+		if (!needsRun) asked.current = null;
+		else if (asked.current !== previewTarget) {
+			asked.current = previewTarget;
+			void studio.run(() => studio.runPreview(previewTarget));
+		}
+	}, [needsRun, previewTarget, studio]);
 	const retro = pv !== null && runtimeFor(renderer) !== null && shown && !shown.skipped;
 
 	return (
@@ -134,6 +146,11 @@ export function PreviewScreen() {
 				>
 					{t('preview.run')}
 				</button>
+				{updating ? (
+					<span className={cx(text.dim, text.small)} role="status">
+						{t('preview.updating')}
+					</span>
+				) : null}
 				{isTui ? <TerminalViewSwitch value={view} onChange={setView} /> : null}
 				{hasSchemes(lookFor(renderer, pv?.theme ?? targetInfo?.theme, treeStyle)) ? (
 					<SchemeSwitch value={scheme} onChange={setScheme} />
@@ -158,6 +175,13 @@ export function PreviewScreen() {
 					</span>
 				) : null}
 			</div>
+			{rerunError !== null ? (
+				<p className={text.err} role="alert">
+					{pv
+						? t('preview.rerunFailed', { why: rerunError })
+						: t('preview.rerunFailedFirst', { why: rerunError })}
+				</p>
+			) : null}
 			<DryRunTabs current={tab} onSelect={setTab} />
 			{tab === 'tree' ? (
 				<div role="tabpanel" id={dryRunPanelId('tree')} aria-labelledby={dryRunTabId('tree')}>

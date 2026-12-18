@@ -23,6 +23,10 @@ export const EMPTY_WALK_SCENARIO: WalkScenario = { components: null, state: {}, 
 export interface PreviewState {
 	previewTarget: string;
 	preview: Preview | null;
+	/** The backend has been told of a change and is about to rerun the preview (the change event's `preview_rerun`). */
+	previewUpdating: boolean;
+	/** Why the last rerun failed; the preview above is the last good one. */
+	previewError: string | null;
 	previewStep: number;
 	/** How a `tui` target is drawn: the Studio's own drawing or the renderer's real terminal. */
 	previewView: TerminalView;
@@ -44,6 +48,8 @@ export const createPreviewStore = (): PreviewStore =>
 	createStore<PreviewState>(() => ({
 		previewTarget: '',
 		preview: null,
+		previewUpdating: false,
+		previewError: null,
 		previewStep: 0,
 		previewView: 'rich',
 		previewScheme: 'system',

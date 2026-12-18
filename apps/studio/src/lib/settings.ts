@@ -106,7 +106,7 @@ export const defaultSettings: Settings = {
 	lineNumbers: true,
 	formatOnSave: false,
 	previewTarget: '',
-	previewAutoRun: false,
+	previewAutoRun: true,
 	showSkippedSteps: true,
 	flowView: 'graph',
 	liveRail: true,

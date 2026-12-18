@@ -121,7 +121,7 @@ impl Default for Settings {
 			line_numbers: true,
 			format_on_save: false,
 			preview_target: String::new(),
-			preview_auto_run: false,
+			preview_auto_run: true,
 			show_skipped_steps: true,
 			flow_view: "graph".into(),
 			live_rail: true,
@@ -399,6 +399,11 @@ pub fn apply_build_runtimes(studio: &Studio, settings: &Settings) {
 	studio.load_build_runtimes(build_runtimes(settings));
 }
 
+/// Turns the Studio's rerun of the dry run after each change on or off, as the setting says (D166).
+pub fn apply_follow_edits(studio: &Studio, settings: &Settings) {
+	studio.set_follow_edits(settings.preview_auto_run);
+}
+
 /// Saves a path a person or an agent named in the Studio (`set_build_runtime`) and tells every window.
 pub fn keep_build_runtimes(app: &AppHandle, runtimes: &BuildRuntimes) {
 	let Ok(path) = file(app) else { return };
@@ -450,6 +455,7 @@ pub fn write_settings(
 		return Err(StudioError::io(&path, e));
 	}
 	apply_build_runtimes(&state.studio, &next);
+	apply_follow_edits(&state.studio, &next);
 	app.emit(SETTINGS_EVENT, &next).map_err(internal)?;
 	Ok(next)
 }
@@ -470,6 +476,7 @@ pub fn reset_settings(
 	apply_agent(&agent, &current, &next)?;
 	save(&path, &next).map_err(|e| StudioError::io(&path, e))?;
 	apply_build_runtimes(&state.studio, &next);
+	apply_follow_edits(&state.studio, &next);
 	app.emit(SETTINGS_EVENT, &next).map_err(internal)?;
 	Ok(next)
 }
@@ -544,6 +551,7 @@ mod tests {
 		assert_eq!(s.theme, "afterglow");
 		assert_eq!(s.flow_view, "graph");
 		assert!(s.live_rail);
+		assert!(s.preview_auto_run);
 		assert_eq!(s.mcp_enabled, cfg!(debug_assertions));
 		assert_eq!(s.mcp_port, 0);
 		assert!(s.validate().is_ok());

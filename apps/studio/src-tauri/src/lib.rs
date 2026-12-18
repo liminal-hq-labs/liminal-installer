@@ -40,6 +40,9 @@ const CHANGE_EVENT: &str = "studio://changed";
 /// Where the UI hears a build's phase, progress and end (the payload is a `BuildStatus`).
 const JOB_EVENT: &str = "studio://job";
 
+/// Where the UI hears how a rerun of the dry run ended (the payload is a `PreviewEvent`, D166).
+const PREVIEW_EVENT: &str = "studio://preview";
+
 struct AppState {
 	studio: Arc<Studio>,
 }
@@ -1012,6 +1015,13 @@ pub fn run() {
 				Err(e) => eprintln!("Studio MCP server did not start: {e}"),
 			}
 			studio.load_build_runtimes(settings::build_runtimes(&saved));
+			// The dry run follows edits in the background, unless Preferences turned that off (D166).
+			studio.attach_live_preview();
+			settings::apply_follow_edits(&studio, &saved);
+			let preview_handle = handle.clone();
+			studio.on_preview(move |event| {
+				let _ = preview_handle.emit(PREVIEW_EVENT, event);
+			});
 			let job_handle = handle.clone();
 			studio.on_job(move |status| {
 				let _ = job_handle.emit(JOB_EVENT, status);

@@ -17,4 +17,9 @@ doc: DocKey | null,
 /**
  * Every document changed; more than one for a template or a new theme (D141).
  */
-docs?: Array<DocKey>, label: string, source: Source, can_undo: boolean, can_redo: boolean, };
+docs?: Array<DocKey>, label: string, source: Source, can_undo: boolean, can_redo: boolean, 
+/**
+ * The target whose dry run the Studio now reruns after a short wait (D166); the result comes
+ * as a preview event. Absent when no preview was asked for or the rerun is off.
+ */
+preview_rerun?: string, };
