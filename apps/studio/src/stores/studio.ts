@@ -517,7 +517,7 @@ export function createStudio(options: StudioOptions): Studio {
 		'file.reload': async () => {
 			const summary = p().summary;
 			if (!summary) return;
-			resetProjectState();
+			// The same project read again from disk: the screen, the selections and the agent endpoint stay.
 			project.setState({ summary: await api.openProject(summary.root) });
 			await refresh();
 			toasts.show(t('toast.reloaded'), false, 2500);

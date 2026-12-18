@@ -20,7 +20,7 @@ import {
 } from './chrome/dialogWindow';
 import { mountInfoWindow } from './chrome/InfoWindow';
 import { mountPreviewWindow } from './preview/PreviewWindow';
-import { actionForEvent, isActionId, recentPath } from './chrome/menuModel';
+import { actionForEvent, isActionId, isNativeReloadKey, recentPath } from './chrome/menuModel';
 import { createWindowControls, inTauri } from './chrome/windowControls';
 import { applyAppearance, defaultSystem, followSystem } from './lib/appearance';
 import { loadLocale } from './i18n/loadCatalogue';
@@ -182,7 +182,10 @@ async function boot(): Promise<void> {
 	}
 
 	window.addEventListener('keydown', (e) => {
-		if (e.defaultPrevented || store.get().dialog) return;
+		// A page reload would drop the open project's screen state, so the desktop window never takes one: F5 runs Reload.
+		const handled = e.defaultPrevented;
+		if (inTauri() && isNativeReloadKey(e)) e.preventDefault();
+		if (handled || store.get().dialog) return;
 		const target = e.target as HTMLElement | null;
 		const inTextField =
 			!!target &&

@@ -397,6 +397,12 @@ export function matchesShortcut(event: KeyEventLike, shortcut: string): boolean 
 	);
 }
 
+/** True for the keys a web view reloads its page on: F5, Ctrl+R and Ctrl+Shift+R (Command on a Mac). The Studio's own Reload command takes F5; the others are kept from dropping the open project. */
+export function isNativeReloadKey(event: KeyEventLike): boolean {
+	if (event.key === 'F5') return true;
+	return event.key.toLowerCase() === 'r' && (event.ctrlKey || event.metaKey) && !event.altKey;
+}
+
 /** The enabled action a key press runs, if any. `inTextField` skips the keys such a field keeps for itself. */
 export function actionForEvent(
 	event: KeyEventLike,
