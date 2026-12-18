@@ -1,0 +1,8 @@
+# What gets installed.
+
+[[component]]
+id       = "app"
+name     = "{{product.name}}"
+required = true
+files    = [{ from = "payload/{target}/{{product.slug}}", to = "{install}/bin/" }]
+shortcut = [{ name = "{{product.name}}", target = "{install}/bin/{{product.slug}}", in = "start_menu" }]

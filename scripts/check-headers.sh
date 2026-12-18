@@ -19,6 +19,8 @@ is_candidate() {
 	*/Cargo.toml | Cargo.toml | *.lock | *-lock.yaml | *.json | *.jsonc | *.md) return 1 ;;
 	# Vendored copies keep their upstream files as they are; see the PROVENANCE.md beside them.
 	packages/chrome/*) return 1 ;;
+	# What a template writes into a new project is the project's own, so the files carry no header.
+	templates/*/*/files/*) return 1 ;;
 	# ts-rs writes these; `scripts/generate-protocol-bindings.sh` regenerates them.
 	*/generated/*) return 1 ;;
 	*.rs | *.sh | *.py | *.js | *.ts | *.mjs | *.tsx | *.css | *.html | *.yml | *.yaml | *.toml | *.svg | *.xml | *.ui) return 0 ;;

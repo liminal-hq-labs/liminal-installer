@@ -30,6 +30,7 @@ li-runner.workspace = true
 li-package.workspace = true
 li-retro-build.workspace = true
 li-studio.workspace = true
+li-template.workspace = true
 clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true

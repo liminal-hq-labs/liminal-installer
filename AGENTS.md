@@ -144,11 +144,12 @@ README.md SPEC.md AGENTS.md CLAUDE.md LICENSE-APACHE LICENSE-MIT Makefile
 .editorconfig .markdownlint.jsonc .gitignore rustfmt.toml rust-toolchain.toml
 crates/        li-model, li-engine, li-script, li-render-tui, li-pack, li-package, li-cli (`liminst`),
                li-runner (`liminal-engine`), li-studio (the Studio's editing core), li-examples-test,
-               li-retro (the `no_std` DOS runtime core), li-retro-build (its compiler), li-lpk (the `.LPK` pack format: a `no_std` reader and a host packer), li-media (the wire types and rules for a project's floppies and discs, shared by the CLI, the Studio and the MCP tools) and
+               li-retro (the `no_std` DOS runtime core), li-retro-build (its compiler), li-lpk (the `.LPK` pack format: a `no_std` reader and a host packer), li-media (the wire types and rules for a project's floppies and discs, shared by the CLI, the Studio and the MCP tools), li-template (template folders, typed parameters, `plan` and `apply`; no UI dependency) and
                li-render-web (the web renderer's session and headless runner)
 apps/studio/   the Studio: index.html, vite.config.ts, src/ (React) and src-tauri/ (the desktop shell)
 apps/runner/   the web runner (`liminal-runner`): the same layout, a window over the real flow; see docs/web-runner.md
 packages/      renderer/ (`@liminal-hq/installer-renderer`, the shared React renderer), chrome/ (`@liminal-hq/studio-chrome`, vendored, see its PROVENANCE.md) and protocol/ (`@liminal-hq/installer-protocol`: ts-rs bindings, generated, committed)
+templates/     bundled templates (`project/neutral` is the plain scaffold), embedded in `li-template`; see docs/templates.md
 examples/      lt-fizz, planboard, neutral and tauri-notes projects
 retro/win16/   the Windows 3.1 runtime in Rust for a 16-bit code segment (own Cargo workspace), its NE packer and tests
 win32/         the Win32 runtime for Windows 95 and later: `setup` (`SETUP.EXE`), the Pentium target spec, the executable checks and the Wine run; its own Cargo workspace

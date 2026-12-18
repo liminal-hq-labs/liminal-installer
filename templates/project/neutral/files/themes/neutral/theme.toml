@@ -1,0 +1,6 @@
+# A plain theme that works with every renderer.
+
+[theme]
+id        = "neutral"
+name      = "Neutral"
+renderers = ["tui", "tui-retro", "canvas", "web"]

@@ -1,0 +1,31 @@
+{
+	"$schema": "https://liminal-hq-labs.github.io/liminal-installer/schemas/flow-1.json",
+	"id": "install",
+	"start": "welcome",
+	"steps": [
+		{
+			"id": "welcome",
+			"layout": "welcome",
+			"next": "location",
+			"type": "page"
+		},
+		{
+			"id": "location",
+			"layout": "location",
+			"next": "copy",
+			"type": "page"
+		},
+		{
+			"id": "copy",
+			"layout": "copying",
+			"next": "done",
+			"type": "commit"
+		},
+		{
+			"id": "done",
+			"layout": "done",
+			"type": "finish"
+		}
+	],
+	"version": 1
+}

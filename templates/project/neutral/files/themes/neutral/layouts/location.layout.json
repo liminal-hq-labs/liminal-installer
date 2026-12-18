@@ -1,0 +1,54 @@
+{
+	"$schema": "https://liminal-hq-labs.github.io/liminal-installer/schemas/layout-1.json",
+	"id": "location",
+	"root": {
+		"children": [
+			{
+				"bind": "state.install_dir",
+				"kind": "path",
+				"props": {
+					"label": "Install to",
+					"width": 40
+				}
+			},
+			{
+				"children": [
+					{
+						"kind": "button",
+						"props": {
+							"action": "back",
+							"default": false,
+							"label": "Back"
+						}
+					},
+					{
+						"kind": "button",
+						"props": {
+							"action": "next",
+							"default": true,
+							"label": "Install"
+						}
+					},
+					{
+						"kind": "button",
+						"props": {
+							"action": "cancel",
+							"default": false,
+							"label": "Cancel"
+						}
+					}
+				],
+				"kind": "stack",
+				"props": {
+					"direction": "horizontal",
+					"gap": 2
+				}
+			}
+		],
+		"kind": "window",
+		"props": {
+			"title": "{{product.name}} Setup"
+		}
+	},
+	"version": 1
+}

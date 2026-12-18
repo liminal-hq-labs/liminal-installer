@@ -1,0 +1,16 @@
+# The product, its targets and signing.
+
+[product]
+id        = "{{product.id}}"
+name      = "{{product.name}}"
+publisher = "{{product.publisher}}"
+version   = { from = "git-tag" }
+
+[defaults]
+scope = "user"        # user | machine | ask
+theme = "neutral"
+
+[[target]]
+id       = "linux-x86_64"
+renderer = "tui"
+outputs  = ["run", "deb"]
