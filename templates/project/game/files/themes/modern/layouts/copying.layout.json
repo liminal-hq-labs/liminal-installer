@@ -1,0 +1,305 @@
+{
+	"$schema": "https://liminal-hq.github.io/installer/schema/layout.json",
+	"version": 1,
+	"id": "copying",
+	"root": {
+		"kind": "window",
+		"props": {
+			"title": "{product.name} Setup",
+			"label": "Installing",
+			"style": "win11",
+			"icon": {
+				"width": 8,
+				"height": 8,
+				"scale": 2,
+				"rects": [
+					[
+						2,
+						0,
+						4,
+						2,
+						"#ff5555"
+					],
+					[
+						1,
+						1,
+						6,
+						1,
+						"#ff5555"
+					],
+					[
+						2,
+						2,
+						4,
+						3,
+						"#ffaa55"
+					],
+					[
+						1,
+						5,
+						6,
+						3,
+						"#5555ff"
+					],
+					[
+						3,
+						3,
+						1,
+						1,
+						"#2a1a10"
+					],
+					[
+						5,
+						3,
+						1,
+						1,
+						"#2a1a10"
+					]
+				]
+			}
+		},
+		"children": [
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "column",
+					"gap": 0,
+					"label": "Setup steps",
+					"region": "side"
+				},
+				"children": [
+					{
+						"kind": "image",
+						"props": {
+							"label": "Product",
+							"alt": "The product's picture",
+							"art": {
+								"width": 10,
+								"height": 20,
+								"scale": 3,
+								"rects": [
+									[
+										0,
+										0,
+										10,
+										20,
+										"#808080"
+									],
+									[
+										1,
+										1,
+										8,
+										18,
+										"#c0c0c0"
+									],
+									[
+										2,
+										2,
+										6,
+										1,
+										"#ffffff"
+									],
+									[
+										3,
+										8,
+										4,
+										4,
+										"#000080"
+									]
+								]
+							},
+							"panel": "#1d2b6b",
+							"ground": "#0f7a7a"
+						}
+					},
+					{
+						"kind": "text",
+						"props": {
+							"text": "Welcome",
+							"role": "step-item",
+							"state": "done"
+						}
+					},
+					{
+						"kind": "text",
+						"props": {
+							"text": "Licence",
+							"role": "step-item",
+							"state": "done"
+						}
+					},
+					{
+						"kind": "text",
+						"props": {
+							"text": "Folder",
+							"role": "step-item",
+							"state": "done"
+						}
+					},
+					{
+						"kind": "text",
+						"props": {
+							"text": "Components",
+							"role": "step-item",
+							"state": "done"
+						}
+					},
+					{
+						"kind": "text",
+						"props": {
+							"text": "Ready",
+							"role": "step-item",
+							"state": "done"
+						}
+					},
+					{
+						"kind": "text",
+						"props": {
+							"text": "Install",
+							"role": "step-item",
+							"state": "current"
+						}
+					},
+					{
+						"kind": "text",
+						"props": {
+							"text": "Done",
+							"role": "step-item",
+							"state": "todo"
+						}
+					}
+				]
+			},
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "column",
+					"gap": 1
+				},
+				"children": [
+					{
+						"kind": "stack",
+						"props": {
+							"direction": "column",
+							"gap": 0,
+							"group": "lead"
+						},
+						"children": [
+							{
+								"kind": "text",
+								"props": {
+									"text": "Installing {product.name}",
+									"role": "heading"
+								}
+							},
+							{
+								"kind": "text",
+								"props": {
+									"text": "Copying {progress.file}",
+									"role": "body"
+								}
+							},
+							{
+								"kind": "progress",
+								"bind": "engine.meter.total",
+								"props": {
+									"label": "Overall progress",
+									"source": "total",
+									"caption": "{progress.percent}%"
+								}
+							}
+						]
+					},
+					{
+						"kind": "billboard",
+						"props": {
+							"label": "Product highlights",
+							"slides": [
+								"billboard-1",
+								"billboard-2"
+							],
+							"captions": [
+								{
+									"title": "Highlight one",
+									"text": "A line about your product goes here."
+								},
+								{
+									"title": "Highlight two",
+									"text": "Another line about your product goes here."
+								}
+							],
+							"interval_seconds": 6
+						}
+					},
+					{
+						"kind": "stack",
+						"props": {
+							"direction": "column",
+							"gap": 0,
+							"group": "tasks"
+						},
+						"children": [
+							{
+								"kind": "text",
+								"props": {
+									"text": "Checked the download’s signature",
+									"role": "task",
+									"state": "done"
+								}
+							},
+							{
+								"kind": "text",
+								"props": {
+									"text": "Made room in the install folder",
+									"role": "task",
+									"state": "done"
+								}
+							},
+							{
+								"kind": "text",
+								"props": {
+									"text": "Copying files",
+									"role": "task",
+									"state": "current"
+								}
+							},
+							{
+								"kind": "text",
+								"props": {
+									"text": "Adding the shortcut",
+									"role": "task",
+									"state": "todo"
+								}
+							}
+						]
+					}
+				]
+			},
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "row",
+					"gap": 2,
+					"align": "end",
+					"region": "footer"
+				},
+				"children": [
+					{
+						"kind": "text",
+						"props": {
+							"text": "Cancel puts everything back as it was.",
+							"role": "note"
+						}
+					},
+					{
+						"kind": "button",
+						"props": {
+							"label": "Cancel",
+							"action": "cancel"
+						}
+					}
+				]
+			}
+		]
+	}
+}

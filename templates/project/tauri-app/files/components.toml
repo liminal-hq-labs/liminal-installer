@@ -1,0 +1,34 @@
+# What gets installed. The Tauri screen's import replaces this block with the app's real files.
+
+# template: when targets has "linux-x86_64"
+[[component]]
+id       = "app-linux"
+name     = "{{product.name}}"
+required = true
+origin   = "tauri"
+targets  = ["linux-x86_64"]
+files    = [{ from = "dist/{target}/{{product.slug}}", to = "{install}/" }]
+shortcut = [{ name = "{{product.name}}", target = "{install}/{{product.slug}}", in = "start_menu" }]
+
+# template: when targets has "macos-aarch64"
+[[component]]
+id       = "app-macos"
+name     = "{{product.name}}"
+required = true
+origin   = "tauri"
+targets  = ["macos-aarch64"]
+files    = [{ from = "dist/{target}/{{product.slug}}", to = "{install}/" }]
+shortcut = [{ name = "{{product.name}}", target = "{install}/{{product.slug}}", in = "start_menu" }]
+
+# template: when targets has "windows-x86_64"
+[[component]]
+id       = "app-windows"
+name     = "{{product.name}}"
+required = true
+origin   = "tauri"
+targets  = ["windows-x86_64"]
+files    = [{ from = "dist/{target}/{{product.slug}}.exe", to = "{install}/" }]
+shortcut = [
+	{ name = "{{product.name}}", target = "{install}/{{product.slug}}.exe", in = "start_menu" },
+	{ name = "{{product.name}}", target = "{install}/{{product.slug}}.exe", in = "desktop" },
+]

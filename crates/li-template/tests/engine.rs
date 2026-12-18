@@ -391,7 +391,8 @@ fn page_and_theme_templates_are_not_applied_here_and_a_person_s_folder_is_listed
 	std::fs::write(bad.join("template.toml"), "nope [").unwrap();
 	let catalog = Catalog::with_dir(tmp.path());
 	let ids: Vec<_> = catalog.list().iter().map(|t| t.id.as_str()).collect();
-	assert_eq!(ids.first(), Some(&"neutral"), "bundled first");
+	let at = |id: &str| ids.iter().position(|i| *i == id).unwrap();
+	assert!(at("neutral") < at("licence"), "bundled first");
 	assert_eq!(ids.last(), Some(&"licence"));
 	assert_eq!(catalog.problems().len(), 1, "{:?}", catalog.problems());
 	let page = catalog.get(Kind::Page, "licence").unwrap();

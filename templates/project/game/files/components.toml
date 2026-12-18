@@ -1,0 +1,34 @@
+# What gets installed. Names are 8.3 so the same files work for DOS and Windows 3.1.
+
+[[component]]
+id       = "game"
+name     = "Game program"
+required = true
+files    = [{ from = "dist/{target}/GAME.EXE", to = "{install}/" }]
+shortcut = [{ name = "{{product.name}}", target = "{install}/GAME.EXE", in = "start_menu" }]
+
+# template: when targets has "dos-x86"
+[[component]]
+id      = "sound"
+name    = "Sound drivers"
+targets = ["dos-x86"]
+files   = [{ from = "dist/sound/*.DRV", to = "{install}/SOUND/" }]
+
+# template: when targets has "win16-x86"
+[[component]]
+id      = "sound-win16"
+name    = "Sound drivers"
+targets = ["win16-x86"]
+files   = [{ from = "dist/sound/*.DRV", to = "{install}/SOUND/" }]
+
+[[component]]
+id    = "levels"
+name  = "Levels"
+files = [{ from = "dist/levels/*", to = "{install}/LEVELS/" }]
+
+# Optional and unticked: the person ticks it on the components page.
+[[component]]
+id      = "bonus"
+name    = "Bonus levels"
+default = false
+files   = [{ from = "dist/bonus/*", to = "{install}/BONUS/" }]

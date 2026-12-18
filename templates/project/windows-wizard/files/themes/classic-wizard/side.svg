@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="164" height="328" viewBox="0 0 164 328" role="img" aria-label="Placeholder wizard picture">
+	<defs>
+		<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#3a7bd5"/>
+			<stop offset="1" stop-color="#0b1f4d"/>
+		</linearGradient>
+	</defs>
+	<rect width="164" height="328" fill="url(#sky)"/>
+	<g transform="translate(32 84)">
+		<polygon points="0,30 50,0 100,30 50,60" fill="#d9e6ff"/>
+		<polygon points="0,30 50,60 50,120 0,90" fill="#9db8e8"/>
+		<polygon points="100,30 50,60 50,120 100,90" fill="#6f8fcf"/>
+		<polygon points="25,15 75,45 75,52 25,22" fill="#ffffff" opacity="0.55"/>
+	</g>
+	<rect y="268" width="164" height="60" fill="#0a1233"/>
+</svg>

@@ -1,0 +1,21 @@
+# The game project template.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+[template]
+format      = 1
+kind        = "project"
+id          = "game"
+version     = 1
+name        = "Game"
+description = "A retro game box: DOS, Windows 3.1 and Windows 95 setups with a sound-card page and a launcher"
+renderers   = ["tui-retro", "win16", "win32-classic", "web"]
+
+[[param]]
+id      = "targets"
+label   = "Targets"
+kind    = "choice"
+multi   = true
+choices = ["dos-x86", "win16-x86", "windows-x86", "web"]
+default = ["dos-x86", "win16-x86", "windows-x86"]

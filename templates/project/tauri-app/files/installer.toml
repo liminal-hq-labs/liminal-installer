@@ -1,0 +1,39 @@
+# The product, its targets and updates.
+
+[product]
+id        = "{{product.id}}"
+name      = "{{product.name}}"
+publisher = "{{product.publisher}}"
+version   = { from = "git-tag" }
+licence   = "LICENCE.TXT"
+
+[defaults]
+scope = "user"
+theme = "neutral"
+
+# template: when targets has "linux-x86_64"
+[[target]]
+id       = "linux-x86_64"
+renderer = "canvas"
+outputs  = ["run", "deb"]
+
+# template: when targets has "macos-aarch64"
+[[target]]
+id       = "macos-aarch64"
+renderer = "canvas"
+outputs  = ["app", "pkg"]
+
+# template: when targets has "windows-x86_64"
+[[target]]
+id       = "windows-x86_64"
+renderer = "canvas"
+outputs  = ["setup-exe"]
+
+# The Tauri screen's import adds the `[tauri]` table when the app's tauri.conf.json is there.
+
+# `liminal` updates come from the installer's own feed. Set `both` once the app has a `[tauri]` table.
+[updates]
+mode                 = "liminal"
+feed                 = "https://example.org/{{product.slug}}/feed.json"
+channel              = "stable"
+check_interval_hours = 24

@@ -1,0 +1,4 @@
+{{product.name}} licence
+
+This file is a stand-in. Replace it with your own licence text.
+It grants no rights to any product.

@@ -1130,9 +1130,15 @@ dependencies = [
 name = "li-examples-test"
 version = "0.1.0"
 dependencies = [
+ "li-cli",
  "li-engine",
  "li-model",
+ "li-render-tui",
+ "li-retro",
+ "li-retro-build",
+ "li-template",
  "serde_json",
+ "tempfile",
  "toml",
 ]
 

@@ -1,0 +1,28 @@
+# The tauri-app project template.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+[template]
+format      = 1
+kind        = "project"
+id          = "tauri-app"
+version     = 1
+name        = "Tauri app"
+description = "A Tauri 2 desktop app wrapped for Linux, macOS and Windows, ready to import its tauri.conf.json"
+renderers   = ["canvas"]
+
+[[param]]
+id      = "targets"
+label   = "Targets"
+kind    = "choice"
+multi   = true
+choices = ["linux-x86_64", "macos-aarch64", "windows-x86_64"]
+default = ["linux-x86_64", "macos-aarch64", "windows-x86_64"]
+
+# Where the app's tauri.conf.json is, from the installer/ folder. The Studio imports it after the project is made when the file is there; nothing in the files depends on it.
+[[param]]
+id      = "tauri.config"
+label   = "tauri.conf.json"
+kind    = "path"
+default = "../src-tauri/tauri.conf.json"
