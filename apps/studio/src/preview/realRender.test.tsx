@@ -269,6 +269,20 @@ describe('the real render view', () => {
 		expect(el.querySelector('[data-testid="live"]')).not.toBeNull();
 	});
 
+	it('says a missing runtime once, even when the key lookup fails for the same reason', async () => {
+		const reason = 'the win32 runtime (SETUP.EXE) was not found: Set it in Preferences.';
+		const { api } = fakeApi({
+			tools: [{ runtime: 'win32', ready: false, missing: ['the win32 runtime'], hint: reason }],
+		});
+		api.realRenderKey = async () => {
+			throw Object.assign(new Error(reason), { kind: 'not_found' });
+		};
+		const el = mount(view(api));
+		await tick();
+		expect(el.querySelectorAll('[role="alert"]')).toHaveLength(1);
+		expect(el.textContent?.split('Set it in Preferences').length).toBe(2);
+	});
+
 	it('shows the backend’s reason when a job fails', async () => {
 		const { api } = fakeApi();
 		api.realRenderStart = async () => {

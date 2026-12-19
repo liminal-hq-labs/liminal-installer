@@ -30,6 +30,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
+use crate::build_jobs::{BuildRuntimes, RuntimeKind, runtime_hints};
 use crate::compiled::{
 	CompiledTarget, autotype_name, compile_target, dos_keys_to, host_run, string_state,
 };
@@ -70,6 +71,23 @@ impl Runtime {
 			Runtime::Win16 => "win16",
 			Runtime::Dos => "dos",
 		}
+	}
+
+	pub(crate) fn kind(self) -> RuntimeKind {
+		match self {
+			Runtime::Win32 => RuntimeKind::Win32,
+			Runtime::Win16 => RuntimeKind::Win16,
+			Runtime::Dos => RuntimeKind::Dos,
+		}
+	}
+
+	/// One sentence on where to name the runtime, with the build script as the last resort.
+	fn where_to_set(self) -> String {
+		let (_, script) = self.built_at();
+		format!(
+			"Set it in Preferences > Projects > Tools or in {}, or as a last resort build it with {script}.",
+			self.env_var()
+		)
 	}
 
 	fn env_var(self) -> &'static str {
@@ -185,12 +203,21 @@ pub struct RenderSpec {
 	pub fresh: bool,
 }
 
+/// Where a render looks for a runtime: the paths saved in Preferences and the project's folder,
+/// the same as a build job (see `runtime_hints`).
+#[derive(Debug, Clone, Default)]
+pub struct RuntimeSearch {
+	pub runtimes: BuildRuntimes,
+	pub root: PathBuf,
+}
+
 /// Runs one render. The real one runs the shell script; a test supplies a fake.
 pub trait RenderRunner: Send + Sync {
 	/// What can be rendered on this machine.
-	fn tools(&self) -> Vec<RealRenderTool>;
-	/// The runtime's `SETUP.EXE`.
-	fn runtime_exe(&self, runtime: Runtime) -> Result<PathBuf, StudioError>;
+	fn tools(&self, search: &RuntimeSearch) -> Vec<RealRenderTool>;
+	/// The runtime's `SETUP.EXE`, found as a build finds it.
+	fn runtime_exe(&self, runtime: Runtime, search: &RuntimeSearch)
+	-> Result<PathBuf, StudioError>;
 	/// Draws the page into `out` (a PNG), stopping early when `cancel` becomes true. Returns the
 	/// stages it went through with their times.
 	fn run(
@@ -252,12 +279,12 @@ impl Default for ShellRunner {
 }
 
 impl RenderRunner for ShellRunner {
-	fn tools(&self) -> Vec<RealRenderTool> {
+	fn tools(&self, search: &RuntimeSearch) -> Vec<RealRenderTool> {
 		[Runtime::Win32, Runtime::Win16, Runtime::Dos]
 			.into_iter()
 			.map(|rt| {
 				let mut missing = Vec::new();
-				let mut hints = Vec::new();
+				let mut hints: Vec<&str> = Vec::new();
 				if self.root.is_none() {
 					missing.push("scripts/realshot.sh".to_owned());
 					hints.push(
@@ -293,14 +320,10 @@ impl RenderRunner for ShellRunner {
 					missing.push("DOSBox Staging".to_owned());
 					hints.push("Run dos/tools/fetch-tools.sh.");
 				}
-				if let Err(e) = self.runtime_exe(rt) {
+				let runtime_hint = rt.where_to_set();
+				if self.runtime_exe(rt, search).is_err() {
 					missing.push(format!("the {} runtime", rt.name()));
-					hints.push(match rt {
-						Runtime::Win32 => "Build it with win32/build.sh.",
-						Runtime::Win16 => "Build it with retro/win16/build.sh.",
-						Runtime::Dos => "Build it with dos/build.sh.",
-					});
-					let _ = e;
+					hints.push(&runtime_hint);
 				}
 				RealRenderTool {
 					runtime: rt,
@@ -316,21 +339,22 @@ impl RenderRunner for ShellRunner {
 			.collect()
 	}
 
-	fn runtime_exe(&self, runtime: Runtime) -> Result<PathBuf, StudioError> {
-		let (_, script) = runtime.built_at();
-		let hints = li_build::RuntimeHints {
-			search_from: self.root.iter().cloned().collect(),
-			..li_build::RuntimeHints::default()
-		};
+	fn runtime_exe(
+		&self,
+		runtime: Runtime,
+		search: &RuntimeSearch,
+	) -> Result<PathBuf, StudioError> {
+		let mut hints = runtime_hints(runtime.kind(), &search.runtimes, &search.root);
+		hints.search_from.extend(self.root.iter().cloned());
 		if let Ok(found) = li_build::runtimes::find(runtime.flavour(), &hints) {
 			return Ok(found.path);
 		}
 		Err(StudioError::new(
 			ErrorKind::NotFound,
 			format!(
-				"the {} runtime (SETUP.EXE) was not found: build it with {script}, or set {}",
+				"the {} runtime (SETUP.EXE) was not found: {}",
 				runtime.name(),
-				runtime.env_var()
+				runtime.where_to_set()
 			),
 		))
 	}
@@ -446,6 +470,7 @@ fn hex(bytes: &[u8]) -> String {
 fn plan(
 	runner: &dyn RenderRunner,
 	installer_root: &Path,
+	search: &RuntimeSearch,
 	target: &str,
 	step: &str,
 	state: &Map<String, Value>,
@@ -457,7 +482,7 @@ fn plan(
 		.compiled
 		.lpk()
 		.map_err(|e| StudioError::new(ErrorKind::Backend, e))?;
-	let exe = runner.runtime_exe(runtime)?;
+	let exe = runner.runtime_exe(runtime, search)?;
 	let exe_bytes = std::fs::read(&exe).map_err(|e| StudioError::io(&exe, e))?;
 	let run = host_run(&ct, &lpk, step, &ops)?;
 	let commit_or_later = matches!(
@@ -644,12 +669,23 @@ impl Studio {
 	) -> Result<Plan, StudioError> {
 		let runner = self.render_runner();
 		let root = self.with_project(|p| Ok(p.root.clone()))?;
-		plan(runner.as_ref(), &root, target, step, state)
+		let search = self.runtime_search(root.clone());
+		plan(runner.as_ref(), &root, &search, target, step, state)
 	}
 
 	/// What can be rendered here, per runtime, and what to install for what cannot.
 	pub fn real_render_tools(&self) -> Vec<RealRenderTool> {
-		self.render_runner().tools()
+		let root = self
+			.with_project(|p| Ok(p.root.clone()))
+			.unwrap_or_default();
+		self.render_runner().tools(&self.runtime_search(root))
+	}
+
+	fn runtime_search(&self, root: PathBuf) -> RuntimeSearch {
+		RuntimeSearch {
+			runtimes: self.build_runtimes(),
+			root,
+		}
 	}
 
 	/// The key a render of this page would be cached under now, and whether it is cached. A
@@ -683,7 +719,7 @@ impl Studio {
 		let plan = self.render_plan(target, step, state)?;
 		let cache = self.render_cache();
 		let runner = self.render_runner();
-		let tools = runner.tools();
+		let tools = runner.tools(&self.runtime_search(self.with_project(|p| Ok(p.root.clone()))?));
 		if let Some(t) = tools.iter().find(|t| t.runtime == plan.spec.runtime)
 			&& !t.ready
 			&& !cache.join(format!("{}.png", plan.key)).is_file()
@@ -880,6 +916,7 @@ mod tests {
 		fail: bool,
 		slow: bool,
 		seen: Mutex<Vec<RenderSpec>>,
+		searches: Mutex<Vec<RuntimeSearch>>,
 	}
 
 	impl Fake {
@@ -892,6 +929,7 @@ mod tests {
 				fail: false,
 				slow: false,
 				seen: Mutex::default(),
+				searches: Mutex::default(),
 			})
 		}
 	}
@@ -901,7 +939,8 @@ mod tests {
 	];
 
 	impl RenderRunner for Fake {
-		fn tools(&self) -> Vec<RealRenderTool> {
+		fn tools(&self, search: &RuntimeSearch) -> Vec<RealRenderTool> {
+			lock(&self.searches).push(search.clone());
 			[Runtime::Win32, Runtime::Win16, Runtime::Dos]
 				.into_iter()
 				.map(|runtime| RealRenderTool {
@@ -912,7 +951,8 @@ mod tests {
 				})
 				.collect()
 		}
-		fn runtime_exe(&self, _: Runtime) -> Result<PathBuf, StudioError> {
+		fn runtime_exe(&self, _: Runtime, search: &RuntimeSearch) -> Result<PathBuf, StudioError> {
+			lock(&self.searches).push(search.clone());
 			Ok(self.exe.clone())
 		}
 		fn run(
@@ -1089,10 +1129,62 @@ mod tests {
 	}
 
 	#[test]
+	fn the_preferences_paths_reach_the_availability_check_and_the_render() {
+		let (dir, s, _) = open_example("lt-fizz");
+		let fake = Fake::new(dir.path());
+		s.set_real_render(fake.clone(), dir.path().join("cache"));
+		s.load_build_runtimes(BuildRuntimes {
+			win32: Some("/saved/in/preferences/SETUP.EXE".into()),
+			..BuildRuntimes::default()
+		});
+		let _ = s.real_render_tools();
+		let job = s
+			.real_render_start(WIN32, "components", &Map::new())
+			.unwrap();
+		wait_done(&s, &job.job);
+		let searches = lock(&fake.searches).clone();
+		assert!(searches.len() >= 3);
+		assert!(
+			searches.iter().all(|x| {
+				x.runtimes.win32.as_deref() == Some("/saved/in/preferences/SETUP.EXE")
+			})
+		);
+	}
+
+	#[test]
+	fn the_shell_runner_finds_a_runtime_named_in_preferences() {
+		let dir = tempfile::tempdir().unwrap();
+		let exe = dir.path().join("SETUP.EXE");
+		fs::write(&exe, b"stand-in runtime").unwrap();
+		let runner = ShellRunner { root: None };
+		let bare = RuntimeSearch {
+			root: dir.path().join("nowhere"),
+			..RuntimeSearch::default()
+		};
+		let e = runner.runtime_exe(Runtime::Win32, &bare).unwrap_err();
+		let text = e.to_string();
+		assert!(text.contains("Preferences > Projects > Tools"), "{text}");
+		assert!(text.contains("LIMINST_WIN32_RUNTIME"), "{text}");
+		assert!(text.contains("win32/build.sh"), "{text}");
+		assert_eq!(text.matches("Preferences").count(), 1);
+		let named = RuntimeSearch {
+			runtimes: BuildRuntimes {
+				win32: Some(exe.display().to_string()),
+				..BuildRuntimes::default()
+			},
+			..bare
+		};
+		assert_eq!(runner.runtime_exe(Runtime::Win32, &named).unwrap(), exe);
+		let tools = runner.tools(&named);
+		let win32 = tools.iter().find(|t| t.runtime == Runtime::Win32).unwrap();
+		assert!(!win32.missing.iter().any(|m| m.contains("runtime")));
+	}
+
+	#[test]
 	fn missing_tools_are_named_before_anything_runs() {
 		struct Bare(Arc<Fake>);
 		impl RenderRunner for Bare {
-			fn tools(&self) -> Vec<RealRenderTool> {
+			fn tools(&self, _: &RuntimeSearch) -> Vec<RealRenderTool> {
 				vec![RealRenderTool {
 					runtime: Runtime::Win32,
 					ready: false,
@@ -1100,8 +1192,12 @@ mod tests {
 					hint: "Install Wine. Install Xvfb.".into(),
 				}]
 			}
-			fn runtime_exe(&self, r: Runtime) -> Result<PathBuf, StudioError> {
-				self.0.runtime_exe(r)
+			fn runtime_exe(
+				&self,
+				r: Runtime,
+				search: &RuntimeSearch,
+			) -> Result<PathBuf, StudioError> {
+				self.0.runtime_exe(r, search)
 			}
 			fn run(
 				&self,

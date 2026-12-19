@@ -653,6 +653,21 @@ fn outputs_of(target: &Target, requested: &[String]) -> Vec<String> {
 	}
 }
 
+/// How a runtime of `kind` is looked for: the path saved in Preferences first, then the usual
+/// folders. The runtime status and a real render both use this, and never build.
+pub(crate) fn runtime_hints(
+	kind: RuntimeKind,
+	runtimes: &BuildRuntimes,
+	root: &Path,
+) -> RuntimeHints {
+	RuntimeHints {
+		named: runtimes.path(kind),
+		search_from: RuntimeHints::from_environment(root),
+		allow_build: false,
+		..RuntimeHints::default()
+	}
+}
+
 /// The status of a runtime of `kind`, found as a build finds it and never built.
 fn runtime_status(
 	kind: RuntimeKind,
@@ -694,12 +709,7 @@ fn runtime_status(
 		}
 		return status;
 	};
-	let hints = RuntimeHints {
-		named: runtimes.path(kind),
-		search_from: RuntimeHints::from_environment(root),
-		allow_build: false,
-		..RuntimeHints::default()
-	};
+	let hints = runtime_hints(kind, runtimes, root);
 	match runtimes::find(flavour, &hints) {
 		Ok(found) => {
 			status.found = true;
