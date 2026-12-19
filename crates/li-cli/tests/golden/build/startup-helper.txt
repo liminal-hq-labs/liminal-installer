@@ -1,13 +1,9 @@
 == check (exit 0)
 warning[licence-placeholder]: `LICENCE.TXT` still holds stand-in text; write your own licence before shipping
   --> installer/installer.toml
-warning[stale-product-name]: layout `confirm-uninstall` says "Neutral Sample", a sample product's name, and this product is "Helper Sample"
-  --> installer/layouts/confirm-uninstall.layout.json
-warning[stale-product-name]: layout `update-offer` says "Neutral Sample", a sample product's name, and this product is "Helper Sample"
-  --> installer/layouts/update-offer.layout.json
 warning[uninstall-finish-reuses-install]: the uninstall flow ends on the install flow's `done` layout, which talks about installing
   --> installer/flows/uninstall.flow.json
-Checked 2 targets: 0 errors, 4 warnings.
+Checked 2 targets: 0 errors, 2 warnings.
 == check --json (exit 0)
 {
 	"ok": true,
@@ -16,31 +12,13 @@ Checked 2 targets: 0 errors, 4 warnings.
 		"windows-x86"
 	],
 	"errors": 0,
-	"warnings": 4,
+	"warnings": 2,
 	"diagnostics": [
 		{
 			"severity": "warning",
 			"code": "licence-placeholder",
 			"message": "`LICENCE.TXT` still holds stand-in text; write your own licence before shipping",
 			"file": "installer/installer.toml"
-		},
-		{
-			"severity": "warning",
-			"code": "stale-product-name",
-			"message": "layout `confirm-uninstall` says \"Neutral Sample\", a sample product's name, and this product is \"Helper Sample\"",
-			"file": "installer/layouts/confirm-uninstall.layout.json",
-			"at": {
-				"layout": "confirm-uninstall"
-			}
-		},
-		{
-			"severity": "warning",
-			"code": "stale-product-name",
-			"message": "layout `update-offer` says \"Neutral Sample\", a sample product's name, and this product is \"Helper Sample\"",
-			"file": "installer/layouts/update-offer.layout.json",
-			"at": {
-				"layout": "update-offer"
-			}
 		},
 		{
 			"severity": "warning",

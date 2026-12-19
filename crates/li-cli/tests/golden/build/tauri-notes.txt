@@ -1,14 +1,10 @@
 == check (exit 0)
 warning[licence-placeholder]: `LICENCE.TXT` still holds stand-in text; write your own licence before shipping
   --> installer/installer.toml
-warning[stale-product-name]: layout `confirm-uninstall` says "Neutral Sample", a sample product's name, and this product is "Plume Notes"
-  --> installer/layouts/confirm-uninstall.layout.json
-warning[stale-product-name]: layout `update-offer` says "Neutral Sample", a sample product's name, and this product is "Plume Notes"
-  --> installer/layouts/update-offer.layout.json
 warning[uninstall-finish-reuses-install]: the uninstall flow ends on the install flow's `done` layout, which talks about installing
   --> installer/flows/uninstall.flow.json
 warning[updates-native-updater]: with a native Windows install the Tauri updater runs Tauri's own setup over the files the engine placed; the engine catches the receipt up on the next launch or repair, and uninstall leaves the updater's uninstall.exe behind (installer.toml [updates])
-Checked 3 targets: 0 errors, 5 warnings.
+Checked 3 targets: 0 errors, 3 warnings.
 == check --json (exit 0)
 {
 	"ok": true,
@@ -18,31 +14,13 @@ Checked 3 targets: 0 errors, 5 warnings.
 		"windows-x86_64"
 	],
 	"errors": 0,
-	"warnings": 5,
+	"warnings": 3,
 	"diagnostics": [
 		{
 			"severity": "warning",
 			"code": "licence-placeholder",
 			"message": "`LICENCE.TXT` still holds stand-in text; write your own licence before shipping",
 			"file": "installer/installer.toml"
-		},
-		{
-			"severity": "warning",
-			"code": "stale-product-name",
-			"message": "layout `confirm-uninstall` says \"Neutral Sample\", a sample product's name, and this product is \"Plume Notes\"",
-			"file": "installer/layouts/confirm-uninstall.layout.json",
-			"at": {
-				"layout": "confirm-uninstall"
-			}
-		},
-		{
-			"severity": "warning",
-			"code": "stale-product-name",
-			"message": "layout `update-offer` says \"Neutral Sample\", a sample product's name, and this product is \"Plume Notes\"",
-			"file": "installer/layouts/update-offer.layout.json",
-			"at": {
-				"layout": "update-offer"
-			}
 		},
 		{
 			"severity": "warning",
