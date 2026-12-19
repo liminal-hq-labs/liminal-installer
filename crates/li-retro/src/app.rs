@@ -456,7 +456,7 @@ impl<P: Platform> Session<'_, P> {
 					let action = if self.silent {
 						Action::Next
 					} else {
-						self.page(step)
+						self.page(step, flow)
 					};
 					match action {
 						Action::Cancel => return Outcome2::Cancelled,
@@ -515,7 +515,7 @@ impl<P: Platform> Session<'_, P> {
 				}
 				Kind::Finish => {
 					if !self.silent {
-						self.page(step);
+						self.page(step, flow);
 					}
 					return Outcome2::Finished;
 				}
@@ -553,7 +553,7 @@ impl<P: Platform> Session<'_, P> {
 		}
 	}
 
-	fn page(&mut self, step: &Step) -> Action {
+	fn page(&mut self, step: &Step, flow: &Flow) -> Action {
 		let Some(screen) = step.screen else {
 			return Action::Next;
 		};
@@ -562,7 +562,7 @@ impl<P: Platform> Session<'_, P> {
 		let mut page = Page::new(self.project, usize::from(screen), &mut self.v, now);
 		self.refresh();
 		if self.p.gui().is_some() {
-			return self.gui_page(step, usize::from(screen), &page);
+			return self.gui_page(step, flow, usize::from(screen), &page);
 		}
 		self.show(&page);
 		loop {
@@ -612,32 +612,28 @@ impl<P: Platform> Session<'_, P> {
 		}
 	}
 
-	/// The pages a person will see in this flow, for a "Step 2 of 7" caption.
-	fn page_count(&self, step: &Step) -> usize {
-		let flow = ["install", "uninstall"]
+	/// The pages a person will see in `flow`, for a "Step 2 of 7" caption. The flow is the one
+	/// running: the install and uninstall flows both have a step called `done`, so the step's id
+	/// alone does not say which flow it belongs to.
+	fn page_count(flow: &Flow) -> usize {
+		flow.steps
 			.iter()
-			.filter_map(|id| self.project.flow(id))
-			.find(|f| f.steps.iter().any(|s| s.id == step.id));
-		flow.map_or(1, |f| {
-			f.steps
-				.iter()
-				.filter(|s| s.screen.is_some() && s.kind != Kind::Finish)
-				.count()
-				.max(1)
-		})
+			.filter(|s| s.screen.is_some() && s.kind != Kind::Finish)
+			.count()
+			.max(1)
 	}
 
 	/// A page on a native window: the window keeps its controls and returns on every change or
 	/// button; the values are refreshed between calls.
-	fn gui_page(&mut self, step: &Step, screen: usize, _page: &Page) -> Action {
+	fn gui_page(&mut self, step: &Step, flow: &Flow, screen: usize, _page: &Page) -> Action {
 		let project = self.project;
 		let scr = &project.screens[screen];
-		let total = self.page_count(step);
+		let total = Self::page_count(flow);
 		// The last page is the last step of the count, not the first.
 		let number = if step.kind == Kind::Finish {
 			total
 		} else {
-			project_position(project, step).min(total)
+			position_in(flow, step).min(total)
 		};
 		let mut fresh = true;
 		loop {
@@ -802,19 +798,13 @@ impl Live<'_> {
 	}
 }
 
-/// The 1-based place of a step among the flow's steps that show a page.
-fn project_position(project: &Project, step: &Step) -> usize {
-	project
-		.flows
+/// The 1-based place of a step among `flow`'s steps that show a page.
+fn position_in(flow: &Flow, step: &Step) -> usize {
+	flow.steps
 		.iter()
-		.find(|f| f.steps.iter().any(|s| s.id == step.id))
-		.map_or(1, |f| {
-			f.steps
-				.iter()
-				.filter(|s| s.screen.is_some() && s.kind != Kind::Finish)
-				.position(|s| s.id == step.id)
-				.map_or(1, |i| i + 1)
-		})
+		.filter(|s| s.screen.is_some() && s.kind != Kind::Finish)
+		.position(|s| s.id == step.id)
+		.map_or(1, |i| i + 1)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

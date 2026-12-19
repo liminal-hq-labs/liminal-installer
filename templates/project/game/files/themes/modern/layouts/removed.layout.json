@@ -1,7 +1,7 @@
 {
 	"$schema": "https://liminal-hq.github.io/installer/schema/layout.json",
 	"version": 1,
-	"id": "done-uninstall",
+	"id": "removed",
 	"root": {
 		"kind": "window",
 		"props": {
@@ -250,7 +250,7 @@
 							{
 								"kind": "text",
 								"props": {
-									"text": "Your settings stay where they are.",
+									"text": "Your saved games and settings stay where they are.",
 									"role": "body"
 								},
 								"children": []

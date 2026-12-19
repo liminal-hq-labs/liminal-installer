@@ -1,7 +1,7 @@
 {
 	"$schema": "https://liminal-hq.github.io/installer/schema/layout.json",
 	"version": 1,
-	"id": "done-uninstall",
+	"id": "removed",
 	"root": {
 		"kind": "window",
 		"props": {
@@ -69,58 +69,12 @@
 				},
 				"children": [
 					{
-						"kind": "image",
-						"props": {
-							"label": "Product",
-							"alt": "The product's picture",
-							"art": {
-								"width": 10,
-								"height": 20,
-								"scale": 3,
-								"rects": [
-									[
-										0,
-										0,
-										10,
-										20,
-										"#808080"
-									],
-									[
-										1,
-										1,
-										8,
-										18,
-										"#c0c0c0"
-									],
-									[
-										2,
-										2,
-										6,
-										1,
-										"#ffffff"
-									],
-									[
-										3,
-										8,
-										4,
-										4,
-										"#000080"
-									]
-								]
-							},
-							"panel": "#1d2b6b",
-							"ground": "#0f7a7a"
-						},
-						"children": []
-					},
-					{
 						"kind": "text",
 						"props": {
 							"text": "Welcome",
 							"role": "step-item",
 							"state": "done"
-						},
-						"children": []
+						}
 					},
 					{
 						"kind": "text",
@@ -128,8 +82,7 @@
 							"text": "Licence",
 							"role": "step-item",
 							"state": "done"
-						},
-						"children": []
+						}
 					},
 					{
 						"kind": "text",
@@ -137,8 +90,7 @@
 							"text": "Folder",
 							"role": "step-item",
 							"state": "done"
-						},
-						"children": []
+						}
 					},
 					{
 						"kind": "text",
@@ -146,8 +98,7 @@
 							"text": "Components",
 							"role": "step-item",
 							"state": "done"
-						},
-						"children": []
+						}
 					},
 					{
 						"kind": "text",
@@ -155,8 +106,7 @@
 							"text": "Ready",
 							"role": "step-item",
 							"state": "done"
-						},
-						"children": []
+						}
 					},
 					{
 						"kind": "text",
@@ -164,17 +114,15 @@
 							"text": "Install",
 							"role": "step-item",
 							"state": "done"
-						},
-						"children": []
+						}
 					},
 					{
 						"kind": "text",
 						"props": {
-							"text": "Done",
+							"text": "Removed",
 							"role": "step-item",
 							"state": "current"
-						},
-						"children": []
+						}
 					}
 				]
 			},
@@ -185,52 +133,6 @@
 					"gap": 1
 				},
 				"children": [
-					{
-						"kind": "image",
-						"props": {
-							"label": "Product",
-							"alt": "The product's picture",
-							"art": {
-								"width": 80,
-								"height": 26,
-								"scale": 8,
-								"rects": [
-									[
-										0,
-										0,
-										80,
-										26,
-										"#808080"
-									],
-									[
-										1,
-										1,
-										78,
-										24,
-										"#c0c0c0"
-									],
-									[
-										2,
-										2,
-										76,
-										1,
-										"#ffffff"
-									],
-									[
-										38,
-										11,
-										4,
-										4,
-										"#000080"
-									]
-								]
-							},
-							"panel": "#141a45",
-							"ground": "#0b3d45",
-							"variant": "hero"
-						},
-						"children": []
-					},
 					{
 						"kind": "stack",
 						"props": {
@@ -244,18 +146,24 @@
 								"props": {
 									"text": "{product.name} has been removed",
 									"role": "heading"
-								},
-								"children": []
+								}
 							},
 							{
 								"kind": "text",
 								"props": {
-									"text": "Your saved games and settings stay where they are.",
+									"text": "Setup has removed {product.name} from your computer.",
 									"role": "body"
-								},
-								"children": []
+								}
 							}
 						]
+					},
+					{
+						"kind": "button",
+						"props": {
+							"label": "Open README",
+							"action": "open-readme",
+							"variant": "link"
+						}
 					}
 				]
 			},
@@ -273,8 +181,7 @@
 						"props": {
 							"text": "{product.name} {product.version} is removed.",
 							"role": "note"
-						},
-						"children": []
+						}
 					},
 					{
 						"kind": "button",
@@ -282,8 +189,7 @@
 							"label": "Finish",
 							"action": "finish",
 							"default": true
-						},
-						"children": []
+						}
 					}
 				]
 			}

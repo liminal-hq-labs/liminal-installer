@@ -5,7 +5,7 @@
 	"root": {
 		"kind": "window",
 		"props": {
-			"title": "Neutral Sample Setup",
+			"title": "{product.name} Setup",
 			"label": "Remove",
 			"style": "neutral"
 		},
@@ -20,7 +20,7 @@
 					{
 						"kind": "text",
 						"props": {
-							"text": "Remove Neutral Sample?",
+							"text": "Remove {product.name}?",
 							"role": "heading"
 						}
 					},
@@ -76,7 +76,7 @@
 			"tui": {
 				"kind": "window",
 				"props": {
-					"title": "Neutral Sample — Remove",
+					"title": "{product.name} — Remove",
 					"label": "Remove",
 					"border": "rounded"
 				},
@@ -91,7 +91,7 @@
 							{
 								"kind": "text",
 								"props": {
-									"text": "Remove Neutral Sample?",
+									"text": "Remove {product.name}?",
 									"role": "heading"
 								}
 							},
