@@ -395,7 +395,9 @@ export const enMessages = {
 	'real.noStep': 'This layout is not a step of the flow, so there is no page to run.',
 	// translator: {runtime} is Windows 95, Windows 3.1 or DOS; {step} is a step id.
 	'real.alt': 'The {runtime} setup program’s own picture of {step}',
-	'real.liveCaption': 'Live look',
+	'real.approxCaption': 'Approximate look',
+	// translator: {runtime} is Windows 95, Windows 3.1 or DOS.
+	'real.hint': 'Draws this page with the real {runtime} setup program, from the saved runtime.',
 	'real.realCaption': 'Real render',
 	'real.notVerified':
 		'This is the program run under Wine or DOSBox on this computer, not real Windows or DOS hardware.',

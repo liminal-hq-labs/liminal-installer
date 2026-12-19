@@ -32,6 +32,7 @@ import {
 	useTargetLayout,
 } from '../../preview/previewTarget';
 import { runtimeFor } from '../../preview/useRealRender';
+import { stepsOf, useSidePicture, wizardFor } from '../../preview/useWizard';
 import { usePreview, useProject, useStudio } from '../../app/StudioContext';
 import { cx } from '../../ui/cx';
 import text from '../../ui/text.module.css';
@@ -82,6 +83,8 @@ export function PreviewPane({ layout }: { layout: Layout }) {
 	const stepId = flow?.flow.steps.find((x) => (x.layout ?? x.id) === name)?.id ?? null;
 	const retro = runtimeFor(renderer) !== null && target !== undefined;
 	const [compiledOpen, setCompiledOpen] = useState(false);
+	const side = useSidePicture(studio.api, themeId, renderer);
+	const wizard = wizardFor(side, stepsOf(flow?.flow.steps ?? []), stepId ?? '');
 	const drawnStyle = drawn.layout.root.props?.style as string | undefined;
 	const live = (
 		<LayoutPreview
@@ -92,6 +95,7 @@ export function PreviewPane({ layout }: { layout: Layout }) {
 			options={{
 				theme: themeId,
 				scheme,
+				wizard,
 				components: summary.components,
 				vars: productVars(summary),
 				// Only the open layout can be edited by a click; another layout is opened first.

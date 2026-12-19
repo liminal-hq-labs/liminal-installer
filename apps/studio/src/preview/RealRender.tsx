@@ -125,83 +125,93 @@ export function RealRender({
 			<figcaption className={cx(text.dim, text.small)}>{t('real.realCaption')}</figcaption>
 		</figure>
 	) : null;
+	const controls = (
+		<div className={ui.toolbar}>
+			<button
+				type="button"
+				className={cx(ui.btn, !image && ui.primary)}
+				disabled={running || missing !== null}
+				onClick={render.start}
+			>
+				{image ? t('real.renderAgain') : t('real.render')}
+			</button>
+			{running ? (
+				<button type="button" className={ui.btn} onClick={render.cancel}>
+					{t('real.cancel')}
+				</button>
+			) : null}
+			{stale ? (
+				<span className={cx(ui.chip, styles.staleTag)} data-testid="real-stale">
+					{t('real.stale')}
+				</span>
+			) : image ? (
+				<span className={cx(text.dim, text.small)}>{t('real.fresh')}</span>
+			) : null}
+			<label className={styles.autoSwitch}>
+				<input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />{' '}
+				{t('real.auto')}
+			</label>
+			{image ? <CompareSwitch value={mode} onChange={setMode} /> : null}
+		</div>
+	);
 	return (
 		<div className={styles.real} data-testid="real-render">
-			<div className={ui.toolbar}>
-				<strong>{t('real.title')}</strong>
-				<button
-					type="button"
-					className={cx(ui.btn, !image && ui.primary)}
-					disabled={running || missing !== null}
-					onClick={render.start}
-				>
-					{image ? t('real.renderAgain') : t('real.render')}
-				</button>
-				{running ? (
-					<button type="button" className={ui.btn} onClick={render.cancel}>
-						{t('real.cancel')}
-					</button>
-				) : null}
-				{stale ? (
-					<span className={cx(ui.chip, styles.staleTag)} data-testid="real-stale">
-						{t('real.stale')}
-					</span>
-				) : image ? (
-					<span className={cx(text.dim, text.small)}>{t('real.fresh')}</span>
-				) : null}
-				<label className={styles.autoSwitch}>
-					<input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />{' '}
-					{t('real.auto')}
-				</label>
-				{image ? <CompareSwitch value={mode} onChange={setMode} /> : null}
-			</div>
-			{running ? (
-				<p role="status" className={text.muted} data-testid="real-progress">
-					{job?.state === 'queued'
-						? t('real.queued')
-						: t('real.running', { runtime: name, seconds: seconds(job?.elapsed_ms ?? 0) })}
-				</p>
-			) : null}
-			{missing ? (
-				<p className={text.err} role="alert" data-testid="real-missing">
-					{t('real.missing', { missing: missing.missing.join(', '), hint: missing.hint })}
-					{missing.missing.some((name) => name.endsWith(' runtime')) ? (
-						<button
-							type="button"
-							className={cx(ui.btn, ui.small, styles.settingsLink)}
-							onClick={() => void openPreferences('runtimes')}
-						>
-							{t('runtime.openSettings')}
-						</button>
-					) : null}
-				</p>
-			) : null}
-			{error && !missing ? (
-				<p className={text.err} role="alert">
-					{t('real.failed', { message: error })}
-				</p>
-			) : outcome === 'cancelled' ? (
-				<p className={text.muted}>{t('real.cancelled')}</p>
-			) : null}
-			{image && !running ? (
-				<p className={cx(text.dim, text.small)}>
-					{image.cached
-						? t('real.tookCached', { seconds: seconds(image.elapsed_ms) })
-						: t('real.took', { seconds: seconds(image.elapsed_ms) })}{' '}
-					{t('real.notVerified')}
-				</p>
-			) : null}
 			<div className={cx(styles.compareArea, shown === 'side' && styles.sideBySide)}>
 				{shown !== 'real' ? (
 					<div className={styles.liveCol}>
-						{shown === 'side' ? (
-							<span className={cx(text.dim, text.small)}>{t('real.liveCaption')}</span>
-						) : null}
+						<span className={cx(text.dim, text.small)} data-testid="real-approx-caption">
+							{t('real.approxCaption')}
+						</span>
 						{live}
 					</div>
 				) : null}
 				{shown !== 'live' ? picture : null}
 			</div>
+			<section className={styles.realSection} aria-labelledby="real-render-heading">
+				<h3 id="real-render-heading" className={styles.realHeading}>
+					{t('real.title')}
+				</h3>
+				<p className={cx(text.muted, text.small)} data-testid="real-hint">
+					{t('real.hint', { runtime: name })}
+				</p>
+				{controls}
+				{running ? (
+					<p role="status" className={text.muted} data-testid="real-progress">
+						{job?.state === 'queued'
+							? t('real.queued')
+							: t('real.running', { runtime: name, seconds: seconds(job?.elapsed_ms ?? 0) })}
+					</p>
+				) : null}
+				{missing ? (
+					<p className={text.err} role="alert" data-testid="real-missing">
+						{t('real.missing', { missing: missing.missing.join(', '), hint: missing.hint })}
+						{missing.missing.some((name) => name.endsWith(' runtime')) ? (
+							<button
+								type="button"
+								className={cx(ui.btn, ui.small, styles.settingsLink)}
+								onClick={() => void openPreferences('runtimes')}
+							>
+								{t('runtime.openSettings')}
+							</button>
+						) : null}
+					</p>
+				) : null}
+				{error && !missing ? (
+					<p className={text.err} role="alert">
+						{t('real.failed', { message: error })}
+					</p>
+				) : outcome === 'cancelled' ? (
+					<p className={text.muted}>{t('real.cancelled')}</p>
+				) : null}
+				{image && !running ? (
+					<p className={cx(text.dim, text.small)}>
+						{image.cached
+							? t('real.tookCached', { seconds: seconds(image.elapsed_ms) })
+							: t('real.took', { seconds: seconds(image.elapsed_ms) })}{' '}
+						{t('real.notVerified')}
+					</p>
+				) : null}
+			</section>
 		</div>
 	);
 }

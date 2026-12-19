@@ -57,6 +57,8 @@ export interface RailPage {
 	step: { id: string; kind: string };
 	layout: Layout;
 	stage: Layout | null;
+	/** The flow's steps, for the "Step N of M" a Windows 95 page shows. */
+	steps?: { id: string; kind: string; layout: string | null }[];
 }
 
 /** The flow's id and the step's id a rail draws, or null when no step qualifies. */
@@ -91,7 +93,13 @@ export function useRailPage(
 						api.getLayout(choice.id),
 						choice.stage ? api.getLayout(choice.stage) : Promise.resolve(null),
 					]);
-					return { flow: flow.id, step: { id: step.id, kind: step.type }, layout, stage };
+					return {
+						flow: flow.id,
+						step: { id: step.id, kind: step.type },
+						layout,
+						stage,
+						steps: flow.steps.map((s) => ({ id: s.id, kind: s.type, layout: s.layout ?? null })),
+					};
 				}
 			: null,
 		`${target}|${what}|${flows.map((f) => f.id).join(',')}`,

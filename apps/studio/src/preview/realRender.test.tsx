@@ -225,6 +225,43 @@ describe('the real render view', () => {
 		expect(el.textContent).toContain('From the cache; first made in 8.2 s');
 	});
 
+	it('puts the approximate picture first and the Real render section after it, before any render', async () => {
+		const { api } = fakeApi();
+		const el = mount(view(api));
+		await tick();
+		const heading = el.querySelector('h3')!;
+		expect(heading.textContent).toBe('Real render');
+		const liveAt = el.querySelector('[data-testid="live"]')!;
+		// The approximate picture comes first, labelled as one; the heading follows it.
+		expect(el.querySelector('[data-testid="real-approx-caption"]')?.textContent).toBe(
+			'Approximate look',
+		);
+		expect(liveAt.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		// What Render does is said beside the button, and no real picture is on show.
+		const section = heading.closest('section')!;
+		expect(section.textContent).toContain('Draws this page with the real Windows 95 setup program');
+		expect([...section.querySelectorAll('button')].some((b) => b.textContent === 'Render')).toBe(
+			true,
+		);
+		expect(el.querySelector('[data-testid="real-image"]')).toBeNull();
+	});
+
+	it('shows the real picture beside the approximate one after Render, the heading still after both', async () => {
+		const { api } = fakeApi({ runs: 1 });
+		const el = mount(view(api));
+		await tick();
+		await click(button('Render'));
+		await settle();
+		const picture = el.querySelector('[data-testid="real-image"]')!;
+		expect(picture).not.toBeNull();
+		expect(picture.querySelector('figcaption')?.textContent).toBe('Real render');
+		const heading = el.querySelector('h3')!;
+		expect(
+			picture.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+		expect(button('Render again')).toBeDefined();
+	});
+
 	it('moves the compare view with the arrow keys and shows one or both', async () => {
 		const { api } = fakeApi({ cached: true });
 		const el = mount(view(api));

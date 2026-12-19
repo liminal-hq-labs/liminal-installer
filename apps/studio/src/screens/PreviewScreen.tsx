@@ -8,6 +8,7 @@ import { formatOp, screenshotSrc } from '../lib/format';
 import { FullScreenBody, type FullScreenBodyProps } from '../preview/FullScreenBody';
 import { PlaybackBar, RunStage } from '../preview/RunStage';
 import { useRun } from '../preview/useRun';
+import { useSidePicture } from '../preview/useWizard';
 import { useEffect, useRef, useState } from 'react';
 import {
 	stepFor,
@@ -113,6 +114,7 @@ export function PreviewScreen() {
 			void studio.run(() => studio.runPreview(previewTarget));
 		}
 	}, [needsRun, previewTarget, studio]);
+	const side = useSidePicture(studio.api, pv?.theme ?? targetInfo?.theme, renderer);
 	const retro = pv !== null && runtimeFor(renderer) !== null && shown && !shown.skipped;
 
 	return (
@@ -264,6 +266,7 @@ export function PreviewScreen() {
 												renderer={renderer}
 												theme={pv.theme ?? targetInfo?.theme}
 												scheme={scheme}
+												side={side}
 											/>
 										);
 										return retro ? (
@@ -387,6 +390,7 @@ export function PreviewScreen() {
 						onView: setView,
 						scheme,
 						onScheme: setScheme,
+						side,
 						api: studio.api,
 						onTarget: (target) => {
 							studio.preview.setState({ previewTarget: target });
