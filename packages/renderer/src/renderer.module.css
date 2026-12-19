@@ -355,34 +355,6 @@
 		inset -1px -1px #0a0a0a, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
 	--sunk: inset 1px 1px #808080, inset -1px -1px #fff, inset 2px 2px #404040;
 }
-.pvWMark {
-	position: absolute;
-	left: 40px;
-	top: 28px;
-	font:
-		italic 700 52px/1.1 'Times New Roman',
-		Georgia,
-		serif;
-	color: #fff;
-	text-shadow: 4px 4px 0 #000;
-}
-.pvWSub {
-	position: absolute;
-	left: 44px;
-	top: 94px;
-	font:
-		italic 22px 'Times New Roman',
-		Georgia,
-		serif;
-	color: #ffff55;
-	text-shadow: 3px 3px 0 #000;
-}
-.pvWCredit {
-	position: absolute;
-	right: 40px;
-	top: 40px;
-	color: #aaaaff;
-}
 .pvWDialog {
 	position: absolute;
 	left: 192px;
@@ -420,40 +392,6 @@
 	gap: 16px;
 	padding: 16px;
 	min-height: 332px;
-}
-.pvWSide {
-	width: 168px;
-	height: 300px;
-	flex: 0 0 168px;
-	background: #008080;
-	box-shadow:
-		inset 1px 1px #808080,
-		inset -1px -1px #fff;
-	position: relative;
-	overflow: hidden;
-}
-.pvWSide .pvStack,
-.pvWSide .pvImage {
-	position: absolute;
-	inset: 0;
-}
-.pvWSide .pvImage {
-	background: #008080;
-}
-.pvWSide .pvImage::before {
-	content: '';
-	position: absolute;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	height: 60px;
-	background: var(--ground, #004040);
-}
-.pvWSide .pvArt {
-	position: absolute;
-	left: 50%;
-	top: 70px;
-	transform: translateX(-50%);
 }
 .pvWContent {
 	flex: 1 1 auto;
@@ -613,13 +551,6 @@
 	outline: 1px dotted #000;
 	outline-offset: -5px;
 }
-.pvWSep {
-	margin: 0 16px;
-	height: 2px;
-	box-shadow:
-		inset 0 1px #808080,
-		inset 0 -1px #fff;
-}
 .pvWFooter {
 	display: flex;
 	justify-content: flex-end;
@@ -680,91 +611,137 @@
 .pvWin95 .pvBbDots i.pvOn {
 	background: #fff;
 }
-.pvStatus {
-	position: absolute;
-	left: 28px;
-	bottom: 44px;
-	display: flex;
-	background: #e8e8e8;
-	box-shadow: var(--bevel);
-	padding: 4px;
+
+/* The Win32 setup program's wizard (D211): a window on a plain desktop, sized as the runtime sizes it. */
+.pvWin95[data-look='win95'] {
+	background: #008080;
+	font:
+		11px Tahoma,
+		'MS Sans Serif',
+		Verdana,
+		sans-serif;
 }
-.pvVmeter {
+.pvWzDesk {
 	display: flex;
-	flex-direction: column;
 	align-items: center;
-	gap: 6px;
-	padding: 4px 8px 6px;
+	justify-content: center;
 }
-.pvVmeter + .pvVmeter {
-	border-left: 1px solid #808080;
-	box-shadow: inset 1px 0 #fff;
-}
-.pvVgauge {
-	width: 22px;
-	height: 112px;
-	background: #f4f4f4;
-	padding: 4px 3px;
-	display: flex;
-	flex-direction: column-reverse;
-	gap: 2px;
-}
-.pvVgauge i {
-	display: block;
-	height: 5px;
-	flex: 0 0 5px;
-}
-.pvVicons {
-	height: 108px;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: space-between;
-	padding-top: 4px;
-}
-.pvWTask {
-	position: absolute;
-	left: 0;
-	bottom: 0;
-	width: 1024px;
-	height: 30px;
+.pvWzWindow {
 	background: #c0c0c0;
 	box-shadow:
-		inset 0 1px #dfdfdf,
-		inset 0 2px #fff;
+		var(--bevel),
+		4px 4px 0 rgba(0, 0, 0, 0.35);
+	padding: 3px;
+}
+.pvWzClient {
+	position: relative;
+	overflow: hidden;
+}
+.pvWzBanner {
+	position: absolute;
+	left: 0;
+	top: 0;
+	overflow: hidden;
+	color: #fff;
+}
+.pvWzPlain {
+	background: #008080;
+}
+.pvWzPicture {
+	display: block;
+	image-rendering: pixelated;
+}
+.pvWzName {
+	position: absolute;
+	left: 12px;
+	top: 18px;
+	right: 10px;
+	font-size: 16px;
+	line-height: 1.25;
+}
+.pvWzStep {
+	position: absolute;
+	left: 12px;
+	bottom: 15px;
+	font-weight: 700;
+	white-space: nowrap;
+}
+.pvWzPage {
+	position: absolute;
+	top: 14px;
 	display: flex;
-	align-items: center;
-	gap: 4px;
-	padding: 2px 3px 0;
+	flex-direction: column;
+	gap: 8px;
+	overflow: hidden;
 }
-.pvWTask > span {
-	height: 22px;
-	display: inline-flex;
-	align-items: center;
-	padding: 0 6px;
+.pvWzPage .pvStack {
+	gap: 8px;
 }
-.pvWStart {
-	gap: 4px;
+.pvWzHeading {
 	font-weight: 700;
-	box-shadow: var(--bevel);
+	min-height: 20px;
 }
-.pvWWin {
-	min-width: 160px;
-	font-weight: 700;
-	background: #dfdfdf;
-	box-shadow:
-		inset 1px 1px #0a0a0a,
-		inset -1px -1px #fff,
-		inset 2px 2px #808080;
+.pvWzPage .pvText {
+	line-height: 1.2;
 }
-.pvWSpacer {
-	flex: 1 1 auto;
+.pvWzPage .pvCaption {
+	color: inherit;
 }
-.pvWClock {
-	padding: 0 10px;
+.pvWzPage .pvMeter {
+	grid-template-columns: 1fr 36px;
+	gap: 4px 6px;
+}
+.pvWzPage .pvMeterLabel {
+	grid-column: 1 / -1;
+}
+.pvWzPage .pvPct {
+	display: inline;
+}
+.pvWzPage .pvMeterCaption {
+	display: none;
+}
+/* A billboard is a static box with an edge, in the page's colours (`gui.rs`). */
+.pvWzPage .pvBillboard {
+	background: transparent;
+	color: inherit;
 	box-shadow:
 		inset 1px 1px #808080,
 		inset -1px -1px #fff;
+	padding: 2px 3px;
+	min-height: 64px;
+	align-items: flex-start;
+}
+.pvWzPage .pvBbDots,
+.pvWzPage .pvBbArt {
+	display: none;
+}
+.pvWzPage .pvBbTitle {
+	font-weight: 400;
+}
+.pvWzBar {
+	position: absolute;
+	left: 0;
+	right: 0;
+	height: 52px;
+	box-shadow:
+		inset 0 1px #808080,
+		inset 0 2px #fff;
+	display: flex;
+	justify-content: flex-end;
+	align-items: flex-start;
+	gap: 6px;
+	padding: 14px 14px 0 0;
+}
+.pvWzSlot {
+	width: 78px;
+	height: 23px;
+}
+.pvWzLast {
+	margin-left: 10px;
+}
+.pvWzBar .pvButton {
+	width: 78px;
+	min-width: 0;
 }
 
 /* ---------------- Windows 3.1 ---------------- */

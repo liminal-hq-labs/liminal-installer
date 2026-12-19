@@ -30,10 +30,8 @@ export const rendererMessages = {
 	'renderer.setupStatus': 'Setup status',
 	// translator: Accessible name of the close button in a drawn window title bar.
 	'renderer.close': 'Close',
-	// translator: Label of the sample Start button in the drawn Windows taskbar.
-	'renderer.start': 'Start',
-	// translator: Default taskbar caption of the drawn Windows setup window.
-	'renderer.setup': 'Setup',
+	// translator: Title bar of the drawn Windows 95 setup window, as the setup program writes it. {product} is the product's name.
+	'renderer.wizardTitle': '{product} Setup',
 	// <end of renderer messages>
 } as const;
 

@@ -108,6 +108,42 @@ export interface Live {
 	slide?: number;
 }
 
+/** What the Windows 95 setup program draws beside each page, which the layout does not say (D211). */
+export interface Wizard {
+	/** The theme's `[win32] side_image`, as a URL the host can load, with its size in pixels. */
+	side?: { src: string; width: number; height: number } | null;
+	/** The "Step N of M" caption, counted as the runtime counts it ({@link runtimeStep}); none hides it. */
+	step?: { number: number; total: number } | null;
+	/** A commit (copying) page, which the compiler gives the stage's status meters, ahead of the page. */
+	commit?: boolean;
+}
+
+/** A dry run's step, as far as {@link runtimeStep} needs it. */
+export interface StepLike {
+	id: string;
+	kind: string;
+	layout?: string | null;
+}
+
+/**
+ * The "Step N of M" the Windows 95 and DOS setup programs give a step (`li-retro`'s `page_count`
+ * and `position_in`): M counts the flow's steps that have a page, other than the finish step, and
+ * the finish step is numbered M. A commit page (copying) has no caption, and neither has a step
+ * without a page. Steps a condition skips still count, as the runtime cannot know in advance.
+ */
+export function runtimeStep(
+	steps: readonly StepLike[],
+	id: string,
+): { number: number; total: number } | null {
+	const step = steps.find((s) => s.id === id);
+	if (!step || !step.layout || step.kind === 'commit') return null;
+	const pages = steps.filter((s) => s.layout && s.kind !== 'finish');
+	const total = Math.max(1, pages.length);
+	if (step.kind === 'finish') return { number: total, total };
+	const at = pages.findIndex((s) => s.id === id);
+	return { number: at < 0 ? 1 : Math.min(at + 1, total), total };
+}
+
 /** What a preview knows about the run it draws. */
 export interface RenderOptions {
 	renderer: string;
@@ -128,6 +164,8 @@ export interface RenderOptions {
 	fit?: 'width' | 'contain';
 	/** Where a node came from, as its `data-node-path` key, so a click can select it. */
 	pathOf?: (node: LayoutNode) => string | undefined;
+	/** For `win32-classic`: the side picture and step caption the setup program draws. */
+	wizard?: Wizard;
 }
 
 /** Replaces `{name}` with its sample value, leaving unknown names visible. */
@@ -153,6 +191,8 @@ export interface Ctx {
 	interact?: Interact;
 	live?: Live;
 	pathOf?: (node: LayoutNode) => string | undefined;
+	/** Nodes the frame leaves out of the page: drawn in a place of its own, or not at all. */
+	skip?: ReadonlySet<LayoutNode>;
 }
 
 export type Props = Record<string, unknown>;

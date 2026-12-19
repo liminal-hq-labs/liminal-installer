@@ -6,7 +6,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Layout, LayoutNode } from './types';
-import { STAGE, fill, lookFor, type RenderOptions } from './model';
+import { STAGE, fill, lookFor, runtimeStep, type RenderOptions } from './model';
 import { ArtSvg, LayoutPreview, PreviewTree } from './PreviewTree';
 
 const renderTreeHtml = (root: LayoutNode, options: RenderOptions): string =>
@@ -167,20 +167,34 @@ describe('artSvg', () => {
 	});
 });
 
-describe('the Windows 95 classic look', () => {
+describe('the Windows 95 look draws what the Win32 setup program draws (D211)', () => {
 	const html = renderTreeHtml(classic, opts);
-	it('draws the wordmark, bevelled dialog, side panel, taskbar and buttons', () => {
+	it('draws one window titled with the product on a plain desktop: no backdrop, credit or taskbar', () => {
 		expect(html).toContain('pvWin95');
+		expect(html).toContain('data-look="win95"');
 		expect(html).toContain('data-w="1024" data-h="768"');
-		expect(html).toContain('>Lieutenant Fizz</div>');
-		expect(html).toContain('Setup powered by Liminal Installer');
-		expect(html).toContain('pvWTitle');
-		expect(html).toContain('Choose Destination Location');
-		expect(html).toContain('pvWSide');
-		expect(html).toContain('background:#008080');
-		expect(html).toContain('Fizz Setup');
-		expect(html).toContain('<u>B</u>ack');
-		expect(html).toContain('<u>N</u>ext &gt;');
+		expect(html).toContain('aria-label="Fizz Setup"');
+		expect(html).toContain('pvWzWindow');
+		expect(html).not.toContain('Lieutenant Fizz');
+		expect(html).not.toContain('Episode One');
+		expect(html).not.toContain('Setup powered by Liminal Installer');
+		expect(html).not.toContain('Start');
+	});
+	it('makes the dialog title the bold page heading', () => {
+		expect(html).toContain('<div class="pvWzHeading">Choose Destination Location</div>');
+	});
+	it('draws the teal banner with the product name, not the layout\'s pixel art, without a side picture', () => {
+		expect(html).toContain('pvWzPlain');
+		expect(html).toContain('<span class="pvWzName">Fizz</span>');
+		expect(html).toContain('data-wizard-client="514x502"');
+		expect(html).not.toContain('data-kind="image"');
+		expect(html).not.toContain('pvWzStep');
+	});
+	it('labels Back and Next without arrows, in their own places', () => {
+		expect(html).toContain('<u>B</u>ack</button>');
+		expect(html).toContain('<u>N</u>ext</button>');
+		expect(html).not.toContain('&gt;</button>');
+		expect(html.match(/class="pvWzSlot[^"]*"/g)).toHaveLength(3);
 		expect(html).toContain('pvDefault');
 		expect(html).toContain('<u>r</u>');
 	});
@@ -195,17 +209,66 @@ describe('the Windows 95 classic look', () => {
 		expect(html.match(/pvBox on/g)).toHaveLength(1);
 		expect(html).toContain('pvSunken');
 	});
-	it('draws the three status meters as lit-block columns with a Low warning', () => {
-		expect(html.match(/class="pvVmeter"/g)).toHaveLength(3);
-		expect(html).toContain('aria-valuenow="50"');
-		expect(html).toContain('aria-valuenow="25"');
-		expect(html).toContain('aria-valuenow="2"');
-		expect(html).toContain('fill="#ff4040"');
-		expect(html).toContain('>Low<');
+	it('leaves the stage\'s status meters out of a page that does not copy', () => {
+		expect(html).not.toContain('Current file');
+		expect(html).not.toContain('aria-valuenow="50"');
+	});
+	it('draws them in the page, ahead of it, on a commit page, as the compiler does', () => {
+		const copying = renderTreeHtml(classic, { ...opts, wizard: { commit: true } });
+		const at = copying.indexOf('class="pvWzPage"');
+		expect(copying.indexOf('Current file')).toBeGreaterThan(at);
+		expect(copying.indexOf('Current file')).toBeLessThan(copying.indexOf('Version 2.3.4'));
+		expect(copying).toContain('aria-valuenow="50"');
+		expect(copying).toContain('<span class="pvPct">25%</span>');
 	});
 	it('shows the first billboard caption', () => {
 		expect(html).toContain('Meet Ben');
 		expect(html).not.toContain('Second.');
+	});
+});
+
+describe('a win32-classic page with a side picture', () => {
+	const wizard = {
+		side: { src: 'side.bmp', width: 164, height: 328 },
+		step: { number: 1, total: 6 },
+	};
+	const html = renderTreeHtml(classic, { ...opts, wizard });
+	it('draws the picture at the top left with the step over its foot, and sizes the window to it', () => {
+		expect(html).toContain('<img class="pvWzPicture" src="side.bmp" alt="" width="164" height="328"/>');
+		expect(html).toContain('<span class="pvWzStep">Step 1 of 6</span>');
+		expect(html).toContain('data-wizard-client="500x380"');
+		expect(html).not.toContain('pvWzPlain');
+		expect(html).not.toContain('pvWzName');
+	});
+	it('puts the page beside the picture', () => {
+		expect(html).toContain('left:178px;width:308px;height:314px');
+	});
+	it('matches its golden markup', () => {
+		expect(html).toMatchSnapshot();
+	});
+});
+
+describe('runtimeStep', () => {
+	const steps = [
+		{ id: 'welcome', kind: 'page', layout: 'welcome' },
+		{ id: 'licence', kind: 'page', layout: 'licence' },
+		{ id: 'check', kind: 'action', layout: null },
+		{ id: 'folder', kind: 'page', layout: 'folder' },
+		{ id: 'components', kind: 'page', layout: 'components' },
+		{ id: 'ready', kind: 'page', layout: 'ready' },
+		{ id: 'copying', kind: 'commit', layout: 'copying' },
+		{ id: 'done', kind: 'finish', layout: 'done' },
+	];
+	it('counts the pages other than the finish, as the runtime does', () => {
+		expect(runtimeStep(steps, 'welcome')).toEqual({ number: 1, total: 6 });
+		expect(runtimeStep(steps, 'folder')).toEqual({ number: 3, total: 6 });
+		expect(runtimeStep(steps, 'ready')).toEqual({ number: 5, total: 6 });
+	});
+	it('numbers the finish step last and gives a commit page or a step without a page no caption', () => {
+		expect(runtimeStep(steps, 'done')).toEqual({ number: 6, total: 6 });
+		expect(runtimeStep(steps, 'copying')).toBeNull();
+		expect(runtimeStep(steps, 'check')).toBeNull();
+		expect(runtimeStep(steps, 'nowhere')).toBeNull();
 	});
 });
 
@@ -548,8 +611,7 @@ describe('the Windows 3.1 look', () => {
 		expect(html).toContain('pvW31Client');
 		expect(html).toContain('Choose Destination Location');
 		expect(html).not.toContain('pvWClose');
-		expect(html).not.toContain('pvWTask');
-		expect(html).not.toContain('pvWSide');
+		expect(html).not.toContain('pvWzBanner');
 		expect(html).not.toContain('Start');
 	});
 	it('draws buttons without the arrows of Windows 95 and meters as gauges with a percentage', () => {
@@ -563,7 +625,7 @@ describe('the Windows 3.1 look', () => {
 	it('differs from the Windows 95 look the same page gets on win32-classic', () => {
 		const win95 = renderTreeHtml(classic, opts);
 		expect(win95).toContain('data-look="win95"');
-		expect(win95).toContain('pvWTask');
+		expect(win95).toContain('pvWzBanner');
 		expect(win95).not.toContain('pvW31Sys');
 	});
 	it('matches its golden markup', () => {
