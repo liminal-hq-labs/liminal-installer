@@ -225,7 +225,6 @@ describe('what SETUP.EXE will show', () => {
 		const pick = m.panel().querySelector<HTMLSelectElement>('select')!;
 		expect([...pick.options].map((o) => o.value)).toEqual([
 			'windows-x86:win32-classic',
-			'windows-x86_64:win32-classic',
 			'win16-x86:win16',
 			'dos-x86:tui-retro',
 		]);

@@ -144,8 +144,8 @@ export function demoProduct(
 	changed: (label: string, snapshotBefore: string) => void,
 ): DemoProduct {
 	let product = readFields(init.installer);
-	const kindOf = (renderer: string) =>
-		renderer === 'win32-classic'
+	const kindOf = (renderer: string, id = 'windows-x86') =>
+		renderer === 'win32-classic' && id === 'windows-x86'
 			? 'win32'
 			: renderer === 'win16'
 				? 'win16'
@@ -160,8 +160,10 @@ export function demoProduct(
 		// The backend puts the targets with the most to show first: Windows 95 and later, Windows 3.1, then DOS.
 		identity_targets: init
 			.targets()
-			.filter((x) => kindOf(x.renderer) !== 'package')
-			.sort((a, b) => RANK.indexOf(kindOf(a.renderer)) - RANK.indexOf(kindOf(b.renderer)))
+			.filter((x) => kindOf(x.renderer, x.id) !== 'package')
+			.sort(
+				(a, b) => RANK.indexOf(kindOf(a.renderer, a.id)) - RANK.indexOf(kindOf(b.renderer, b.id)),
+			)
 			.map((x) => x.full_id),
 	});
 	const snapshot = () => JSON.stringify(product);
@@ -174,7 +176,7 @@ export function demoProduct(
 	const identity = (target: string): IdentityView => {
 		const t = init.targets().find((x) => x.full_id === target || x.id === target);
 		if (!t) throw new StudioError('not_found', `target \`${target}\``);
-		const kind = kindOf(t.renderer);
+		const kind = kindOf(t.renderer, t.id);
 		const retro = kind === 'win32' || kind === 'win16';
 		const p = product;
 		const copyright = p.copyright || `© ${p.publisher}`;

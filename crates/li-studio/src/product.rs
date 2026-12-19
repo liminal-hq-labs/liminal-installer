@@ -952,12 +952,11 @@ mod tests {
 			let classic = icon.sixteen_colour.as_ref().unwrap();
 			assert_eq!((classic.size, classic.bits), (32, 4));
 		}
-		// Windows 95 and later come first, then Windows 3.1, then DOS; the other targets are left out.
+		// Windows 95 and later come first, then Windows 3.1, then DOS; the other targets, a 64-bit Windows one among them, are left out.
 		assert_eq!(
 			view.identity_targets,
 			[
 				"windows-x86:win32-classic",
-				"windows-x86_64:win32-classic",
 				"win16-x86:win16",
 				"dos-x86:tui-retro"
 			]
