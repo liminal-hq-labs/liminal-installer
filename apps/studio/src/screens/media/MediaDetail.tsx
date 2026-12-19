@@ -128,7 +128,9 @@ export function MediaDetail({
 							<h3>{t('media.detail.warnings')}</h3>
 							<ul className={ui.problems}>
 								{plan.warnings.map((w, i) => {
-									const link = warningTab(w.code);
+									// The serial follows the project's version, which the Build panel asks for.
+									const setsVersion = w.code === 'label' && w.subject === 'serial';
+									const link = setsVersion ? null : warningTab(w.code);
 									const tabSpec = TABS.find((x) => x.id === link);
 									return (
 										<li key={i} className={w.severity === 'error' ? ui.error : undefined}>
@@ -137,6 +139,19 @@ export function MediaDetail({
 											{link && tabSpec ? (
 												<button type="button" className={ui.linklike} onClick={() => open(link)}>
 													{t('media.warn.open', { tab: t(tabSpec.label) })}
+												</button>
+											) : null}
+											{setsVersion ? (
+												<button
+													type="button"
+													className={ui.linklike}
+													onClick={() => {
+														const first = studio.project.getState().summary?.targets[0]?.full_id;
+														studio.go('project');
+														void studio.builds.request(null, first);
+													}}
+												>
+													{t('media.warn.setVersion')}
 												</button>
 											) : null}
 										</li>

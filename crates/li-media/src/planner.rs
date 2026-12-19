@@ -746,7 +746,7 @@ fn build(input: &PlanInput, info: &MediaInfo, exclude: &BTreeSet<String>, share:
 				warnings.push(MediaWarning::warning(
 					Code::Label,
 					"serial",
-					"the version is not known, or does not fit a serial, so `auto` is the serial the floppy writer has always used",
+					"the project has no version that fits a serial (major and patch up to 15, minor up to 255), so `auto` is the fixed serial the floppy writer has always used; set the version to follow it",
 				));
 				format_serial(LEGACY_SERIAL)
 			}

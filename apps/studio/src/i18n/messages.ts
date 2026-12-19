@@ -1359,6 +1359,7 @@ export const enMessages = {
 	'media.warn.name_83': 'Name too long',
 	'media.warn.file_missing': 'File not found',
 	'media.warn.open': 'Open {tab}',
+	'media.warn.setVersion': 'Set the version',
 	'history.mediaToggleOff': 'Leave {component} off medium {id}',
 	'history.mediaToggleOn': 'Put {component} on medium {id}',
 	'history.mediaLabel': 'Set label of medium {id}',
