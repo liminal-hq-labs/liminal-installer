@@ -63,8 +63,8 @@ pub(crate) struct WalkEnv {
 }
 
 impl WalkEnv {
-	/// The sample machine for `target`: a Windows Tauri product is drawn against a Windows machine
-	/// with no WebView2 runtime. `components` is the chosen set, or the target's defaults. A script
+	/// The sample machine for `target`: one of the operating system the target runs on (a Windows
+	/// target reads `system.os` as `windows`), with no WebView2 runtime. `components` is the chosen set, or the target's defaults. A script
 	/// that does not load is reported in `problems` and the walk goes on without scripts.
 	pub fn new(
 		eng: &li_engine::Project,
@@ -72,11 +72,7 @@ impl WalkEnv {
 		components: Option<&[String]>,
 		problems: &mut Vec<Problem>,
 	) -> Self {
-		let sim = if eng.installer.tauri.is_some() && target.id.starts_with("windows") {
-			SimMachine::new().with_os("windows")
-		} else {
-			SimMachine::new()
-		};
+		let sim = SimMachine::for_target(&target.id);
 		let install = PathBuf::from(format!("/opt/{}", slug_of(eng)));
 		let version = eng.literal_version().unwrap_or("0.0.0").to_owned();
 		let selected = match components {

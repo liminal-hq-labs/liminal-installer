@@ -216,7 +216,7 @@ const NATIVE: &[Row] = &[
 const RETRO: &[Row] = &[
 	Row {
 		names: &["files"],
-		description: "SETUP.EXE, SETUP.LPK and README.TXT as they run (always written)",
+		description: "SETUP.EXE, SETUP.LPK and README.TXT (Setup's own readme, not the product's) as they run (always written)",
 		tool: None,
 		built: true,
 		families: &["dos", "win16", "windows"],

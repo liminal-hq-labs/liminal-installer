@@ -9,6 +9,30 @@
 	gap: 12px;
 	align-items: start;
 }
+.graphFrame {
+	min-width: 0;
+	padding: 8px;
+	min-height: 260px;
+}
+.graphScroll {
+	overflow: auto;
+}
+/* A cue that the graph scrolls: the content fades out at an edge with more beyond it. */
+.graphScroll[data-more='after'] {
+	mask-image: linear-gradient(to right, black calc(100% - 48px), transparent);
+}
+.graphScroll[data-more='before'] {
+	mask-image: linear-gradient(to right, transparent, black 48px);
+}
+.graphScroll[data-more='both'] {
+	mask-image: linear-gradient(
+		to right,
+		transparent,
+		black 48px,
+		black calc(100% - 48px),
+		transparent
+	);
+}
 .graphWrap {
 	overflow: auto;
 	padding: 8px;

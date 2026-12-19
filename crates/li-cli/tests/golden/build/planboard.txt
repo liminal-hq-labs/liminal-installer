@@ -40,7 +40,7 @@ msix: <tmp>/out/AppxManifest.xml (wrote the manifest; package and sign with `mak
 -- files
 3b0ec7bc17ebff332fdb0d4f28476e3a935a686afc8517a96a019ab0836cb6d8       1209  AppxManifest.xml
 == build windows-x86:win32-classic (exit 0)
-files: <tmp>/out/win32 (SETUP.EXE, SETUP.LPK and README.TXT; 142 bytes installed from a 2159-byte pack)
+files: <tmp>/out/win32 (SETUP.EXE, SETUP.LPK and README.TXT (Setup's own readme, not the product's); 142 bytes installed from a 2159-byte pack)
 warning: component `app`: URL schemes and PATH entries have no Windows equivalent and are skipped
 warning: component `cli`: URL schemes and PATH entries have no Windows equivalent and are skipped
 warning: flow `launch` is not used by the Windows runtime, which runs `install` and `uninstall`
@@ -55,7 +55,7 @@ abd0276cf5719b05661dce6d5e8073887832e3d7a9ae5f3b291d86e8ac010467     142695  pla
 dc5bb8fd81a2edb07d89a32a7ccb759bada5d7efa85e2594401000d5363483fe     140000  win32/SETUP.EXE
 c1754f9f33ef053480627652fdff238586a93b6991e947b7b05fb63c5425e525       2159  win32/SETUP.LPK
 == build win16-x86:win16 (exit 0)
-files: <tmp>/out/win16 (SETUP.EXE, SETUP.LPK and README.TXT; 252 bytes installed from a 2115-byte pack)
+files: <tmp>/out/win16 (SETUP.EXE, SETUP.LPK and README.TXT (Setup's own readme, not the product's); 252 bytes installed from a 2115-byte pack)
 warning: flow `launch` is not used by the Windows 3.1 runtime, which runs `install` and `uninstall`
 warning: flow `modify` is not used by the Windows 3.1 runtime, which runs `install` and `uninstall`
 warning: flow `update` is not used by the Windows 3.1 runtime, which runs `install` and `uninstall`

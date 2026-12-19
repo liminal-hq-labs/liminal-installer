@@ -183,7 +183,7 @@ pub fn build_for(
 		kind: "files".into(),
 		path: Some(loose),
 		note: Some(format!(
-			"{}SETUP.LPK and README.TXT; {} bytes installed from a {}-byte pack",
+			"{}SETUP.LPK and README.TXT (Setup's own readme, not the product's); {} bytes installed from a {}-byte pack",
 			if has_exe { "SETUP.EXE, " } else { "" },
 			compiled.install_bytes(),
 			pack_len

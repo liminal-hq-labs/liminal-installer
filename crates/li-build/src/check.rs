@@ -348,7 +348,11 @@ fn check_flows(project: &Project, targets: &[&Target], d: &mut Vec<Diagnostic>) 
 				step.kind,
 				StepType::Page | StepType::Commit | StepType::Finish
 			);
-			match (&step.layout, needs_layout) {
+			// An empty name is no layout: the Studio's "(none)" is saved as one.
+			match (
+				step.layout.as_deref().filter(|l| !l.is_empty()),
+				needs_layout,
+			) {
 				(None, true) if step.kind == StepType::Page => d.push(
 					Diagnostic::error(
 						"page-without-layout",
@@ -375,7 +379,7 @@ fn check_flows(project: &Project, targets: &[&Target], d: &mut Vec<Diagnostic>) 
 								)
 								.in_file(&f)
 								.at(DiagnosticAt::step(name.clone(), step.id.clone())
-									.with_layout(layout.clone())
+									.with_layout(layout.to_owned())
 									.with_target(t.id.clone())),
 							);
 						}

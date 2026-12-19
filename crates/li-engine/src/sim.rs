@@ -109,6 +109,23 @@ impl SimMachine {
 		self
 	}
 
+	/// The operating system a target id (`windows-x86`, `win16-x86`, `dos-x86`, `macos-arm64`,
+	/// `linux-x86_64`) runs on, as `system.os` names it. Windows 3.1 reports `windows`.
+	pub fn os_of_target(target_id: &str) -> &'static str {
+		match target_id.split('-').next().unwrap_or_default() {
+			"windows" | "win16" => "windows",
+			"dos" => "dos",
+			"macos" => "macos",
+			_ => "linux",
+		}
+	}
+
+	/// A machine of the operating system `target_id` runs on, so a walk of the target reads
+	/// `system.os` as it would be there.
+	pub fn for_target(target_id: &str) -> Self {
+		Self::new().with_os(Self::os_of_target(target_id))
+	}
+
 	/// A Windows machine that already has the WebView2 runtime, machine-wide, at `version`.
 	pub fn with_webview2(self, version: &str) -> Self {
 		self.set_registry_value(
@@ -540,5 +557,24 @@ impl ScriptFs for SimFs {
 			.filter(|p| p.parent() == Some(dir))
 			.filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
 			.collect())
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn a_target_reads_the_system_it_runs_on() {
+		for (target, os) in [
+			("windows-x86", "windows"),
+			("windows-x86_64", "windows"),
+			("win16-x86", "windows"),
+			("dos-x86", "dos"),
+			("macos-arm64", "macos"),
+			("linux-x86_64", "linux"),
+		] {
+			assert_eq!(SimMachine::for_target(target).os(), os, "{target}");
+		}
 	}
 }

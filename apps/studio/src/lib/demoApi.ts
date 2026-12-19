@@ -153,6 +153,10 @@ export function demoApi(options: { fresh?: boolean } = {}): Api {
 	const flowView = (flow: Flow) => ({
 		flow,
 		errors: demoFlowProblems(flow, componentIds()),
+		// The demo's stand-in for the backend's choice: the first layout no step of any flow uses.
+		new_page_layout: [...layouts.keys()].find(
+			(id) => ![...flows.values()].some((f) => f.steps.some((x) => x.layout === id)),
+		),
 		rows: demoRows(flow),
 	});
 	/** What a person could type in a condition: the demo's stand-in for the backend's list. */

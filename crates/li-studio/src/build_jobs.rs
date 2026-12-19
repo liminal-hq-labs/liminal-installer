@@ -487,6 +487,8 @@ struct Reporter<'a> {
 impl Progress for Reporter<'_> {
 	fn phase(&self, phase: Phase, item: &str) {
 		self.ctx.phase(phase, item);
+		// Each stage is a line of the log, so a finished build has the story of what it did.
+		self.ctx.log(format!("{} {item}", phase.name()).trim_end());
 		self.builds.publish(self.record);
 	}
 

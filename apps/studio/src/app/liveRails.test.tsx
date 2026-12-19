@@ -104,6 +104,7 @@ const treeFor = (target: string): InstallTree => {
 						from_script: web ? false : true,
 						change: null,
 						disks: [],
+						estimate: false,
 					},
 				],
 			},

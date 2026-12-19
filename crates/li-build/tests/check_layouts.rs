@@ -64,3 +64,22 @@ fn a_chain_that_stays_in_the_project_still_is() {
 	}
 	assert!(missing_layout_errors(&root) >= 1);
 }
+
+#[test]
+fn a_page_whose_layout_is_empty_names_no_layout() {
+	let (_dir, root) = project_with_unknown_layout();
+	let flow = root.join("installer/flows/install.flow.json");
+	let text = fs::read_to_string(&flow).unwrap();
+	// The Studio saves "(none)" as an empty name.
+	let edited = text.replacen("\"layout\": \"nowhere\"", "\"layout\": \"\"", 1);
+	assert_ne!(text, edited);
+	fs::write(&flow, edited).unwrap();
+	let project = load(&root).unwrap();
+	let found: Vec<_> = gate(&project, "windows-x86")
+		.diagnostics
+		.iter()
+		.filter(|d| d.code == "page-without-layout")
+		.map(|d| d.message.clone())
+		.collect();
+	assert_eq!(found.len(), 1, "{found:?}");
+}

@@ -7,8 +7,8 @@ Components: game, levels, bonus (off), savegames (off), screensaver (off)
     LEVELS/
       EP1.LVL  35 bytes  [levels]
       EP1.PAL  36 bytes  [levels]
-    UNINST.DAT  4,497 bytes
-    UNINST.EXE  7 bytes
+    UNINST.DAT  4,497 bytes (estimate)
+    UNINST.EXE  7 bytes (estimate)
 
 {start_menu}  C:\WINDOWS\Start Menu\Programs
     Lieutenant Fizz — Episode One/

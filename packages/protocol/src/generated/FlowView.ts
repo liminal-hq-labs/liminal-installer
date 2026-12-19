@@ -10,6 +10,12 @@ export type FlowView = { flow: Flow,
  */
 errors: Array<Problem>, 
 /**
+ * The layout a page added now should start with: the first of the project's layouts that no
+ * step of any flow uses yet. `None` when every layout is in use, so the page shows the
+ * `page-without-layout` finding until one is chosen.
+ */
+new_page_layout?: string, 
+/**
  * The steps in the order a person walks them, for the Steps list.
  */
 rows: Array<FlowRow>, };

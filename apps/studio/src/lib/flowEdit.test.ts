@@ -61,6 +61,11 @@ describe('edits', () => {
 		expect(flow.steps[1]!.next).toBe('copy');
 	});
 
+	it('starts a new page with the layout the backend offers, or none', () => {
+		expect(addStep(base(), 'page', 'welcome', 'licence').flow.steps[1]!.layout).toBe('licence');
+		expect(addStep(base(), 'page', 'welcome').flow.steps[1]!.layout).toBe('');
+	});
+
 	it('gives new steps unique ids and does not mutate the input', () => {
 		const f = base();
 		const a = addStep(f, 'page', 'welcome');

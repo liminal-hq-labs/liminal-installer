@@ -1359,6 +1359,7 @@ export const enMessages = {
 	'media.warn.name_83': 'Name too long',
 	'media.warn.file_missing': 'File not found',
 	'media.warn.open': 'Open {tab}',
+	'media.warn.setVersion': 'Set the version',
 	'history.mediaToggleOff': 'Leave {component} off medium {id}',
 	'history.mediaToggleOn': 'Put {component} on medium {id}',
 	'history.mediaLabel': 'Set label of medium {id}',
@@ -1570,6 +1571,10 @@ export const enMessages = {
 	'tree.root.other': 'Elsewhere',
 	// translator: Shown in place of a file's size when its source is not staged (no dist folder yet). Never an estimate.
 	'tree.notStaged': 'Not staged',
+	// translator: Beside the size of a file the dry run writes itself (the uninstaller), whose real size comes from the build.
+	'tree.estimate': 'estimate',
+	'tree.estimate.hint':
+		'The dry run writes a stand-in for this file, so the size is an estimate. The build writes the real one.',
 	'tree.notStaged.hint':
 		'The file is not in the project’s dist folder yet, so its size is unknown and is not counted.',
 	// translator: Screen reader words for a row the component choice added.
@@ -1752,7 +1757,6 @@ export const enMessages = {
 	'build.progress.done': '{done} bytes',
 	'build.working': 'Working on {item}',
 	'build.log': 'Build log',
-	'build.log.empty': 'Nothing logged yet.',
 	'build.state.pending': 'Waiting',
 	'build.state.running': 'Building',
 	'build.state.done': 'Built',

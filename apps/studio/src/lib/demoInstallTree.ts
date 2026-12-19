@@ -88,6 +88,7 @@ function build(short: string, retro: boolean, on: Set<string>, media: DemoMedia)
 		from_script: false,
 		change: null,
 		disks: (dest && disk.get(dest.toLowerCase())) || [],
+		estimate: false,
 	});
 	const files: TreeEntry[] = [];
 	const exe = meta?.exe.name ?? 'QUILL';
@@ -103,6 +104,8 @@ function build(short: string, retro: boolean, on: Set<string>, media: DemoMedia)
 				),
 			);
 	if (retro && short === 'dos-x86') files.push(entry('QUILL.BAT', 48, null, null));
+	// The uninstaller a retro install keeps is written by the dry run's own sample.
+	if (retro) files.push({ ...entry('UNINST.EXE', 7, null, null), estimate: true });
 	const folder = (path: string): TreeEntry => ({
 		...entry(path, null, null, null),
 		kind: 'folder',

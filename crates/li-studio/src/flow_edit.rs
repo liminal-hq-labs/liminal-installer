@@ -462,6 +462,35 @@ mod engine_tests {
 	}
 
 	#[test]
+	fn a_new_page_starts_with_a_layout_no_step_uses_and_an_empty_one_is_found() {
+		let (_dir, s) = engine_studio();
+		let view = s.get_flow("install").unwrap();
+		let first = view.new_page_layout.clone();
+		if let Some(id) = &first {
+			let used = s
+				.with_project(|p| {
+					Ok(p.flows
+						.values()
+						.any(|f| f.steps.iter().any(|x| x.layout.as_deref() == Some(id))))
+				})
+				.unwrap();
+			assert!(!used, "{id} is used");
+		}
+		// A page saved with an empty layout (the editor's "(none)") is reported.
+		let mut flow = view.flow;
+		flow.steps[0].layout = Some(String::new());
+		let view = s
+			.set_flow("install", flow, "No layout", Source::Ui)
+			.unwrap();
+		let hit = view
+			.errors
+			.iter()
+			.find(|p| p.code.as_deref() == Some("page-without-layout"))
+			.unwrap_or_else(|| panic!("{:?}", view.errors));
+		assert_eq!(hit.step.as_deref(), Some(view.flow.steps[0].id.as_str()));
+	}
+
+	#[test]
 	fn the_flow_view_carries_the_engines_problems_with_their_step() {
 		let (_dir, s) = engine_studio();
 		let view = s.get_flow("install").unwrap();
