@@ -792,7 +792,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "dos"
 			}
 		},
 		{
@@ -880,7 +880,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "dos"
 			}
 		},
 		{
@@ -968,7 +968,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "dos"
 			}
 		},
 		{
@@ -1054,7 +1054,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -1142,7 +1142,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -1230,7 +1230,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -1315,7 +1315,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -1402,7 +1402,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -1489,7 +1489,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -1574,7 +1574,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -1661,7 +1661,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -1748,7 +1748,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -1833,7 +1833,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -1920,7 +1920,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -2007,7 +2007,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -2319,7 +2319,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "dos"
 			}
 		},
 		{
@@ -2391,7 +2391,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "dos"
 			}
 		},
 		{
@@ -2446,7 +2446,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "dos"
 			}
 		},
 		{
@@ -2499,7 +2499,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -2571,7 +2571,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -2626,7 +2626,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -2678,7 +2678,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -2749,7 +2749,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -2803,7 +2803,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -2855,7 +2855,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -2926,7 +2926,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -2980,7 +2980,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -3032,7 +3032,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -3103,7 +3103,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -3157,7 +3157,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -3388,7 +3388,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "dos"
 			}
 		},
 		{
@@ -3444,7 +3444,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "dos"
 			}
 		},
 		{
@@ -3500,7 +3500,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "dos"
 			}
 		},
 		{
@@ -3554,7 +3554,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -3610,7 +3610,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -3666,7 +3666,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -3719,7 +3719,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -3774,7 +3774,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -3829,7 +3829,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -3882,7 +3882,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -3937,7 +3937,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -3992,7 +3992,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -4045,7 +4045,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -4100,7 +4100,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -4155,7 +4155,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -4364,7 +4364,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "dos"
 			}
 		},
 		{
@@ -4412,7 +4412,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "dos"
 			}
 		},
 		{
@@ -4460,7 +4460,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "dos"
 			}
 		},
 		{
@@ -4506,7 +4506,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -4554,7 +4554,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -4602,7 +4602,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -4647,7 +4647,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -4694,7 +4694,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -4741,7 +4741,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -4786,7 +4786,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -4833,7 +4833,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -4880,7 +4880,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -4925,7 +4925,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -4972,7 +4972,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -5019,7 +5019,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -5205,7 +5205,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "dos"
 			}
 		},
 		{
@@ -5271,7 +5271,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "dos"
 			}
 		},
 		{
@@ -5320,7 +5320,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "dos"
 			}
 		},
 		{
@@ -5367,7 +5367,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -5433,7 +5433,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -5482,7 +5482,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -5528,7 +5528,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -5593,7 +5593,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -5641,7 +5641,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -5687,7 +5687,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -5752,7 +5752,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -5800,7 +5800,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -5846,7 +5846,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -5911,7 +5911,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
@@ -5959,7 +5959,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 				"arch": "x86_64",
 				"free_space": "1073741824",
 				"installed": "false",
-				"os": "linux"
+				"os": "windows"
 			}
 		},
 		{
