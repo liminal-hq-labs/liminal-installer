@@ -145,7 +145,7 @@ README.md SPEC.md AGENTS.md CLAUDE.md LICENSE-APACHE LICENSE-MIT Makefile
 .editorconfig .markdownlint.jsonc .gitignore rustfmt.toml rust-toolchain.toml
 crates/        li-model, li-engine, li-script, li-render-tui, li-pack, li-package, li-build (the build library: `liminst build`'s code, the checks it refuses on, runtime discovery, the target and output catalogues and a job table; no UI dependency), li-cli (`liminst`: argument parsing and printing over it),
                li-runner (`liminal-engine`), li-studio (the Studio's editing core), li-examples-test,
-               li-retro (the `no_std` DOS runtime core), li-retro-build (its compiler), li-lpk (the `.LPK` pack format: a `no_std` reader and a host packer), li-media (the wire types and rules for a project's floppies and discs, shared by the CLI, the Studio and the MCP tools), li-template (template folders, typed parameters, `plan` and `apply`; no UI dependency) and
+               li-retro (the `no_std` DOS runtime core), li-retro-build (its compiler), li-lpk (the `.LPK` pack format: a `no_std` reader and a host packer), li-media (the wire types and rules for a project's floppies and discs, shared by the CLI, the Studio and the MCP tools), li-template (template folders, typed parameters, `plan` and `apply`; no UI dependency), li-stamp (host-only: writes a setup program's icons, version information and manifest into a PE, and icon images into an NE; `docs/stamp.md`) and
                li-render-web (the web renderer's session and headless runner)
 apps/studio/   the Studio: index.html, vite.config.ts, src/ (React) and src-tauri/ (the desktop shell)
 apps/runner/   the web runner (`liminal-runner`): the same layout, a window over the real flow; see docs/web-runner.md

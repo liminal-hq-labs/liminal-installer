@@ -25,6 +25,7 @@ use li_package::PackageError;
 use li_package::dos::{DosImageError, floppy_1440, zip};
 
 use crate::build::{BuildError, BuildRequest, BuiltArtefact};
+use crate::identity::{self, InstallerIdentity};
 use crate::progress::{Cancel, Phase, Progress};
 use crate::runtimes::{self, RuntimeHints};
 
@@ -104,6 +105,75 @@ fn runtime(
 	}
 }
 
+/// Writes the product's identity into the runtime: the Win32 resource section, or the Windows
+/// 3.1 icon images. A runtime that cannot be stamped is carried as it is, with a note in
+/// `notes`; the returned text says what happened, for the build's files note.
+fn stamp_runtime(
+	identity: &InstallerIdentity,
+	flavour: Flavour,
+	bytes: Vec<u8>,
+	notes: &mut Vec<String>,
+) -> (Vec<u8>, String) {
+	let unstamped = |bytes: Vec<u8>| {
+		let note = format!("{} bytes, not stamped", bytes.len());
+		(bytes, note)
+	};
+	match flavour {
+		Flavour::Dos => {
+			let note = format!("{} bytes", bytes.len());
+			(bytes, note)
+		}
+		Flavour::Win32 => {
+			let Some(stamp) = identity.win32_stamp() else {
+				return unstamped(bytes);
+			};
+			match li_stamp::pe::stamp(&bytes, &stamp) {
+				Ok(stamped) => {
+					let note = format!(
+						"{} bytes, stamped with the icons, Version tab and manifest",
+						stamped.bytes.len()
+					);
+					if stamped.rsrc_len > li_stamp::DEFAULT_RSRC_BUDGET {
+						notes.push(format!(
+							"resources-over-budget: the resource section is {} bytes, over the {}-byte default; a smaller icon set keeps SETUP.EXE and the floppy small",
+							stamped.rsrc_len,
+							li_stamp::DEFAULT_RSRC_BUDGET
+						));
+					}
+					(stamped.bytes, note)
+				}
+				Err(e) => {
+					notes.push(format!(
+						"win32-runtime-not-stamped: the Win32 runtime was carried as it is, with no icon or Version tab ({e})"
+					));
+					unstamped(bytes)
+				}
+			}
+		}
+		Flavour::Win16 => {
+			let groups = identity.win16_groups();
+			match li_stamp::ne::stamp_icon_groups(&bytes, &groups) {
+				Ok(stamped) => {
+					let note = format!("{} bytes, icons stamped", stamped.len());
+					(stamped, note)
+				}
+				Err(li_stamp::Error::NoSuchResource { .. }) => {
+					notes.push(
+						"win16-runtime-has-no-icon: the Windows 3.1 runtime has no placeholder icons to replace, so it was carried unstamped (see docs/retro-win16.md)".into(),
+					);
+					unstamped(bytes)
+				}
+				Err(e) => {
+					notes.push(format!(
+						"win16-runtime-not-stamped: the Windows 3.1 runtime was carried as it is, with its own icons ({e})"
+					));
+					unstamped(bytes)
+				}
+			}
+		}
+	}
+}
+
 fn readme(name: &str, version: &str, flavour: Flavour) -> String {
 	if flavour == Flavour::Win16 {
 		return format!(
@@ -116,12 +186,16 @@ fn readme(name: &str, version: &str, flavour: Flavour) -> String {
 		);
 	}
 	format!(
-		"{name} {version}\r\n\r\nTo install, run SETUP from this disk or folder.\r\nTo remove it, run SETUP /U.\r\n\r\nSETUP needs a 386 or later, DOS 5 or later and 2 MB of extended memory.\r\nKeep SETUP.EXE and SETUP.DAT together.\r\n"
+		"{name} {version}\r\n\r\nTo install, run SETUP from this disk or folder.\r\nTo remove it, run SETUP /U.\r\n\r\nSETUP needs a 386 or later, DOS 5 or later and 2 MB of extended memory.\r\nKeep SETUP.EXE and SETUP.LPK together.\r\n"
 	)
 }
 
 pub fn slug(req: &BuildRequest) -> String {
-	let id = &req.project.installer.product.id;
+	slug_of(&req.project.installer.product.id)
+}
+
+/// The last part of a product id: the name outputs are filed under.
+pub fn slug_of(id: &str) -> String {
 	id.rsplit('.').next().unwrap_or(id).to_owned()
 }
 
@@ -164,6 +238,21 @@ pub fn build_for(
 		));
 	}
 	let readme = readme(&req.project.installer.product.name, &req.version, flavour).into_bytes();
+	let identity = identity::for_target(req.project, req.target, &req.version);
+	if let Some(error) = identity.errors.first() {
+		return Err(other(format!("{}: {}", error.code, error.message)));
+	}
+	let mut notes: Vec<String> = identity
+		.warnings
+		.iter()
+		.map(|n| format!("{}: {}", n.code, n.message))
+		.collect();
+	let mut exe_note = None;
+	let exe = exe.map(|bytes| {
+		let (bytes, note) = stamp_runtime(&identity, flavour, bytes, &mut notes);
+		exe_note = Some(note);
+		bytes
+	});
 	let mut files = Vec::new();
 	if let Some(exe) = exe {
 		files.push(("SETUP.EXE".to_owned(), exe));
@@ -184,7 +273,9 @@ pub fn build_for(
 		path: Some(loose),
 		note: Some(format!(
 			"{}SETUP.LPK and README.TXT (Setup's own readme, not the product's); {} bytes installed from a {}-byte pack",
-			if has_exe { "SETUP.EXE, " } else { "" },
+			exe_note
+				.map(|n| format!("SETUP.EXE ({n}), "))
+				.unwrap_or_default(),
 			compiled.install_bytes(),
 			pack_len
 		)),
@@ -196,6 +287,13 @@ pub fn build_for(
 			note: Some(
 				"no Windows 3.1 SETUP.EXE: build it with retro/win16/build.sh (see docs/retro-win16.md) and pass --win16-runtime PATH to carry it".into(),
 			),
+		});
+	}
+	for note in notes {
+		built.push(BuiltArtefact {
+			kind: "warning".into(),
+			path: None,
+			note: Some(note),
 		});
 	}
 	for w in &compiled.warnings {

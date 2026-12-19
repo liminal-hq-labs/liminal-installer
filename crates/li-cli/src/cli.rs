@@ -57,6 +57,8 @@ pub enum Command {
 	Preview(PreviewArgs),
 	/// Write the outputs for a target
 	Build(BuildArgs),
+	/// Print what a target's built installer says about the product: icons, Version tab, titles, names
+	Identity(IdentityArgs),
 	/// Make an Ed25519 key pair for signing feeds and themes
 	Keygen(KeygenArgs),
 	/// Work with release feeds
@@ -205,6 +207,19 @@ pub struct PreviewArgs {
 	/// start ticked; required ones are always on)
 	#[arg(long, value_delimiter = ',', value_name = "ID")]
 	pub components: Option<Vec<String>>,
+}
+
+#[derive(Debug, Args)]
+pub struct IdentityArgs {
+	/// The target id, for example windows-x86
+	#[arg(short, long, value_name = "ID")]
+	pub target: String,
+	/// The product version (default: from installer.toml or the latest git tag)
+	#[arg(long)]
+	pub version: Option<String>,
+	/// Print JSON instead of text
+	#[arg(long)]
+	pub json: bool,
 }
 
 #[derive(Debug, Args)]
@@ -505,6 +520,19 @@ pub fn execute(cli: &Cli) -> CliResult<u8> {
 				print!("{}", built.render_text());
 			}
 			Ok(0)
+		}
+		Command::Identity(a) => {
+			let project = load(cli)?;
+			let target = find_target(&project, &a.target)?;
+			let version = resolve_version(&project, a.version.as_deref())
+				.map_err(|e| CliError::new(e.to_string()))?;
+			let identity = li_build::identity::for_target(&project, target, &version);
+			if a.json {
+				print!("{}", to_json_tabs(&identity));
+			} else {
+				print!("{}", identity.to_text());
+			}
+			Ok(if identity.errors.is_empty() { 0 } else { 1 })
 		}
 		Command::Keygen(a) => {
 			let keys = keygen::generate(&a.out, a.force)?;

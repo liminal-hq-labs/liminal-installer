@@ -25,20 +25,21 @@ Checked 6 targets: 0 errors, 1 warning.
 	]
 }
 == build dos-x86:tui-retro (exit 0)
-files: <tmp>/out/dos (SETUP.EXE, SETUP.LPK and README.TXT (Setup's own readme, not the product's); 203 bytes installed from a 3783-byte pack)
+files: <tmp>/out/dos (SETUP.EXE (140000 bytes), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 203 bytes installed from a 3783-byte pack)
 warning: flow `launch` is not used by the DOS runtime, which runs `install` and `uninstall`
 warning: flow `modify` is not used by the DOS runtime, which runs `install` and `uninstall`
 warning: flow `update` is not used by the DOS runtime, which runs `install` and `uninstall`
 floppy-1440: <tmp>/out/lt-fizz-1.2.3-dos-x86-1440.img
 zip: <tmp>/out/lt-fizz-1.2.3-dos-x86.zip
 -- files
-30d0241c5b8655ec3d5bd6af578e04cd8f2514198863adedb15474060ddc55c9        234  dos/README.TXT
+ed31da1d39125108c8c143d4b399f77b6232f4d79328630db306accdb74cdb8a        234  dos/README.TXT
 dc5bb8fd81a2edb07d89a32a7ccb759bada5d7efa85e2594401000d5363483fe     140000  dos/SETUP.EXE
 2f49a2f8da30be2e6e864fe05e62478307c211ae46db963dfb2e71b2d184baab       3783  dos/SETUP.LPK
-6b424e18656c06fefa7032f72675b970b95759b1410e1d0416c714312ceba619    1474560  lt-fizz-1.2.3-dos-x86-1440.img
-4d49dbb46a3470857a34f7f8b5ccdcae7d12a06cd0c2c1fe25a16efe29a02414     144323  lt-fizz-1.2.3-dos-x86.zip
+09215734ca72517c3837fda250a598b29be5d88c1cc85d613f21cdf295cebeea    1474560  lt-fizz-1.2.3-dos-x86-1440.img
+3de13df090aac67a9244592bcdade2ef667e2cbc18e6a6a84c159155ca92e527     144323  lt-fizz-1.2.3-dos-x86.zip
 == build win16-x86:win16 (exit 0)
-files: <tmp>/out/win16 (SETUP.EXE, SETUP.LPK and README.TXT (Setup's own readme, not the product's); 239 bytes installed from a 3012-byte pack)
+files: <tmp>/out/win16 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 239 bytes installed from a 3012-byte pack)
+warning: win16-runtime-not-stamped: the Windows 3.1 runtime was carried as it is, with its own icons (not an NE file: no MZ signature)
 warning: flow `launch` is not used by the Windows 3.1 runtime, which runs `install` and `uninstall`
 warning: flow `modify` is not used by the Windows 3.1 runtime, which runs `install` and `uninstall`
 warning: flow `update` is not used by the Windows 3.1 runtime, which runs `install` and `uninstall`
@@ -49,7 +50,8 @@ d64375169a40c59a2899e09a6cb8981976e2d5521b2bd6486fecfdadb3cad46d        256  win
 dc5bb8fd81a2edb07d89a32a7ccb759bada5d7efa85e2594401000d5363483fe     140000  win16/SETUP.EXE
 371712bf95fe084ff8b998a7c584b1557f9d8cd055c72284ada5155261b14952       3012  win16/SETUP.LPK
 == build windows-x86:win32-classic (exit 0)
-files: <tmp>/out/win32 (SETUP.EXE, SETUP.LPK and README.TXT (Setup's own readme, not the product's); 177 bytes installed from a 2641-byte pack)
+files: <tmp>/out/win32 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 177 bytes installed from a 2641-byte pack)
+warning: win32-runtime-not-stamped: the Win32 runtime was carried as it is, with no icon or Version tab (not a PE file: no MZ signature)
 warning: flow install, step sound-card: `builtin:detect-sound` probes DOS sound hardware and is skipped on Windows
 warning: flow `launch` is not used by the Windows runtime, which runs `install` and `uninstall`
 warning: flow `modify` is not used by the Windows runtime, which runs `install` and `uninstall`
