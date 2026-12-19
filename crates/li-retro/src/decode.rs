@@ -347,6 +347,11 @@ impl R<'_> {
 		}
 	}
 
+	#[cfg(feature = "shell-extras")]
+	fn meta(&mut self) -> (u8, String) {
+		(self.u8(), self.string())
+	}
+
 	fn theme(&mut self) -> Theme {
 		Theme {
 			base: self.u8(),
@@ -402,9 +407,19 @@ pub(crate) fn project(bytes: &[u8]) -> Result<Project, Error> {
 		} else {
 			Vec::new()
 		},
-		// Format 7 writes the picture's bytes, and nothing at all when there is none.
-		side: if cfg!(feature = "shell-extras") && format >= 7 && r.at < bytes.len() {
+		// Format 7 writes the picture's bytes, and nothing at all when there is none; format 8 always
+		// writes them, an empty picture as a zero length.
+		side: if cfg!(feature = "shell-extras")
+			&& format >= 7
+			&& (format >= 8 || r.at < bytes.len())
+		{
 			r.bytes()
+		} else {
+			Vec::new()
+		},
+		#[cfg(feature = "shell-extras")]
+		metadata: if format >= 8 {
+			r.seq(R::meta)
 		} else {
 			Vec::new()
 		},

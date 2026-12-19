@@ -16,15 +16,18 @@ use crate::Error;
 pub const COLS: usize = 80;
 /// The rows of the text screen.
 pub const ROWS: usize = 25;
-/// The version of the compiled format the compiler writes: 7 with the `shell-extras` feature (the
+/// The version of the compiled format the compiler writes: 8 with the `shell-extras` feature (the
 /// host and the Windows 95 runtime), else 5. Version 6 added [`Op::Link`] and [`Op::PreUninstall`];
-/// version 7 added [`Project::side`].
-pub const FORMAT: u16 = if cfg!(feature = "shell-extras") { 7 } else { 5 };
+/// version 7 added [`Project::side`]; version 8 always writes the side image (empty allowed) and
+/// adds [`Project::metadata`].
+pub const FORMAT: u16 = if cfg!(feature = "shell-extras") { 8 } else { 5 };
 /// The version a project that uses nothing from format 6 or 7 is written as, so the DOS and Windows
 /// 3.1 runtimes still read it.
 pub const FORMAT_BASE: u16 = 5;
 /// The version of a project that uses [`Op::Link`] or [`Op::PreUninstall`] and has no side image.
 pub const FORMAT_LINKS: u16 = 6;
+/// The version of a project that carries a side image and no metadata list.
+pub const FORMAT_SIDE: u16 = 7;
 /// The oldest version the runtime still reads. Version 3 added [`Op::FileType`]; a version 2 project has
 /// no such operation, and a runtime that predates version 3 refuses a version 3 project. Version 4 added
 /// [`Component::default`] and [`Project::owners`]; a project older than 4 has every component ticked and
@@ -33,8 +36,17 @@ pub const FORMAT_LINKS: u16 = 6;
 /// has none. Version 6 added [`Op::Link`] and [`Op::PreUninstall`], which only the Windows 95 runtime
 /// performs; the compiler writes 6 only for a project that uses one, and a runtime that predates it
 /// refuses the project as newer. Version 7 added [`Project::side`], the Win32 wizard's side image; the
-/// compiler writes 7 only for a project that carries one, and a project older than 7 has none.
+/// compiler writes 7 only for a project that carries one, and a project older than 7 has none. Version 8
+/// is what the Windows 95 compiler writes: the side image is always written, empty or not, and a
+/// metadata list of `(key, text)` pairs follows it ([`META_HOMEPAGE`], [`META_SUPPORT`],
+/// [`META_README`]); a runtime ignores a key it does not know.
 pub const FORMAT_MIN: u16 = 2;
+/// The metadata key of the product's web page (format 8).
+pub const META_HOMEPAGE: u8 = 1;
+/// The metadata key of the product's support page (format 8).
+pub const META_SUPPORT: u8 = 2;
+/// The metadata key of the readme's path below the install folder (format 8).
+pub const META_README: u8 = 3;
 /// The start of a destination in the machine's Windows folder: `%WINDIR%\NAME` (format 5).
 pub const WINDOWS_TOKEN: &str = "%WINDIR%";
 /// The start of a destination in the machine's system folder: `%SYSDIR%\NAME` (format 5).
@@ -391,6 +403,13 @@ fn side_or_none<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<u8>, D::Er
 	Ok(Vec::<u8>::deserialize(d).unwrap_or_default())
 }
 
+/// serde's reading of `Project::metadata`, which a project older than format 8 does not write.
+#[cfg(all(feature = "std", feature = "shell-extras"))]
+fn metadata_or_none<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<(u8, String)>, D::Error> {
+	use serde::Deserialize;
+	Ok(Vec::<(u8, String)>::deserialize(d).unwrap_or_default())
+}
+
 #[cfg(feature = "shell-extras")]
 impl Op {
 	/// Whether this operation needs format 6.
@@ -422,16 +441,22 @@ pub struct Project {
 	/// only when that component is installed. Empty (format 3 and older) means every operation runs.
 	pub owners: Vec<u16>,
 	/// The Win32 wizard's side image: the bytes of a bitmap file ([`crate::side::Side`] checks it), or
-	/// nothing for the plain banner. Written only by format 7, which has one; an empty one is left
-	/// unwritten, and a project older than 7 ends after `owners`.
+	/// nothing for the plain banner. Formats 7 and later have one; [`Project::encode`] writes the
+	/// tail, so serde skips it, and a project older than 7 ends after `owners`.
 	#[cfg_attr(
 		feature = "std",
-		serde(
-			skip_serializing_if = "Vec::is_empty",
-			deserialize_with = "side_or_none"
-		)
+		serde(skip_serializing, deserialize_with = "side_or_none")
 	)]
 	pub side: Vec<u8>,
+	/// What the Windows 95 shell shows of the product, as `(key, text)` pairs: [`META_HOMEPAGE`],
+	/// [`META_SUPPORT`] and [`META_README`] (format 8). A key this runtime does not know stays in the
+	/// list and is never read.
+	#[cfg(feature = "shell-extras")]
+	#[cfg_attr(
+		feature = "std",
+		serde(skip_serializing, deserialize_with = "metadata_or_none")
+	)]
+	pub metadata: Vec<(u8, String)>,
 }
 
 impl Project {
@@ -439,10 +464,30 @@ impl Project {
 		self.flows.iter().find(|f| f.id == id)
 	}
 
-	/// The `postcard` encoding the compiler writes (host only: the runtimes only decode).
+	/// The metadata text under `key` (format 8), if the project has one that is not empty.
+	#[cfg(feature = "shell-extras")]
+	pub fn meta(&self, key: u8) -> Option<&str> {
+		self.metadata
+			.iter()
+			.find(|(k, v)| *k == key && !v.is_empty())
+			.map(|(_, v)| v.as_str())
+	}
+
+	/// The `postcard` encoding the compiler writes (host only: the runtimes only decode). The side
+	/// image and the metadata list come last, as the format has them: format 7 writes the image only
+	/// when there is one, format 8 always writes it and the list after it.
 	#[cfg(feature = "std")]
 	pub fn encode(&self) -> Result<Vec<u8>, Error> {
-		postcard::to_allocvec(self).map_err(|e| Error::Format(e.to_string()))
+		let wrong = |e: postcard::Error| Error::Format(e.to_string());
+		let mut out = postcard::to_allocvec(self).map_err(wrong)?;
+		if self.format >= FORMAT_SIDE && (self.format >= 8 || !self.side.is_empty()) {
+			out.extend(postcard::to_allocvec(&self.side).map_err(wrong)?);
+		}
+		#[cfg(feature = "shell-extras")]
+		if self.format >= 8 {
+			out.extend(postcard::to_allocvec(&self.metadata).map_err(wrong)?);
+		}
+		Ok(out)
 	}
 
 	/// Decodes and validates. The decoder is written by hand against `postcard`'s wire format (see
@@ -480,6 +525,10 @@ impl Project {
 			&& (self.format < 7 || crate::side::Side::parse(&self.side).is_err())
 		{
 			return bad("the side image is not a bitmap this runtime draws");
+		}
+		#[cfg(feature = "shell-extras")]
+		if self.format < 8 && !self.metadata.is_empty() {
+			return bad("a metadata list needs format version 8");
 		}
 		for s in &self.screens {
 			let mut n = 0usize;

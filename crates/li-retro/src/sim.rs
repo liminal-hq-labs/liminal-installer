@@ -64,6 +64,8 @@ pub struct HostPlatform {
 	pub steps: Vec<String>,
 	/// The Add/Remove Programs entries: key to values.
 	pub registry: BTreeMap<String, Vec<(String, String)>>,
+	/// The numbers (`REG_DWORD`) of each Add/Remove Programs entry.
+	pub registry_numbers: BTreeMap<String, Vec<(String, u32)>>,
 	/// The file types the machine knows, extension (no dot) to owner: a ProgID on a Windows 95
 	/// machine, a command line (`PROGRAM ^.ext`) on a Windows 3.1 one. A test seeds it with what
 	/// owned an extension before the install.
@@ -121,6 +123,7 @@ impl HostPlatform {
 			gui: None,
 			steps: Vec::new(),
 			registry: BTreeMap::new(),
+			registry_numbers: BTreeMap::new(),
 			associations: BTreeMap::new(),
 			prog_ids: BTreeMap::new(),
 			kept_project: None,
@@ -664,11 +667,48 @@ impl Shell for HostPlatform {
 		args: &str,
 		work_dir: &str,
 		description: &str,
+		icon: Option<(&str, u32)>,
 	) -> Result<(), Error> {
-		let body = alloc::format!(
+		let mut body = alloc::format!(
 			"target={target}\r\narguments={args}\r\nstart_in={work_dir}\r\ndescription={description}\r\n"
 		);
+		if let Some((file, index)) = icon {
+			body.push_str(&alloc::format!("icon={file},{index}\r\n"));
+		}
 		fs::write(self.host(lnk), body).map_err(|e| Self::io(lnk, e))
+	}
+
+	fn register_uninstall_full(
+		&mut self,
+		key: &str,
+		values: &[(&str, &str)],
+		extra: &crate::platform::ArpExtra<'_>,
+	) -> Result<(), Error> {
+		let mut all = values.to_vec();
+		all.extend([
+			("DisplayIcon", extra.icon),
+			("InstallDate", extra.date),
+			("URLInfoAbout", extra.homepage),
+			("HelpLink", extra.support),
+			("Readme", extra.readme),
+		]);
+		all.retain(|v| !v.1.is_empty());
+		self.register_uninstall(key, &all)?;
+		let numbers = [
+			("EstimatedSize", extra.size_kib),
+			("NoModify", 1),
+			("NoRepair", 1),
+		];
+		self.registry_numbers.insert(
+			key.to_string(),
+			numbers.iter().map(|(k, v)| (k.to_string(), *v)).collect(),
+		);
+		Ok(())
+	}
+
+	/// A fixed day, so a test can name the date.
+	fn install_date(&mut self) -> String {
+		"20261219".to_string()
 	}
 
 	fn run_program(
@@ -756,6 +796,7 @@ impl Shell for HostPlatform {
 
 	fn unregister_uninstall(&mut self, key: &str) {
 		self.registry.remove(key);
+		self.registry_numbers.remove(key);
 	}
 
 	/// A Windows 3.1 machine streams the project, as the real runtime does, so its host test
