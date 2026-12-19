@@ -254,6 +254,8 @@ export interface DemoAuthoring extends AuthoringApi {
 	restore(text: string | undefined): void;
 	/** Sets what the history records for the change a method made; set by the demo backend. */
 	onEdit: (label: string, before: string) => void;
+	/** Says the staged files changed (a copy ended, files were removed), as the backend's `files` change event does. */
+	onFiles: (label: string) => void;
 }
 
 export function demoAuthoring(options: DemoAuthoringOptions): DemoAuthoring {
@@ -273,6 +275,7 @@ export function demoAuthoring(options: DemoAuthoringOptions): DemoAuthoring {
 
 	const self: DemoAuthoring = {
 		onEdit: () => undefined,
+		onFiles: () => undefined,
 		list: () => components,
 		snapshot: () => JSON.stringify(components),
 		restore: (text: string | undefined) => {
@@ -310,6 +313,15 @@ export function demoAuthoring(options: DemoAuthoringOptions): DemoAuthoring {
 	};
 	const appliesTo = (c: ComponentData): TargetInfo[] =>
 		options.targets().filter((x) => c.targets.length === 0 || c.targets.includes(x.id));
+
+	/** The other targets that get the same component, which a rename of its rule reaches. */
+	const sharedWith = (c: ComponentData, target: TargetInfo): string[] => [
+		...new Set(
+			appliesTo(c)
+				.filter((x) => x.id !== target.id)
+				.map((x) => x.id),
+		),
+	];
 
 	const filled = (from: string, target: TargetInfo) => from.replaceAll('{target}', target.id);
 	const kindOf = (from: string): SourceKind =>
@@ -492,6 +504,11 @@ export function demoAuthoring(options: DemoAuthoringOptions): DemoAuthoring {
 					}),
 				};
 				ruleChange = { from_before: current.from, from_after: fromAfter, followed };
+				const shared = sharedWith(c, info);
+				if (shared.length > 0)
+					warnings.push(
+						`the rule \`${current.from}\` of component \`${c.id}\` is shared, so renaming it to \`${picked}\` also renames it for target${shared.length === 1 ? '' : 's'} ${shared.map((x) => `\`${x}\``).join(', ')}; \`split_component_for_target\` gives \`${info.id}\` a copy of its own`,
+					);
 				if (
 					info.renderer &&
 					RETRO.includes(info.renderer) &&
@@ -528,6 +545,7 @@ export function demoAuthoring(options: DemoAuthoringOptions): DemoAuthoring {
 			log: written.map((w) => w.path),
 			result,
 		});
+		self.onFiles(label);
 		return { job, rule_change: ruleChange, warnings };
 	};
 
@@ -693,6 +711,38 @@ export function demoAuthoring(options: DemoAuthoringOptions): DemoAuthoring {
 				components = components.map((c) => (c.id === id ? { ...c, id: newId } : c));
 				return report;
 			}),
+		splitComponentForTarget: async (id, target, label) =>
+			change(label, () => {
+				const original = writable(id);
+				const info = targetOf(target);
+				if (!appliesTo(original).some((x) => x.id === info.id))
+					throw invalid(`\`${id}\` does not apply to target \`${info.id}\``);
+				const rest = [
+					...new Set(
+						appliesTo(original)
+							.filter((x) => x.id !== info.id)
+							.map((x) => x.id),
+					),
+				];
+				if (rest.length === 0)
+					throw invalid(
+						`\`${id}\` applies only to target \`${info.id}\`, so there is nothing to split`,
+					);
+				const taken = (name: string) => components.some((c) => c.id === name);
+				let newId = `${id}-${info.id}`;
+				for (let n = 2; taken(newId); n++) newId = `${id}-${info.id}-${n}`;
+				const copy: ComponentData = {
+					...original,
+					id: newId,
+					name: `${original.name} (${info.id})`,
+					targets: [info.id],
+				};
+				const at = components.findIndex((c) => c.id === id);
+				components = components.flatMap((c, i) =>
+					i === at ? [{ ...original, targets: rest }, copy] : [c],
+				);
+				return viewOf(copy);
+			}),
 		removeComponent: async (id, label) =>
 			change(label, () => {
 				writable(id);
@@ -767,6 +817,10 @@ export function demoAuthoring(options: DemoAuthoringOptions): DemoAuthoring {
 								target: target.full_id,
 								pick,
 								retro: RETRO.includes(target.renderer),
+								shared_with:
+									found.kind === 'file' && !(rule.from.split('/').pop() ?? '').includes('{target}')
+										? sharedWith(c, target)
+										: [],
 							},
 						];
 					}),
@@ -793,6 +847,7 @@ export function demoAuthoring(options: DemoAuthoringOptions): DemoAuthoring {
 					removed.push(path);
 				}
 			}
+			if (removed.length > 0) self.onFiles('Removed staged files');
 			return { removed, kept };
 		},
 		refreshStaged: async (paths) => {
@@ -809,6 +864,7 @@ export function demoAuthoring(options: DemoAuthoringOptions): DemoAuthoring {
 				log: [],
 				result: { written: [], unchanged: targets, warnings: [] } satisfies StageResult,
 			});
+			self.onFiles('Refreshed staged files');
 			return { job, rule_change: null, warnings: [] };
 		},
 		grantStagedAsset: async (path) => {

@@ -1078,6 +1078,7 @@ mod tests {
 				"update_component",
 				"move_component",
 				"rename_component",
+				"split_component_for_target",
 				"remove_component",
 				"get_targets",
 				"add_target",

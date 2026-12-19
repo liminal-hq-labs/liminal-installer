@@ -20,4 +20,10 @@ source: string, target: string, pick: PickKind,
 /**
  * Whether the target is a retro one, whose file names have to be 8.3.
  */
-retro: boolean, };
+retro: boolean, 
+/**
+ * The other targets that get this rule from the same component, when a file picked under another
+ * name would rename the rule for them too (an exact source with no `{target}` in its name). Empty
+ * when the pick touches only this target. `split_component_for_target` gives this target its own copy.
+ */
+shared_with: Array<string>, };

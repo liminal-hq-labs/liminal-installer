@@ -121,6 +121,93 @@ describe('the guided step on the Overview', () => {
 	});
 });
 
+describe('a change made by an agent', () => {
+	it('refreshes the card, the checks and the status bar when the backend says files changed', async () => {
+		const m = await mountOverview();
+		expect(m.rowNames()).toEqual([DOS, WIN16]);
+		expect(m.root.textContent).toContain('2 errors');
+		// An agent stages through the backend, not through this window, so only the change event can say so.
+		const [row] = await m.api.listUnstaged();
+		await act(async () => {
+			await m.api.stageFiles(
+				row!.component,
+				row!.rule,
+				row!.target,
+				['/build/dos/FIZZ.EXE'],
+				'Agent',
+			);
+			await new Promise((resolve) => setTimeout(resolve, 50));
+		});
+		expect(m.rowNames()).toEqual([WIN16]);
+		expect(m.root.textContent).toContain('1 error');
+		expect(m.root.textContent).not.toContain('2 errors');
+	});
+
+	it('refreshes again when an agent removes what it staged', async () => {
+		const m = await mountOverview();
+		const [row] = await m.api.listUnstaged();
+		await act(async () => {
+			await m.api.stageFiles(
+				row!.component,
+				row!.rule,
+				row!.target,
+				['/build/dos/FIZZ.EXE'],
+				'Agent',
+			);
+			await new Promise((resolve) => setTimeout(resolve, 50));
+		});
+		expect(m.rowNames()).toEqual([WIN16]);
+		await act(async () => {
+			await m.api.unstageFiles(['dist/dos-x86/FIZZ.EXE'], true);
+			await new Promise((resolve) => setTimeout(resolve, 50));
+		});
+		expect(m.rowNames()).toEqual([DOS, WIN16]);
+		expect(m.root.textContent).toContain('2 errors');
+	});
+});
+
+describe('a rule several targets share', () => {
+	it('says which targets a pick reaches and splits the component for one of them', async () => {
+		const m = await mountOverview();
+		await m.api.addComponent(
+			{
+				id: 'tool',
+				name: 'Tool',
+				required: false,
+				default: true,
+				targets: [],
+				files: [{ from: 'dist/{target}/TOOL.EXE', to: '{install}/' }],
+				shortcut: [],
+				file_types: [],
+				url_schemes: [],
+				path: [],
+			},
+			'Add tool',
+		);
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 50));
+		});
+		expect(m.card()!.textContent).toContain(
+			'You can pick any file; the project’s rule is renamed to match.',
+		);
+		const shared = [...m.root.querySelectorAll('[data-testid^="guided-shared-"]')];
+		expect(shared.length).toBeGreaterThan(0);
+		expect(shared[0]!.textContent).toContain('also renames it for');
+		const before = (await m.api.getComponents()).map((c) => c.component.id);
+		expect(before).toContain('tool');
+		const split = [...m.root.querySelectorAll('button')].find(
+			(b) => b.textContent === 'Split for this target',
+		);
+		await m.click(split);
+		const after = (await m.api.getComponents()).map((c) => c.component.id);
+		const copy = after.filter((id) => id.startsWith('tool-'));
+		expect(copy.length).toBe(1);
+		expect(after.indexOf(copy[0]!)).toBe(after.indexOf('tool') + 1);
+		const tool = (await m.api.getComponents()).find((c) => c.component.id === 'tool')!;
+		expect(tool.component.targets.length).toBeGreaterThan(0);
+	});
+});
+
 describe('matching a drop to rows by name', () => {
 	const row = (
 		source: string,
@@ -135,6 +222,7 @@ describe('matching a drop to rows by name', () => {
 		target,
 		pick,
 		retro: false,
+		shared_with: [],
 	});
 	const rows = [
 		row('dist/dos-x86/FIZZ*', 'dos-x86:tui-retro'),

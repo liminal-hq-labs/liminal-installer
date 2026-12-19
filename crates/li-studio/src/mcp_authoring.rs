@@ -35,6 +35,7 @@ pub fn tools() -> Vec<Value> {
 		json!({"name": "update_component", "description": "Change the fields `patch` names (name, required, default, targets, files, shortcut, file_types, url_schemes, path); a list given empty is taken out of the file. A format-keeping edit; one undoable change. A generated component is refused.", "inputSchema": schema(json!({"id": id, "patch": {"type": "object"}, "label": label}), &["id", "patch"])}),
 		json!({"name": "move_component", "description": "Move a component to position `index` (0-based, once it is out of the list). Comments above each component move with it. One undoable change.", "inputSchema": schema(json!({"id": id, "index": index, "label": label}), &["id", "index"])}),
 		json!({"name": "rename_component", "description": "Rename a component, and the media `exclude` lists that name it, as one undoable change. Flow conditions that name it are listed and not rewritten.", "inputSchema": schema(json!({"id": id, "new_id": id, "label": label}), &["id", "new_id"])}),
+		json!({"name": "split_component_for_target", "description": "Give one target a component of its own: a copy (`<id>-<target>`, placed after the original) that applies to `target` only, with its own file rules, shortcuts and file types, while the original keeps the other targets. Use it before `stage_files` when a rule is shared by several targets and one of them needs another file name. One undoable change; returns the copy. A generated component, or one that serves only that target, is refused.", "inputSchema": schema(json!({"component": id, "target": target, "label": label}), &["component", "target"])}),
 		json!({"name": "remove_component", "description": "Remove a component and its name from every medium's `exclude`, as one undoable change. Conditions that name it are listed; staged files only it used stay in `dist/` and are listed.", "inputSchema": schema(json!({"id": id, "label": label}), &["id"])}),
 		json!({"name": "get_targets", "description": "Every target in file order: its fields, `os-arch:renderer`, the components it gets, whether its id is in the catalogue and the checks that point at it.", "inputSchema": schema(json!({}), &[])}),
 		json!({"name": "add_target", "description": "Add a target after the others: `target` has `id`, `renderer`, and optionally `theme` (the first theme that lists the renderer when left out) and `outputs`. One undoable change.", "inputSchema": schema(json!({"target": {"type": "object"}, "label": label}), &["target"])}),
@@ -147,6 +148,17 @@ pub fn call(studio: &Studio, name: &str, args: &Value) -> Option<Result<Value, S
 					Source::Mcp,
 				)?)
 			}
+			"split_component_for_target" => {
+				let (id, target) = (str_arg(args, "component")?, str_arg(args, "target")?);
+				to_value(&studio.split_component_for_target(
+					id,
+					target,
+					&label(format!(
+						"Agent: split component `{id}` for target `{target}`"
+					)),
+					Source::Mcp,
+				)?)
+			}
 			"remove_component" => {
 				let id = str_arg(args, "id")?;
 				to_value(&studio.remove_component(
@@ -248,13 +260,19 @@ pub fn call(studio: &Studio, name: &str, args: &Value) -> Option<Result<Value, S
 			"unstage_files" => to_value(&studio.unstage_files(
 				&strings(args, "paths")?,
 				args.get("force").and_then(Value::as_bool).unwrap_or(false),
+				&label("Agent: remove staged files".to_owned()),
+				Source::Mcp,
 			)?),
 			"refresh_staged" => {
 				let paths: Option<Vec<String>> = match args.get("paths") {
 					Some(p) if !p.is_null() => Some(parse(p, "paths")?),
 					_ => None,
 				};
-				let started = studio.refresh_staged(paths.as_deref())?;
+				let started = studio.refresh_staged(
+					paths.as_deref(),
+					&label("Agent: refresh staged files".to_owned()),
+					Source::Mcp,
+				)?;
 				if args.get("wait").and_then(Value::as_bool).unwrap_or(true) {
 					let done = wait_for(studio, &started.job, 120)?;
 					Ok(json!({"started": to_value(&started)?, "job": to_value(&done)?}))

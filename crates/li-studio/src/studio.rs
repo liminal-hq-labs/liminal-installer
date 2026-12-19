@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use li_model::{Flow, Layout, Node};
 use serde::Serialize;
@@ -22,8 +22,9 @@ use crate::resolve::{merge_patch, node_at_mut, resolve_for_renderer};
 #[derive(Debug, Clone, PartialEq, Serialize, ts_rs::TS)]
 #[ts(export)]
 pub struct ChangeEvent {
-	/// `open`, `edit`, `undo` or `redo`.
-	#[ts(type = "'open' | 'edit' | 'undo' | 'redo'")]
+	/// `open`, `edit`, `undo` or `redo`; `files` when the staged files changed (a copy ended or files were
+	/// removed) and no document did, so the checks, the unstaged list and the components read again.
+	#[ts(type = "'open' | 'edit' | 'undo' | 'redo' | 'files'")]
 	pub kind: &'static str,
 	/// The first document changed.
 	pub doc: Option<DocKey>,
@@ -42,7 +43,13 @@ pub struct ChangeEvent {
 	pub preview_rerun: Option<String>,
 }
 
-type Listener = Box<dyn Fn(&ChangeEvent) + Send + Sync>;
+fn send_to(listeners: &Mutex<Vec<Listener>>, event: &ChangeEvent) {
+	for l in listeners.lock().expect("listeners").iter() {
+		l(event);
+	}
+}
+
+type Listener = Arc<dyn Fn(&ChangeEvent) + Send + Sync>;
 
 struct Inner {
 	project: Option<Project>,
@@ -56,7 +63,7 @@ pub struct Studio {
 	pub(crate) sessions: Mutex<crate::tui::Sessions>,
 	pub(crate) renders: crate::realrender::Renders,
 	pub(crate) builds: std::sync::Arc<crate::build_jobs::Builds>,
-	listeners: Mutex<Vec<Listener>>,
+	listeners: Arc<Mutex<Vec<Listener>>>,
 	/// A folder of the person's own templates, listed after the bundled ones.
 	pub(crate) templates_dir: Mutex<Option<std::path::PathBuf>>,
 	/// Staged-file jobs and where staged files came from (WP-STU-20).
@@ -154,7 +161,7 @@ impl Studio {
 			sessions: Mutex::new(crate::tui::Sessions::default()),
 			renders: crate::realrender::Renders::default(),
 			builds: Default::default(),
-			listeners: Mutex::new(Vec::new()),
+			listeners: Arc::default(),
 			templates_dir: Mutex::new(None),
 			staging: crate::staging::StagingState::default(),
 			live: Default::default(),
@@ -163,7 +170,7 @@ impl Studio {
 
 	/// Registers a callback for every change; the Tauri shell forwards these to the UI.
 	pub fn on_change(&self, f: impl Fn(&ChangeEvent) + Send + Sync + 'static) {
-		self.listeners.lock().expect("listeners").push(Box::new(f));
+		self.listeners.lock().expect("listeners").push(Arc::new(f));
 	}
 
 	fn emit(&self, mut event: ChangeEvent) {
@@ -174,8 +181,36 @@ impl Studio {
 		} else {
 			self.live.changed()
 		};
-		for l in self.listeners.lock().expect("listeners").iter() {
-			l(&event);
+		send_to(&self.listeners, &event);
+	}
+
+	/// Tells every listener the staged files changed (D187). It names no document and asks for no rerun
+	/// of the preview, so a copy that ends on a job can say so without the Studio itself.
+	pub(crate) fn files_notifier(
+		&self,
+		label: &str,
+		source: Source,
+	) -> impl Fn() + Send + Sync + 'static {
+		let listeners = Arc::clone(&self.listeners);
+		let (can_undo, can_redo) = {
+			let inner = self.inner.lock().expect("studio");
+			(inner.history.can_undo(), inner.history.can_redo())
+		};
+		let label = label.to_owned();
+		move || {
+			send_to(
+				&listeners,
+				&ChangeEvent {
+					kind: "files",
+					doc: None,
+					docs: Vec::new(),
+					label: label.clone(),
+					source,
+					can_undo,
+					can_redo,
+					preview_rerun: None,
+				},
+			)
 		}
 	}
 

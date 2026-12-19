@@ -1888,6 +1888,11 @@ export const enMessages = {
 	'components.files.remove': 'Remove {what}',
 	'components.files.add': 'Add a file rule',
 	'components.files.drop': 'or drop files here',
+	// translator: Under the Files heading when the component also serves other targets. {targets} lists their ids.
+	'components.files.shared':
+		'This component also serves {targets}, so renaming a rule here renames it for them too.',
+	// translator: A button that gives one target a component of its own. {target} is a target id.
+	'components.files.split': 'Split for {target}',
 	// translator: Names the drop zone of one file rule. {rule} is the rule's source.
 	'components.files.dropFor': 'Drop files for {rule}',
 	'components.shortcuts.title': 'Shortcuts',
@@ -2007,6 +2012,15 @@ export const enMessages = {
 	'guided.title': 'Point these at your files',
 	'guided.help':
 		'Each line is a file the installer needs and cannot find yet. Choose it, or drop the files anywhere on this card and they are matched by name.',
+	// translator: Under the guided card's heading. Says a picked file need not have the placeholder's name.
+	'guided.pickAny': 'You can pick any file; the project’s rule is renamed to match.',
+	// translator: Under a row of the guided card whose rule other targets share. {targets} lists the other targets' ids.
+	'guided.shared':
+		'Several targets share this rule, so a file with another name also renames it for {targets}.',
+	// translator: A button on a guided row that gives its target a component of its own.
+	'guided.split': 'Split for this target',
+	// translator: Names the split button for a screen reader. {component} is a component's name; {target} a target id.
+	'guided.splitFor': 'Split {component} for {target}',
 	// translator: One row of the guided card. {component} is a component's name; {target} is a target id; {source} is the file or folder the rule needs.
 	'guided.needs': '{component} for {target} needs {source}.',
 	// translator: Names the card's drop area for a screen reader.
@@ -2034,6 +2048,7 @@ export const enMessages = {
 	'history.componentAdd': 'Add component {name}',
 	'history.componentName': 'Rename component {name}',
 	'history.componentRename': 'Change the id of component {id} to {new}',
+	'history.componentSplit': 'Split component {name} for {target}',
 	'history.componentRemove': 'Remove component {name}',
 	'history.componentMove': 'Move component {name}',
 	'history.componentRequired': 'Change whether {name} is required',

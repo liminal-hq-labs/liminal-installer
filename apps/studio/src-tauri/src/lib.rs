@@ -790,6 +790,18 @@ fn rename_component(
 }
 
 #[tauri::command]
+fn split_component_for_target(
+	state: State<AppState>,
+	component: String,
+	target: String,
+	label: String,
+) -> Res<li_studio::components_edit::ComponentView> {
+	state
+		.studio
+		.split_component_for_target(&component, &target, &label, Source::Ui)
+}
+
+#[tauri::command]
 fn remove_component(
 	state: State<AppState>,
 	id: String,
@@ -939,7 +951,12 @@ fn unstage_files(
 	paths: Vec<String>,
 	force: Option<bool>,
 ) -> Res<li_studio::staging::UnstageResult> {
-	state.studio.unstage_files(&paths, force.unwrap_or(false))
+	state.studio.unstage_files(
+		&paths,
+		force.unwrap_or(false),
+		"Removed staged files",
+		Source::Ui,
+	)
 }
 
 #[tauri::command]
@@ -947,7 +964,9 @@ fn refresh_staged(
 	state: State<AppState>,
 	paths: Option<Vec<String>>,
 ) -> Res<li_studio::staging::StageStarted> {
-	state.studio.refresh_staged(paths.as_deref())
+	state
+		.studio
+		.refresh_staged(paths.as_deref(), "Refreshed staged files", Source::Ui)
 }
 
 /// Lets the web view load one staged file through the asset protocol, and no other: a thumbnail of
@@ -1125,6 +1144,7 @@ pub fn run() {
 			update_component,
 			move_component,
 			rename_component,
+			split_component_for_target,
 			remove_component,
 			get_targets,
 			add_target,

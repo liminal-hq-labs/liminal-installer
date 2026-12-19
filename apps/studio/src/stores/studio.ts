@@ -466,6 +466,7 @@ export function createStudio(options: StudioOptions): Studio {
 		await installTree.refresh();
 		await themes.refresh();
 		await components.refresh();
+		await targets.refresh();
 		if (!summary.targets.some((x) => x.full_id === pv().previewTarget))
 			preview.setState({ previewTarget: defaultTarget(summary.targets.map((x) => x.full_id)) });
 		const current = await api.getPreview();
