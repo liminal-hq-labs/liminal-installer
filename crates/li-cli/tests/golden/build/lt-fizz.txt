@@ -59,11 +59,11 @@ warning: flow `update` is not used by the Windows runtime, which runs `install` 
 floppy-1440: <tmp>/out/lt-fizz-1.2.3-windows-x86-1440.img
 zip: <tmp>/out/lt-fizz-1.2.3-windows-x86.zip
 -- files
-857277156fce0ba3b74a5550b8e6ecb81ba915757aabda87c6a7d890b42cc9c5    1474560  lt-fizz-1.2.3-windows-x86-1440.img
-eced4a3abb098481a6115d8875256baa3fdcd4ee4545820e287ad1f990ecbee9     143199  lt-fizz-1.2.3-windows-x86.zip
+b73d1dfe933d4db4fee38ab14e36e50c73da925edca66d71c6f712cc78b7f689    1474560  lt-fizz-1.2.3-windows-x86-1440.img
+ba433d034db52611814188e756feab444d73ec042a926936671a5bc8b28d4ac1     143199  lt-fizz-1.2.3-windows-x86.zip
 0c8472425f7c8f6dc3836719bce5b90993c0cdc8180ba55c6584a16832175f06        252  win32/README.TXT
 dc5bb8fd81a2edb07d89a32a7ccb759bada5d7efa85e2594401000d5363483fe     140000  win32/SETUP.EXE
-28b61fad09c0cfc2e3c695c086d5219f53bf44a50a52400622fb42e67ff9ce5f       2641  win32/SETUP.LPK
+08b4cbbe5cc0f63eedb33f32f5f451e471ec1bffea91d9fdaa324c20af2fdbb6       2641  win32/SETUP.LPK
 == build windows-x86_64:win32-classic (exit 0)
 setup-exe: `setup-exe` is not available yet; skipped
 msix: <tmp>/out/AppxManifest.xml (wrote the manifest; package and sign with `makeappx` and `signtool`)
