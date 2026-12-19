@@ -34,4 +34,6 @@ for exe in SETUP; do
 done
 python3 tools/ne_check.py "$out/SETUP.EXE"
 python3 tools/ne_dump.py "$out/SETUP.EXE" | grep -E '^segment ' || true
+# The two placeholder icons are what `li-stamp` overwrites: stamp the built file the way `liminst build` does and read them back.
+python3 tools/check_stamp.py "$out/SETUP.EXE"
 echo "check: SETUP.EXE builds as an NE executable and every segment decodes"
