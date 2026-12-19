@@ -68,11 +68,43 @@ const routeTree = rootRoute.addChildren([
 	}),
 ]);
 
-export function createStudioRouter() {
-	return createRouter({
+/** The narrow part of `Storage` that remembers the screen. */
+export interface ScreenStorage {
+	getItem(key: string): string | null;
+	setItem(key: string, value: string): void;
+}
+
+const SCREEN_KEY = 'liminal-installer-studio.screen';
+
+/** The screen last on show, or the Overview when none is kept or the kept path is not a screen. */
+function savedPath(storage: ScreenStorage | undefined): string {
+	try {
+		const kept = storage?.getItem(SCREEN_KEY);
+		if (kept && Object.values(SCREEN_PATHS).includes(kept)) return kept;
+	} catch {
+		// Blocked storage means the Overview.
+	}
+	return SCREEN_PATHS.project;
+}
+
+/**
+ * The router over an in-memory history. With a `storage`, the screen on show is kept there and the next router starts on
+ * it, so a reload (F5, or a hot reload while developing) comes back to the screen it left.
+ */
+export function createStudioRouter(storage?: ScreenStorage) {
+	const router = createRouter({
 		routeTree,
-		history: createMemoryHistory({ initialEntries: [SCREEN_PATHS.project] }),
+		history: createMemoryHistory({ initialEntries: [savedPath(storage)] }),
 	});
+	if (storage)
+		router.subscribe('onResolved', () => {
+			try {
+				storage.setItem(SCREEN_KEY, router.state.location.pathname);
+			} catch {
+				// Storage can be blocked; the screen is then not kept.
+			}
+		});
+	return router;
 }
 
 export type StudioRouter = ReturnType<typeof createStudioRouter>;

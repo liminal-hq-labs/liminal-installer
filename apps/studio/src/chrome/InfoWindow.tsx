@@ -22,6 +22,7 @@ import {
 } from './dialogWindow';
 import type { Host } from '../lib/host';
 import { PageDialog } from './DialogPages';
+import { pageFrom } from '../preferences/openPreferences';
 import { PreferencesScreen } from '../preferences/PreferencesScreen';
 import { inTauri } from './windowControls';
 import { chromeLabels } from '../i18n/chromeLabels';
@@ -83,7 +84,11 @@ function InfoWindow({ spec, id, store, host, controls }: InfoWindowProps) {
 				/>
 				{spec.kind === 'preferences' ? (
 					<div className={`${styles.appHost} ${styles.prefsHost}`}>
-						<PreferencesScreen port={store.port} host={host} />
+						<PreferencesScreen
+							port={store.port}
+							host={host}
+							{...(spec.page ? { initialId: spec.page } : {})}
+						/>
 					</div>
 				) : spec.kind === 'shortcuts' || spec.kind === 'agent' || spec.kind === 'new-project' ? (
 					<div className={styles.dlgBody}>
@@ -134,7 +139,11 @@ export function mountInfoWindow(
 	const spec =
 		decodeSpec(search) ??
 		(kind === 'preferences'
-			? ({ kind: 'preferences', title: t('dialog.preferences') } as DialogSpec)
+			? ({
+					kind: 'preferences',
+					title: t('dialog.preferences'),
+					...(pageFrom(params.get('page')) ? { page: params.get('page') } : {}),
+				} as DialogSpec)
 			: kind === 'shortcuts'
 				? ({ kind: 'shortcuts', title: t('dialog.shortcuts') } as DialogSpec)
 				: kind === 'agent'

@@ -22,6 +22,7 @@ export function ParamField({
 	problem,
 	autoFocus,
 	placeholder,
+	required,
 	onChange,
 	onBlur,
 	onBrowse,
@@ -32,6 +33,8 @@ export function ParamField({
 	problem?: string | undefined;
 	autoFocus?: boolean;
 	placeholder?: string;
+	/** The person must give a value: the template has no default for it. */
+	required?: boolean;
 	onChange(value: TemplateValue): void;
 	onBlur(): void;
 	/** Asks for a file; without it a path is typed only. */
@@ -127,11 +130,19 @@ export function ParamField({
 			onBlur={onBlur}
 			aria-describedby={described}
 			aria-invalid={problem ? true : undefined}
+			aria-required={required ? true : undefined}
 		/>
 	);
 	return (
 		<div className={ui.field}>
-			<label htmlFor={inputId}>{label}</label>
+			<span className={styles.labelRow}>
+				<label htmlFor={inputId}>{label}</label>
+				{required ? (
+					<span className={cx(text.dim, text.small)} aria-hidden="true">
+						{t('newProject.required')}
+					</span>
+				) : null}
+			</span>
 			{param.kind === 'path' && onBrowse ? (
 				<span className={styles.row}>
 					{input}

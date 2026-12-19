@@ -186,6 +186,12 @@
 	gap: 12px;
 	align-items: center;
 }
+.emptyActions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px;
+}
 .shell {
 	zoom: var(--text-scale, 1);
 }

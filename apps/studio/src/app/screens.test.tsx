@@ -219,7 +219,7 @@ describe('the router', () => {
 		await act(async () => {
 			await startApp(root, chrome, { header: false, api: f.api });
 		});
-		expect(root.querySelector('main h1')?.textContent).toBe('Open a project');
+		expect(root.querySelector('main h1')?.textContent).toBe('Open or start a project');
 	});
 });
 

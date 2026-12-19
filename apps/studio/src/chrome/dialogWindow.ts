@@ -53,6 +53,8 @@ export interface DialogSpec {
 	detail?: string;
 	/** The buttons of a confirmation, in order. The last one is the safe choice. */
 	buttons?: DialogButton[];
+	/** For Preferences: the page to open at, one of its section ids. */
+	page?: string;
 }
 
 /** The id of the button chosen, or null when the dialog was closed without choosing. */
@@ -195,9 +197,20 @@ export function inPageDialogBackend(
  * Opens a window of its own that does not wait for an answer and does not hold up the dialogs that follow
  * (Preferences, Keyboard shortcuts, Connect an agent), or brings it forward when it is open.
  */
-export async function openChildWindow(kind: 'preferences' | 'shortcuts' | 'agent'): Promise<void> {
+export async function openChildWindow(
+	kind: 'preferences' | 'shortcuts' | 'agent',
+	page?: string,
+): Promise<void> {
 	const { invoke } = await import('@tauri-apps/api/core');
-	await invoke('open_window', { kind });
+	await invoke('open_window', {
+		kind,
+		...(page ? { query: `page=${encodeURIComponent(page)}` } : {}),
+	});
+	// A window that is already open only comes forward; it hears the page here.
+	if (page) {
+		const { emit } = await import('@tauri-apps/api/event');
+		await emit('studio://preferences-page', page);
+	}
 }
 
 /**
@@ -217,4 +230,4 @@ export async function openPreviewWindow(
 	});
 }
 
-export const openPreferencesWindow = () => openChildWindow('preferences');
+export const openPreferencesWindow = (page?: string) => openChildWindow('preferences', page);

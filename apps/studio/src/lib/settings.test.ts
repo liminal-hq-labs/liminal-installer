@@ -159,6 +159,33 @@ describe('the browser port', () => {
 		});
 	});
 
+	it('writes only the fields that differ from the defaults', async () => {
+		const storage = memory();
+		const port = browserSettings(storage);
+		await port.write({ tabWidth: 2 });
+		expect(JSON.parse(storage.data.get('liminal-installer-studio.settings')!)).toEqual({
+			version: SETTINGS_VERSION,
+			tabWidth: 2,
+		});
+	});
+
+	it('takes a default from the code for a key the saved file lacks', async () => {
+		const port = browserSettings(memory(JSON.stringify({ version: 2, tabWidth: 3 })));
+		const settings = await port.read();
+		expect(settings.previewAutoRun).toBe(true);
+		expect(settings.publisher).toBe('');
+		expect(settings.tabWidth).toBe(3);
+	});
+
+	it('does not let a version 1 file pin the old dry run default, and keeps a later choice', async () => {
+		const old = JSON.stringify({ version: 1, previewAutoRun: false, tabWidth: 2 });
+		const settings = normalizeSettings(JSON.parse(old));
+		expect(settings.previewAutoRun).toBe(true);
+		expect(settings.tabWidth).toBe(2);
+		expect(settings.version).toBe(SETTINGS_VERSION);
+		expect(normalizeSettings({ version: 2, previewAutoRun: false }).previewAutoRun).toBe(false);
+	});
+
 	it('resets to the defaults', async () => {
 		const port = browserSettings(memory());
 		await port.write({ tabWidth: 2 });

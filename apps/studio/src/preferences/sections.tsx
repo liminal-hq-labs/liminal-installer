@@ -13,6 +13,7 @@ import {
 	GeneralPage,
 	PreviewPage,
 	ProjectsPage,
+	RuntimesPage,
 	type PageProps,
 } from './pages';
 
@@ -23,6 +24,7 @@ export const SECTION_IDS = [
 	'preview',
 	'agents',
 	'projects',
+	'runtimes',
 	'advanced',
 ] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
@@ -34,6 +36,7 @@ export const SECTION_LABELS: Record<SectionId, MessageId> = {
 	preview: 'prefs.section.preview',
 	agents: 'prefs.section.agents',
 	projects: 'prefs.section.projects',
+	runtimes: 'prefs.section.runtimes',
 	advanced: 'prefs.section.advanced',
 };
 
@@ -44,6 +47,7 @@ const PAGES: Record<SectionId, (props: PageProps) => React.JSX.Element> = {
 	preview: PreviewPage,
 	agents: AgentsPage,
 	projects: ProjectsPage,
+	runtimes: RuntimesPage,
 	advanced: AdvancedPage,
 };
 

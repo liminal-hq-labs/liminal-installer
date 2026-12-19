@@ -6,7 +6,7 @@
 import { invokeCommand } from './api';
 
 /** The file format version this build writes. Matches `VERSION` in `src-tauri/src/settings.rs`. */
-export const SETTINGS_VERSION = 1;
+export const SETTINGS_VERSION = 2;
 
 export const THEMES = ['afterglow', 'afterglow-dark', 'afterglow-light', 'system'] as const;
 export type ThemeId = (typeof THEMES)[number];
@@ -38,6 +38,8 @@ export interface Settings {
 	/** Newest first, at most `recentLimit` long. */
 	recentProjects: string[];
 	lastProject: string | null;
+	/** The publisher a new project starts with; empty asks each time. */
+	publisher: string;
 
 	// Appearance
 	theme: ThemeId;
@@ -96,6 +98,7 @@ export const defaultSettings: Settings = {
 	recentLimit: 10,
 	recentProjects: [],
 	lastProject: null,
+	publisher: '',
 	theme: 'afterglow',
 	density: 'comfortable',
 	reduceMotion: 'system',
@@ -146,6 +149,7 @@ const CHECKS: { [K in Exclude<SettingKey, 'version'>]: [(v: unknown) => boolean,
 		'a recent project has no path',
 	],
 	lastProject: [(v) => v === null || (text(v) && v !== ''), 'the last project is not a valid path'],
+	publisher: [text, 'not a valid publisher'],
 	theme: [oneOf(THEMES), 'unknown theme'],
 	density: [oneOf(DENSITIES), 'unknown density'],
 	reduceMotion: [oneOf(MOTIONS), 'unknown motion setting'],
@@ -207,6 +211,32 @@ export function pushRecent(list: readonly string[], path: string, limit: number)
 }
 
 /**
+ * A saved file brought up to this build's version. Version 1 wrote every field, chosen or not, and the dry run followed
+ * edits off then (on from D166), so a `previewAutoRun` of `false` in such a file is an old default and is dropped.
+ */
+function migrateStored(stored: Record<string, unknown>): Record<string, unknown> {
+	const version = isInt(stored.version) ? stored.version : 0;
+	if (version >= 2 || stored.previewAutoRun !== false) return stored;
+	const rest = { ...stored };
+	delete rest.previewAutoRun;
+	return rest;
+}
+
+/**
+ * The settings as a file holds them: only the fields that differ from the defaults, so a default that changes in a later
+ * build reaches everyone who never chose a value.
+ */
+export function chosenSettings(settings: Settings): Partial<Settings> {
+	return Object.fromEntries(
+		Object.entries(settings).filter(
+			([key, value]) =>
+				key === 'version' ||
+				JSON.stringify(value) !== JSON.stringify(defaultSettings[key as SettingKey]),
+		),
+	) as Partial<Settings>;
+}
+
+/**
  * The settings in `value`, with the default for every field that is missing or invalid and the other fields kept.
  * An older file with no version is migrated: the first file held only `menuBar` and `theme`, which keep their meaning.
  */
@@ -216,8 +246,10 @@ export function normalizeSettings(value: unknown): Settings {
 		unknown
 	>;
 	let settings = { ...defaultSettings };
+	const stored = migrateStored(v);
 	for (const key of Object.keys(CHECKS) as Exclude<SettingKey, 'version'>[]) {
-		if (key in v && CHECKS[key][0](v[key])) settings = { ...settings, [key]: v[key] };
+		if (key in stored && CHECKS[key][0](stored[key]))
+			settings = { ...settings, [key]: stored[key] };
 	}
 	settings.recentProjects = normalizeRecent(settings.recentProjects, settings.recentLimit);
 	settings.version = isInt(v.version) ? Math.max(v.version, SETTINGS_VERSION) : SETTINGS_VERSION;
@@ -291,7 +323,7 @@ export function browserSettings(storage: KeyValueStore | undefined): SettingsPor
 	const keep = (next: Settings) => {
 		current = next;
 		try {
-			storage?.setItem(KEY, JSON.stringify({ ...extra, ...next }));
+			storage?.setItem(KEY, JSON.stringify({ ...extra, ...chosenSettings(next) }));
 		} catch {
 			// Storage can be blocked or full; the choice then lasts until the page closes.
 		}

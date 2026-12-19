@@ -12,7 +12,7 @@ import { createApi, errorMessage, type Api } from '../lib/api';
 import type { Scheme } from '@liminal-hq/installer-renderer';
 import type { TerminalView } from '../preview/TerminalPreview';
 import { createStudio, type App } from '../stores/studio';
-import { createStudioRouter, routerNavigator } from './router';
+import { createStudioRouter, routerNavigator, type ScreenStorage } from './router';
 import { ShellOptionsContext } from './ShellOptions';
 import { StudioProvider } from './StudioContext';
 import text from '../ui/text.module.css';
@@ -22,6 +22,10 @@ export type { App };
 export interface StartOptions {
 	/** The page draws its own header: a browser tab, where there is no title bar. */
 	header: boolean;
+	/** Opens the New project window, for the empty page's button. */
+	newProject?: () => void;
+	/** Keeps the screen on show across a page reload: a window's session storage. */
+	screenStorage?: ScreenStorage;
 	/** The backend to use instead of the desktop shell or the demo. For tests. */
 	api?: Api;
 	/** Settles unsaved script edits before they would be lost: true to go on. */
@@ -60,7 +64,7 @@ export async function startApp(
 			discard: () => undefined,
 		};
 	}
-	const router = createStudioRouter();
+	const router = createStudioRouter(options.screenStorage);
 	const studio = createStudio({
 		api,
 		chrome,
@@ -71,7 +75,12 @@ export async function startApp(
 	});
 	reactRoot.render(
 		<StrictMode>
-			<ShellOptionsContext.Provider value={{ header: options.header }}>
+			<ShellOptionsContext.Provider
+				value={{
+					header: options.header,
+					...(options.newProject ? { newProject: options.newProject } : {}),
+				}}
+			>
 				<StudioProvider value={studio}>
 					<RouterProvider router={router} />
 				</StudioProvider>
@@ -80,5 +89,8 @@ export async function startApp(
 	);
 	await router.load();
 	await studio.start();
+	// A reload that came back to a screen loads what that screen needs, as arriving at it would.
+	const kept = studio.nav.current();
+	if (kept !== 'project' && studio.project.getState().summary) studio.go(kept);
 	return studio.app();
 }

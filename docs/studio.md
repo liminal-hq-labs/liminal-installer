@@ -294,3 +294,11 @@ The window surface (`chromeSurface`) never scrolls: title bar, content and statu
 - **Dialogs.** The content of a child window scrolls (`dlgScroll`); the buttons (`dlgActions`, with `--lis-space-*` padding) stay on screen. New project keeps its form's buttons outside the scrolling part.
 - **Components** fills the content area: the list column scrolls on its own with its toolbar fixed above it, and the editor scrolls on its own; the page scrolls only when the staged files below need the room.
 - **Check.** `scripts/check-overflow.mjs` (header says how to run it, with Playwright) visits every screen and child window, scrolls `main` to the bottom, scrolls every element into view and presses Tab 60 times, and fails if the title bar moves, the surface scrolls or the surface holds more than it shows. `ui/overflowGuard.test.ts` guards the CSS rules.
+
+## First run and settings
+
+- **The empty page** offers Open project and New project side by side. New project is the command behind File > New project (`ShellOptions.newProject`), not a second copy of it (D186).
+- **New project** says why Create project is off, beside the button and tied to it with `aria-describedby`: the fields named are the ones the backend's check reports, and a field with no template default is marked required. Placeholders read "For example, …". The product folder that will be made is its own line, and the files' folder (`installer`) is the line after. Preferences > General has a Publisher that starts the form's field (D183).
+- **Settings.** The file holds only the fields that differ from the defaults, so a default that changes in a later build reaches everyone who never chose a value (D182). A version 1 file's `previewAutoRun: false` is treated as the old default and dropped on its first save.
+- **Runtimes** is a Preferences page of its own. `openPreferences(page)` in `preferences/openPreferences.ts` opens Preferences at a page (a new window with `?page=`, or an `studio://preferences-page` event for one already open). The Build panel's and Real render's missing-runtime messages are meant to call `openPreferences('runtimes')` (D184).
+- **Reload and scroll.** The screen on show is kept in session storage and restored on start; `main` scrolls to its top when the screen changes (D185).

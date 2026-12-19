@@ -102,6 +102,56 @@ describe('New project', () => {
 	};
 	const ready = () => waitFor(() => expect(createButton().disabled).toBe(false));
 
+	it('says why Create project is off, names the fields the backend wants, and marks them required', async () => {
+		await open(fakeTemplates().api);
+		fill('Name', 'Fizz Level');
+		const why = await screen.findByTestId('why-off');
+		await waitFor(() => expect(why.textContent).toBe('To create the project, fill in: Publisher.'));
+		expect(createButton().disabled).toBe(true);
+		expect(createButton().getAttribute('aria-describedby')).toBe(why.id);
+		expect(screen.getByLabelText('Publisher').getAttribute('aria-required')).toBe('true');
+		expect(screen.getByLabelText('Name').getAttribute('aria-required')).toBe('true');
+		fill('Publisher', 'Liminal HQ');
+		await ready();
+		expect(screen.queryByTestId('why-off')).toBeNull();
+		expect(createButton().getAttribute('aria-describedby')).toBeNull();
+	});
+
+	it('names the folder it will create on its own line, and gives the examples as examples', async () => {
+		await open(fakeTemplates().api);
+		expect(screen.getByLabelText('Name').getAttribute('placeholder')).toBe(
+			'For example, Fizz Level',
+		);
+		expect(screen.getByLabelText('Publisher').getAttribute('placeholder')).toBe(
+			'For example, Liminal HQ',
+		);
+		fill('Name', 'Fizz Level');
+		const folder = await screen.findByText('/home/me/projects/fizz-level');
+		expect(folder.tagName).toBe('CODE');
+		expect(folder.parentElement!.tagName).toBe('P');
+		expect(document.body.textContent).toContain(
+			'The project’s files go in its installer folder, /home/me/projects/fizz-level/installer.',
+		);
+	});
+
+	it('starts the publisher from Preferences, and the person can still clear it', async () => {
+		const { api, applied } = fakeTemplates();
+		render(
+			<NewProjectBody
+				host={testHost({ templates: api })}
+				settings={{ ...settings, publisher: 'Liminal HQ' }}
+				onAnswer={vi.fn()}
+			/>,
+		);
+		await screen.findAllByRole('option');
+		expect((screen.getByLabelText('Publisher') as HTMLInputElement).value).toBe('Liminal HQ');
+		fill('Name', 'Fizz Level');
+		await ready();
+		fill('Publisher', '');
+		await waitFor(() => expect(createButton().disabled).toBe(true));
+		expect(applied).toHaveLength(0);
+	});
+
 	it('lists the project templates in the gallery order, each as a card with its name, renderers and targets', async () => {
 		await open(fakeTemplates().api);
 		expect(cards().map((c) => c.getAttribute('data-template'))).toEqual([

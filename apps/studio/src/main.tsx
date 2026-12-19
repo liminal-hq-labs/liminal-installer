@@ -23,6 +23,7 @@ import { mountPreviewWindow } from './preview/PreviewWindow';
 import { actionForEvent, isActionId, isNativeReloadKey, recentPath } from './chrome/menuModel';
 import { createWindowControls, inTauri } from './chrome/windowControls';
 import { applyAppearance, defaultSystem, followSystem } from './lib/appearance';
+import { setPreferencesOpener } from './preferences/openPreferences';
 import { loadLocale } from './i18n/loadCatalogue';
 import { t } from './i18n/messages';
 import { createHost } from './lib/host';
@@ -32,6 +33,15 @@ import { initLogger } from './services/logger';
 const storage = () => {
 	try {
 		return window.localStorage;
+	} catch {
+		return undefined;
+	}
+};
+
+/** The window's session storage, which a page reload keeps; where the screen on show is remembered. */
+const sessionStore = () => {
+	try {
+		return window.sessionStorage;
 	} catch {
 		return undefined;
 	}
@@ -115,10 +125,13 @@ async function boot(): Promise<void> {
 	const openInfoWindow = async (
 		kind: 'preferences' | 'shortcuts' | 'agent',
 		title: string,
+		page?: string,
 	): Promise<void> => {
-		if (inTauri()) await openChildWindow(kind);
-		else await dialogs.open({ kind, title }).result;
+		if (inTauri()) await openChildWindow(kind, page);
+		else await dialogs.open({ kind, title, ...(page ? { page } : {}) }).result;
 	};
+	// Any screen can send a person to a page of Preferences.
+	setPreferencesOpener((page) => openInfoWindow('preferences', t('dialog.preferences'), page));
 
 	/** The chrome owns the actions about itself; the app runs the rest. */
 	const perform = (id: string): void => {
@@ -168,6 +181,8 @@ async function boot(): Promise<void> {
 	app = await startApp(appHost, store, {
 		header: !chrome,
 		settleUnsaved,
+		newProject: () => perform('file.new'),
+		...(sessionStore() ? { screenStorage: sessionStore()! } : {}),
 		confirm: (spec) => dialogs.open(spec).result,
 		...(inTauri() ? { openPreviewWindow } : {}),
 	});
