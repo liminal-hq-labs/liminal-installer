@@ -3,7 +3,7 @@
 # (c) Copyright 2026 Liminal HQ, Scott Morris
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 #
-# Checked by hand against the Win32 reference's "Windows 95" column. GetSystemDirectoryA and GetWindowsDirectoryA were also read from the export table of Windows 95 OSR2's KERNEL32.DLL. No wide-character (...W) entry points.
+# Checked by hand against the Win32 reference's "Windows 95" column. GetSystemDirectoryA, GetWindowsDirectoryA, GetLocalTime (the install date, ordinal 343) and LoadIconA (the window's icon from the stamped resources, USER32 ordinal 363) were also read from the export tables of Windows 95 OSR2's KERNEL32.DLL and USER32.DLL (4.00.950 C). No wide-character (...W) entry points.
 advapi32.dll!RegCloseKey
 advapi32.dll!RegCreateKeyExA
 advapi32.dll!RegDeleteKeyA
@@ -38,6 +38,7 @@ kernel32.dll!GetEnvironmentVariableA
 kernel32.dll!GetFileAttributesA
 kernel32.dll!GetExitCodeProcess
 kernel32.dll!GetFileSize
+kernel32.dll!GetLocalTime
 kernel32.dll!GetLastError
 kernel32.dll!GetModuleFileNameA
 kernel32.dll!GetModuleHandleA
@@ -96,6 +97,7 @@ user32.dll!IsDialogMessageA
 user32.dll!IsWindowEnabled
 user32.dll!KillTimer
 user32.dll!LoadCursorA
+user32.dll!LoadIconA
 user32.dll!MessageBoxA
 user32.dll!PeekMessageA
 user32.dll!RegisterClassA

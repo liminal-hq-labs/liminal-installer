@@ -10,6 +10,7 @@
 # BM_CLICK on buttons, text into the edit controls) and /DUMP (the page text read back from the controls), and the dump is compared with the
 # host test's golden pages (crates/li-retro-build/tests/golden/win32). With --shots, /SHOT saves a bitmap of every page as a PNG in DIR.
 # A run ticks Lt. Fizz's screen saver over a seeded file in the Windows folder (backup, receipt, restore on uninstall).
+# One run installs a copy of Planboard with a readme and links, and checks the window's caption, Add/Remove Programs' typed values and the two new Start menu shortcuts.
 # The last run installs examples/startup-helper (a Startup shortcut, a shortcut's command line, a program run before the uninstall), holds one of its
 # files open from another process, uninstalls, and checks that the program ran first and the locked file is left for the next restart.
 # Needs wine, xvfb-run and python3; exits 0 with a note when they are missing. WINEPREFIX defaults to a scratch directory.
@@ -28,7 +29,7 @@ export WINEPREFIX="${WINEPREFIX:-$WORK/prefix}" WINEDEBUG=-all
 unset WINEARCH
 fail() { echo "wine-e2e: FAIL: $*" >&2; exit 1; }
 # The host's pages and the controls' pages differ only in the machine's own numbers.
-norm() { sed -e 's/Program Files (x86)/Program Files/g' -e 's/^text: Space available: .*/text: Space available: N/' -e 's/Free: [0-9.]* [KMG]B/Free: N/' -e '/^file:/d' -e '/^report:/d' -e '/^geometry:/d' -e 's/\r$//' "$1"; }
+norm() { sed -e 's/Program Files (x86)/Program Files/g' -e 's/^text: Space available: .*/text: Space available: N/' -e 's/Free: [0-9.]* [KMG]B/Free: N/' -e '/^file:/d' -e '/^report:/d' -e '/^geometry:/d' -e '/^caption:/d' -e 's/\r$//' "$1"; }
 # A 32-bit program on 64-bit Windows (or Wine) writes below Wow6432Node, which /reg:32 reads.
 reg() { wine reg query "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\$1" /reg:32 "${@:2}" 2>&1 | tr -d '\r' | grep REG_ || true; }
 # The default value of a HKEY_CLASSES_ROOT key, read in both registry views (a 32-bit program's classes are redirected on 64-bit Windows).
@@ -291,11 +292,98 @@ PY
 	echo "wine-e2e: $project: the uninstall told the person: 1 file is still in use, removed the next time Windows starts"
 }
 
-# LI_WINE_ONLY=helper runs only that part (lt-fizz, planboard, screensaver, helper or side-image); the default runs all of them.
+# What the installer shows of the product: Planboard in a copy that names a readme, a home page and a support page. The window says "Planboard Setup" and, to remove,
+# "Planboard Uninstall"; Add/Remove Programs holds the icon, the size, the date and the links as typed values, and no Modify or Repair; the Start menu folder
+# holds "Uninstall Planboard" (the uninstaller's icon, group 2) and "Read me"; and the uninstall takes all of it away. With --shots, the title bar of the
+# setup window and of the uninstall window are captured from a Wine desktop, where Wine draws the caption and the window's icon.
+run_identity() {
+	local project=planboard id=hq.liminal.planboard name="Planboard"
+	local copy="$WORK/$project-identity" out="$WORK/$project-identity-out" play="$WORK/$project-identity.play"
+	rm -rf "$copy"
+	cp -r "$ROOT/examples/$project" "$copy"
+	sed -i 's|^licence   = "LICENCE.TXT"|&\nhomepage  = "https://example.org/planboard"\nsupport   = "https://example.org/planboard/help"\nreadme    = "{install}/docs/GETTING-STARTED.md"|' "$copy/installer/installer.toml"
+	"$LIMINST" build -C "$copy" -t windows-x86 --version 1.0.0 -o "$out" --win32-runtime "$HERE/dist/SETUP.EXE" > /dev/null
+	printf 'licence choose licence.accepted yes\n' > "$play"
+	win "$out/win32" SETUP.EXE /PLAY "$play" /DUMP "$WORK/identity.dump" || fail "identity: SETUP.EXE did not finish ok"
+	local pf="$WINEPREFIX/drive_c/Program Files (x86)"
+	[ -d "$pf/$name" ] || pf="$WINEPREFIX/drive_c/Program Files"
+	local dir="$pf/$name" wdir="C:\\Program Files (x86)\\$name"
+	[ -d "$WINEPREFIX/drive_c/Program Files (x86)/$name" ] || wdir="C:\\Program Files\\$name"
+	[ -f "$dir/planboard.exe" ] || fail "identity: nothing was installed in $dir"
+	grep -q '^caption: Planboard Setup$' <(tr -d '\r' < "$WORK/identity.dump") || fail "identity: the window's caption is not 'Planboard Setup'"
+	local values
+	values="$(reg "$id")"
+	[ -z "$SHOTS" ] || printf '%s\n' "$values" > "$SHOTS/identity-registry.txt"
+	local want
+	for want in "DisplayIcon *REG_SZ *.*planboard.exe,0$" "InstallDate *REG_SZ *[0-9]{8}$" "URLInfoAbout *REG_SZ *https://example.org/planboard$" \
+		"HelpLink *REG_SZ *https://example.org/planboard/help$" "Readme *REG_SZ *.*docs.GETTING-STARTED.md$" "EstimatedSize *REG_DWORD *0x[0-9a-f]+$" \
+		"NoModify *REG_DWORD *0x1$" "NoRepair *REG_DWORD *0x1$"; do
+		grep -Eq "$want" <<< "$values" || { echo "$values"; fail "identity: Add/Remove Programs has no value matching $want"; }
+	done
+	local size
+	size="$(sed -n 's/^ *EstimatedSize *REG_DWORD *0x\([0-9a-f]*\)$/\1/p' <<< "$values")"
+	[ "$((16#$size))" -ge 1 ] || fail "identity: EstimatedSize is $size"
+	echo "wine-e2e: identity: the entry has DisplayIcon, InstallDate, both links and the readme, and EstimatedSize, NoModify and NoRepair as REG_DWORD"
+	local un rd
+	un="$(find "$WINEPREFIX/drive_c/users" -name "Uninstall $name.lnk" -path "*Programs/$name/*" | head -1)"
+	rd="$(find "$WINEPREFIX/drive_c/users" -name 'Read me.lnk' -path "*Programs/$name/*" | head -1)"
+	[ -n "$un" ] && [ -n "$rd" ] || fail "identity: the Start menu folder has no 'Uninstall $name' or no 'Read me'"
+	# The icon location of a shell link: the header's IconIndex and the string data's icon path.
+	lnk_icon() { python3 -I - "$1" << 'PY'
+import struct, sys
+d = open(sys.argv[1], "rb").read()
+flags, = struct.unpack_from("<I", d, 20)
+index, = struct.unpack_from("<i", d, 56)
+at = 76
+if flags & 1:
+    at += 2 + struct.unpack_from("<H", d, at)[0]
+if flags & 2:
+    at += struct.unpack_from("<I", d, at)[0]
+unicode = bool(flags & 0x80)
+strings = {}
+for bit, name in ((4, "name"), (8, "relative"), (16, "work"), (32, "args"), (64, "icon")):
+    if flags & bit:
+        n, = struct.unpack_from("<H", d, at)
+        at += 2
+        step = 2 if unicode else 1
+        raw = d[at:at + n * step]
+        at += n * step
+        strings[name] = raw.decode("utf-16le" if unicode else "latin-1")
+print(strings.get("icon", "").replace("\0", ""), index)
+PY
+	}
+	local icon
+	icon="$(lnk_icon "$un")"
+	grep -Eqi 'UNINST\.EXE 1$' <<< "$icon" || fail "identity: the Uninstall shortcut's icon is '$icon', not UNINST.EXE and index 1"
+	echo "wine-e2e: identity: 'Uninstall $name' shows $icon"
+	[ -z "$SHOTS" ] || { printf 'Uninstall %s.lnk: icon %s\n' "$name" "$icon" > "$SHOTS/identity-shortcuts.txt"; cp "$un" "$SHOTS/identity-uninstall.lnk"; cp "$rd" "$SHOTS/identity-readme.lnk"; }
+	tr -d '\r' < "$dir/INSTALL.LIR" | grep -q "^S .*Programs.$name.Uninstall $name.lnk$" || fail "identity: the receipt has no S record for the Uninstall shortcut"
+	tr -d '\r' < "$dir/INSTALL.LIR" | grep -q "^S .*Programs.$name.Read me.lnk$" || fail "identity: the receipt has no S record for the Read me shortcut"
+	echo "wine-e2e: identity: 'Read me' and 'Uninstall $name' are in the folder and in the receipt"
+	if [ -n "$SHOTS" ] && command -v import > /dev/null; then
+		# Wine's own desktop draws the caption and the window's icon, which an unmanaged X window does not have.
+		timeout 90 xvfb-run -a -s "-screen 0 800x600x24" bash -c 'cd "$1"; wine explorer /desktop=li,800x600 "$(winepath -w "$PWD/SETUP.EXE")" > /dev/null 2>&1 & sleep 25; import -window root "$2"; wineserver -k' bash "$out/win32" "$SHOTS/identity-setup-desktop.png" || true
+	fi
+	printf '' > "$WORK/empty.play"
+	local run_uninstall='wine explorer /desktop=li,800x600 "$1\\UNINST.EXE" /U "$1" > /dev/null 2>&1 & sleep 12; import -window root "$2"; wineserver -k'
+	if [ -n "$SHOTS" ] && command -v import > /dev/null; then
+		timeout 60 xvfb-run -a -s "-screen 0 800x600x24" bash -c "$run_uninstall" bash "$wdir" "$SHOTS/identity-uninstall-desktop.png" || true
+	fi
+	win "$WORK" "$wdir\\UNINST.EXE" /U "$wdir" /PLAY "$WORK/empty.play" /DUMP "$WORK/identity.undump" || true
+	grep -q '^caption: Planboard Uninstall$' <(tr -d '\r' < "$WORK/identity.undump") || fail "identity: the uninstall window's caption is not 'Planboard Uninstall'"
+	[ ! -d "$dir" ] || fail "identity: the uninstall left the install folder"
+	[ -z "$(find "$WINEPREFIX/drive_c/users" -name '*.lnk' -path "*Programs/$name/*")" ] || fail "identity: a Start menu shortcut is still there"
+	[ -z "$(find "$WINEPREFIX/drive_c/users" -type d -name "$name" -path '*Programs*')" ] || fail "identity: the Start menu folder is still there"
+	[ -z "$(reg "$id" /v DisplayName)" ] || fail "identity: the registry entry is still there"
+	echo "wine-e2e: identity: the window says Planboard Setup and Planboard Uninstall; the uninstall removed the shortcuts, the folder and the entry"
+}
+
+# LI_WINE_ONLY=helper runs only that part (lt-fizz, planboard, screensaver, helper, side-image or identity); the default runs all of them.
 want() { [ -z "${LI_WINE_ONLY:-}" ] || [ "$LI_WINE_ONLY" = "$1" ]; }
 want lt-fizz && run_project lt-fizz hq.liminal.lt-fizz "Lieutenant Fizz — Episode One" "FIZZ.EXE INSTALL.LIR LEVELS/EP1.LVL LEVELS/EP1.PAL UNINST.DAT UNINST.EXE"
 want planboard && run_project planboard hq.liminal.planboard "Planboard" "INSTALL.LIR UNINST.DAT UNINST.EXE bin/pbcli.exe docs/GETTING-STARTED.md docs/SHORTCUTS.md planboard.exe" planboard hq.liminal.planboard.planboard
 want screensaver && run_screensaver
 want helper && run_helper
 want side-image && run_side_image
+want identity && run_identity
 echo "wine-e2e: ok"

@@ -10,7 +10,7 @@ use alloc::vec::Vec;
 use core::ptr::{null, null_mut};
 
 use li_retro::gui::Gui;
-use li_retro::platform::{Key, ProgramExit, Shell};
+use li_retro::platform::{ArpExtra, Key, ProgramExit, Shell};
 use li_retro::ui::Cells;
 use li_retro::{Error, Platform};
 
@@ -420,7 +420,7 @@ impl Shell for Win32 {
 	}
 
 	fn make_shortcut(&mut self, lnk: &str, target: &str, work_dir: &str, description: &str) -> Result<(), Error> {
-		self.make_shortcut_args(lnk, target, "", work_dir, description)
+		self.make_shortcut_args(lnk, target, "", work_dir, description, None)
 	}
 
 	fn startup_folder(&mut self) -> Option<String> {
@@ -434,9 +434,14 @@ impl Shell for Win32 {
 		args: &str,
 		work_dir: &str,
 		description: &str,
+		icon: Option<(&str, u32)>,
 	) -> Result<(), Error> {
-		shell::make_shortcut(lnk, target, args, work_dir, description)
+		shell::make_shortcut(lnk, target, args, work_dir, description, icon)
 			.map_err(|c| Error::Io(format!("cannot write the shortcut {lnk} (COM error {c:08X})")))
+	}
+
+	fn install_date(&mut self) -> String {
+		shell::local_date()
 	}
 
 	fn run_program(&mut self, program: &str, args: &str, wait_ms: u32) -> Result<ProgramExit, Error> {
@@ -539,7 +544,12 @@ impl Shell for Win32 {
 	}
 
 	fn register_uninstall(&mut self, key: &str, values: &[(&str, &str)]) -> Result<(), Error> {
-		shell::register_uninstall(key, values)
+		shell::register_uninstall(key, values, None)
+			.map_err(|c| Error::Io(format!("cannot write the uninstall entry (registry error {c})")))
+	}
+
+	fn register_uninstall_full(&mut self, key: &str, values: &[(&str, &str)], extra: &ArpExtra<'_>) -> Result<(), Error> {
+		shell::register_uninstall(key, values, Some(extra))
 			.map_err(|c| Error::Io(format!("cannot write the uninstall entry (registry error {c})")))
 	}
 

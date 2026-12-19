@@ -152,6 +152,8 @@ pub struct Wizard {
 	guard: u32,
 	step: String,
 	title: String,
+	/// The window removes the product: it has the uninstaller's icon (group 2) and says "Uninstall".
+	pub removing: bool,
 }
 
 impl Wizard {
@@ -185,6 +187,7 @@ impl Wizard {
 			guard: 0,
 			step: String::new(),
 			title: String::new(),
+			removing: false,
 		}
 	}
 
@@ -265,7 +268,9 @@ impl Wizard {
 				cls_extra: 0,
 				wnd_extra: 0,
 				instance,
-				icon: NULL,
+				// The stamped file holds the setup icon as group 1 and the uninstaller's as group 2; a
+				// file nobody stamped has none, and the window gets Windows' own.
+				icon: LoadIconA(instance, (1 + usize::from(self.removing)) as *const u8),
 				cursor: LoadCursorA(NULL, IDC_ARROW as *const u8),
 				background: (COLOR_BTNFACE + 1) as Handle,
 				menu_name: null(),
@@ -682,7 +687,9 @@ impl Wizard {
 				wh,
 				SWP_NOZORDER,
 			);
-			let caption = ansi(&format!("{} Setup", page.product));
+			let text = format!("{} {}", page.product, if self.removing { "Uninstall" } else { "Setup" });
+			self.log(&format!("caption: {text}\n"));
+			let caption = ansi(&text);
 			SetWindowTextA(self.hwnd, caption.as_ptr());
 			ShowWindow(self.hwnd, SW_SHOW);
 			InvalidateRect(self.hwnd, null(), 1);
