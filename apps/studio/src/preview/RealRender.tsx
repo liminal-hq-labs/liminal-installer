@@ -6,6 +6,7 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { t } from '../i18n/messages';
 import type { LookApi } from '../lib/api';
+import { openPreferences } from '../preferences/openPreferences';
 import { cx } from '../ui/cx';
 import text from '../ui/text.module.css';
 import ui from '../ui/ui.module.css';
@@ -164,6 +165,15 @@ export function RealRender({
 			{missing ? (
 				<p className={text.err} role="alert" data-testid="real-missing">
 					{t('real.missing', { missing: missing.missing.join(', '), hint: missing.hint })}
+					{missing.missing.some((name) => name.endsWith(' runtime')) ? (
+						<button
+							type="button"
+							className={cx(ui.btn, ui.small, styles.settingsLink)}
+							onClick={() => void openPreferences('runtimes')}
+						>
+							{t('runtime.openSettings')}
+						</button>
+					) : null}
 				</p>
 			) : null}
 			{error && !missing ? (

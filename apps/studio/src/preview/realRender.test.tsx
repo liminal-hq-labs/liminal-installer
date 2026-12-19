@@ -11,13 +11,17 @@ import { noLook, type LookApi } from '../lib/api';
 import type { RealRenderImage, RealRenderJob, RealRenderKey, RealRenderTool } from '../lib/types';
 import { CompiledPanel } from './CompiledPanel';
 import { FidelityBadge, fidelityOf } from './FidelityBadge';
+import { openPreferences } from '../preferences/openPreferences';
 import { RealRender } from './RealRender';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+vi.mock('../preferences/openPreferences', () => ({ openPreferences: vi.fn(async () => true) }));
+
 let root: Root | undefined;
 let host: HTMLElement | undefined;
 afterEach(() => {
+	vi.mocked(openPreferences).mockClear();
 	act(() => root?.unmount());
 	host?.remove();
 });
@@ -267,6 +271,25 @@ describe('the real render view', () => {
 		);
 		expect(button('Render')?.disabled).toBe(true);
 		expect(el.querySelector('[data-testid="live"]')).not.toBeNull();
+	});
+
+	it('links a missing runtime, and only a runtime, to the Runtimes page', async () => {
+		const { api } = fakeApi({
+			tools: [{ runtime: 'win32', ready: false, missing: ['the win32 runtime'], hint: 'Set it.' }],
+		});
+		mount(view(api));
+		await tick();
+		act(() => button('Open Runtime settings')!.click());
+		expect(openPreferences).toHaveBeenCalledWith('runtimes');
+	});
+
+	it('offers no Runtime settings link when only a tool is missing', async () => {
+		const { api } = fakeApi({
+			tools: [{ runtime: 'win32', ready: false, missing: ['wine'], hint: 'Install wine.' }],
+		});
+		mount(view(api));
+		await tick();
+		expect(button('Open Runtime settings')).toBeUndefined();
 	});
 
 	it('says a missing runtime once, even when the key lookup fails for the same reason', async () => {
