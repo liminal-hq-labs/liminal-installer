@@ -6,7 +6,7 @@
 import { JobsIndicator } from '../build/JobsIndicator';
 import { MessageText } from '../ui/MessageText';
 import { Outlet } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { Screen } from '../chrome/menuModel';
 import { t, type MessageId } from '../i18n/messages';
 import { errorCount, historyRows, problemSummary } from '../lib/format';
@@ -191,10 +191,15 @@ function Topbar() {
 
 export function Shell(): ReactNode {
 	const studio = useStudio();
-	const { header } = useShellOptions();
+	const { header, newProject } = useShellOptions();
 	const summary = useProject((s) => s.summary);
 	const showHistory = useProject((s) => s.showHistory);
 	const screen = useScreen();
+	const mainRef = useRef<HTMLElement>(null);
+	// Each screen starts at its top: the panel is shared, so it would keep the last screen's scroll position.
+	useEffect(() => {
+		if (mainRef.current) mainRef.current.scrollTop = 0;
+	}, [screen]);
 	return (
 		<div className={cx(styles.shell, header && styles.withHeader)}>
 			{header ? <Topbar /> : null}
@@ -218,20 +223,27 @@ export function Shell(): ReactNode {
 				))}
 				<AgentCard />
 			</nav>
-			<main className={styles.main}>
+			<main className={styles.main} ref={mainRef}>
 				{summary ? (
 					<Outlet />
 				) : (
 					<section className={styles.empty}>
 						<h1>{t('shell.openProjectHeading')}</h1>
 						<p>{t('shell.openProjectHelp')}</p>
-						<button
-							type="button"
-							className={cx(ui.btn, ui.primary)}
-							onClick={() => void studio.run(() => studio.openProject())}
-						>
-							{t('shell.openProjectButton')}
-						</button>
+						<div className={styles.emptyActions}>
+							<button
+								type="button"
+								className={cx(ui.btn, ui.primary)}
+								onClick={() => void studio.run(() => studio.openProject())}
+							>
+								{t('shell.openProjectButton')}
+							</button>
+							{newProject ? (
+								<button type="button" className={ui.btn} onClick={newProject}>
+									{t('shell.newProjectButton')}
+								</button>
+							) : null}
+						</div>
 					</section>
 				)}
 			</main>

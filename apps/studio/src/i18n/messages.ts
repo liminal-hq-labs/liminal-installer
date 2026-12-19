@@ -708,10 +708,11 @@ export const enMessages = {
 	'shell.undo': 'Undo',
 	'shell.redo': 'Redo',
 	'shell.open': 'Open…',
-	'shell.openProjectHeading': 'Open a project',
+	'shell.openProjectHeading': 'Open or start a project',
 	'shell.openProjectHelp':
-		'Choose a folder that holds installer.toml, or the installer folder itself.',
+		'Open a folder that holds installer.toml, or the installer folder itself. Or start a new project from a template.',
 	'shell.openProjectButton': 'Open project…',
+	'shell.newProjectButton': 'New project…',
 	'shell.noProblems': 'No problems',
 	'shell.showChecks': 'Show the checks on the Overview',
 	// translator: {count} is the number of changes that are applied, not undone.
@@ -772,18 +773,26 @@ export const enMessages = {
 		'For a client that reads an “mcpServers” block, such as Claude Code or Claude Desktop. Copying it puts the real token in.',
 	'agent.copyConfiguration': 'Copy configuration',
 	'newProject.name': 'Name',
-	'newProject.namePlaceholder': 'Fizz Level',
+	// translator: A placeholder; it must read as an example, not as an answer.
+	'newProject.namePlaceholder': 'For example, Fizz Level',
 	'newProject.id': 'Id',
-	'newProject.idPlaceholder': 'hq.liminal.fizz',
+	'newProject.idPlaceholder': 'For example, hq.liminal.fizz',
 	'newProject.publisher': 'Publisher',
-	'newProject.publisherPlaceholder': 'Liminal HQ',
+	'newProject.publisherPlaceholder': 'For example, Liminal HQ',
 	'newProject.createIn': 'Create in',
 	'newProject.folderPlaceholder': 'A folder for the project',
 	'newProject.chooseFolder': 'Choose where to create the project',
 	'newProject.browse': 'Browse…',
+	'newProject.willCreate': 'The Studio will create this project folder:',
 	// translator: {folder} is the folder the new project's files are written to.
-	'newProject.filesGoIn': 'The files go in {folder}.',
-	'newProject.sameFiles': 'Choose a folder; the files go in its installer folder.',
+	'newProject.filesGoIn': 'The project’s files go in its installer folder, {folder}.',
+	'newProject.sameFiles':
+		'Choose a folder. The Studio makes a project folder named after the product inside it, and the files go in that folder’s installer folder.',
+	'newProject.required': '(required)',
+	// translator: {fields} is a comma-separated list of field names, such as Name, Publisher.
+	'newProject.needs': 'To create the project, fill in: {fields}.',
+	'newProject.needsFolder': 'To create the project, choose the folder to create it in.',
+	'newProject.needsName': 'To create the project, give it a name that makes a folder name.',
 	'newProject.creating': 'Creating…',
 	'newProject.create': 'Create project',
 	'newProject.templates': 'Templates',
@@ -941,6 +950,13 @@ export const enMessages = {
 	'prefs.projectsFolder.desc':
 		'Where Open project… starts. Leave empty to start where the system chooses.',
 	'prefs.group.tools': 'Tools',
+	'prefs.group.runtimes': 'Runtimes',
+	'prefs.group.runtimesDesc':
+		'A runtime is the setup program a retro or web installer carries: the SETUP.EXE for DOS, Windows 3.1 or Windows 95, and the web runner. The Studio never builds one; build them from the Liminal Installer repository with make dos, make win16 and make win32, then choose the files here.',
+	'prefs.publisher.label': 'Publisher',
+	'prefs.publisher.desc':
+		'The name New project fills in for the publisher, so you are asked once. Leave empty to type it each time.',
+	'prefs.publisher.placeholder': 'Not set',
 	'prefs.runner.label': 'Runner',
 	'prefs.runner.title': 'Choose liminal-engine',
 	'prefs.runner.desc':
@@ -973,6 +989,7 @@ export const enMessages = {
 	'prefs.section.preview': 'Preview',
 	'prefs.section.agents': 'Agents',
 	'prefs.section.projects': 'Projects',
+	'prefs.section.runtimes': 'Runtimes',
 	'prefs.section.advanced': 'Advanced',
 	'prefs.sections': 'Preferences sections',
 	'prefs.copied': 'Copied.',

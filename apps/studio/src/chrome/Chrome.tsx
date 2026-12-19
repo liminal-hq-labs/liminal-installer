@@ -51,7 +51,11 @@ function InPageDialogView({ store, host }: { store: ChromeStore; host: Host }) {
 		>
 			{spec.kind === 'preferences' ? (
 				<div className={styles.prefsInline}>
-					<PreferencesScreen port={store.port} host={host} />
+					<PreferencesScreen
+						port={store.port}
+						host={host}
+						{...(spec.page ? { initialId: spec.page } : {})}
+					/>
 				</div>
 			) : spec.kind === 'shortcuts' || spec.kind === 'agent' || spec.kind === 'new-project' ? (
 				<PageDialog kind={spec.kind} host={host} settings={store.get().settings} onAnswer={done} />

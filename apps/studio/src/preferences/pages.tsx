@@ -116,6 +116,16 @@ export function GeneralPage(p: PageProps) {
 					t('prefs.confirmDiscard.label'),
 					t('prefs.confirmDiscard.desc'),
 				)}
+				<TextRow
+					key={p.epoch}
+					label={t('prefs.publisher.label')}
+					description={t('prefs.publisher.desc')}
+					value={p.settings.publisher}
+					size={34}
+					placeholder={t('prefs.publisher.placeholder')}
+					onCommit={(v) => void p.update({ publisher: v.trim() })}
+					{...refusal(p.failures, 'publisher')}
+				/>
 			</SettingsGroup>
 			<SettingsGroup title={t('prefs.group.recent')}>
 				{numberRow(p, 'recentLimit', t('prefs.recentLimit.label'), t('prefs.recentLimit.desc'))}
@@ -417,16 +427,15 @@ export function ProjectsPage(p: PageProps) {
 					description={t('prefs.projectsFolder.desc')}
 				/>
 			</SettingsGroup>
-			<SettingsGroup title={t('prefs.group.tools')}>
-				<PathRows
-					p={p}
-					name="runnerPath"
-					label={t('prefs.runner.label')}
-					kind="file"
-					title={t('prefs.runner.title')}
-					placeholder={RUNNER_BINARY}
-					description={t('prefs.runner.desc')}
-				/>
+		</>
+	);
+}
+
+/** What a runtime is, where to get one, and a path for each program a build can carry. */
+export function RuntimesPage(p: PageProps) {
+	return (
+		<>
+			<SettingsGroup title={t('prefs.group.runtimes')} description={t('prefs.group.runtimesDesc')}>
 				<PathRows
 					p={p}
 					name="dosRuntimePath"
@@ -458,6 +467,17 @@ export function ProjectsPage(p: PageProps) {
 					kind="file"
 					title={t('prefs.webRunner.title')}
 					description={t('prefs.webRunner.desc')}
+				/>
+			</SettingsGroup>
+			<SettingsGroup title={t('prefs.group.tools')}>
+				<PathRows
+					p={p}
+					name="runnerPath"
+					label={t('prefs.runner.label')}
+					kind="file"
+					title={t('prefs.runner.title')}
+					placeholder={RUNNER_BINARY}
+					description={t('prefs.runner.desc')}
 				/>
 				<PathRows
 					p={p}

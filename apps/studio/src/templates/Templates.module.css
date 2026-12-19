@@ -107,6 +107,25 @@
 	color: var(--lis-text-muted);
 	padding: 0 4px;
 }
+.labelRow {
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+}
+.folderLine {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+.whyOff {
+	margin: 0 auto 0 0;
+	align-self: center;
+}
+.form input::placeholder {
+	/* An example reads as an example: fainter than what a person typed. */
+	color: var(--lis-text-muted);
+	opacity: 0.7;
+	font-style: italic;
+}
 .row {
 	display: flex;
 	gap: 8px;

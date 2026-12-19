@@ -19,7 +19,7 @@ use crate::tools;
 pub const SETTINGS_EVENT: &str = "studio://settings-changed";
 
 /// The version this build writes. A file with a newer one is kept as it is, apart from the fields this build knows.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 /// The themes the design tokens define, and the one that follows the system.
 const THEMES: [&str; 4] = ["afterglow", "afterglow-dark", "afterglow-light", "system"];
@@ -48,6 +48,8 @@ pub struct Settings {
 	/// Newest first, at most `recent_limit` long.
 	pub recent_projects: Vec<String>,
 	pub last_project: Option<String>,
+	/// The publisher a new project starts with; empty asks each time.
+	pub publisher: String,
 
 	// Appearance
 	/// One of the theme ids in the design tokens, or `system`.
@@ -111,6 +113,7 @@ impl Default for Settings {
 			recent_limit: 10,
 			recent_projects: Vec::new(),
 			last_project: None,
+			publisher: String::new(),
 			theme: "afterglow".into(),
 			density: "comfortable".into(),
 			reduce_motion: "system".into(),
@@ -184,6 +187,7 @@ impl Settings {
 		within("font size", self.editor_font_size, &FONT_SIZE)?;
 		within("tab width", self.tab_width, &TAB_WIDTH)?;
 		within("the port", self.mcp_port, &(0..=65535))?;
+		clean_path("the publisher", &self.publisher)?;
 		clean_path("the projects folder", &self.projects_folder)?;
 		clean_path("the runner path", &self.runner_path)?;
 		clean_path("the Docker path", &self.docker_path)?;
@@ -218,6 +222,22 @@ impl Settings {
 		}
 	}
 
+	/// The document written to the file: the version, the keys this build does not know, and only the fields that differ
+	/// from the defaults. A field nobody changed stays out of the file, so a default that changes in a later build reaches
+	/// everyone who never chose a value.
+	pub fn to_file(&self) -> Value {
+		let (Ok(Value::Object(mut fields)), Ok(Value::Object(defaults))) = (
+			serde_json::to_value(self),
+			serde_json::to_value(Settings::default()),
+		) else {
+			return Value::Null;
+		};
+		fields.retain(|key, value| {
+			key == "version" || !defaults.contains_key(key) || defaults.get(key) != Some(value)
+		});
+		Value::Object(fields)
+	}
+
 	/// Merges the fields in `patch` over these settings. A field that is unknown, of the wrong
 	/// type or outside its allowed values refuses the whole patch and changes nothing.
 	pub fn merged(&self, patch: &Value) -> Result<Settings, String> {
@@ -246,11 +266,18 @@ impl Settings {
 	}
 }
 
-/// Brings a file written by an older Studio up to the current version. The first file had only `menuBar` and
-/// `theme`, with no version; every field it had keeps its meaning, so only the version is added.
+/// Brings a file written by an older Studio up to the current version.
+///
+/// - Version 0 (the first file, with only `menuBar` and `theme`): every field keeps its meaning, so only the version is added.
+/// - Version 1 wrote every field, chosen or not, so a default that changed since stayed pinned. The dry run followed edits
+///   off in the first builds and on from D166, so a `previewAutoRun` of `false` in such a file is an old default, not a
+///   choice, and is dropped. Version 2 writes only the fields that differ from the defaults (see [`Settings::to_file`]).
 fn migrate(value: &mut Value) {
 	if let Value::Object(o) = value {
 		let version = o.get("version").and_then(Value::as_u64).unwrap_or(0);
+		if version < 2 && o.get("previewAutoRun") == Some(&Value::Bool(false)) {
+			o.remove("previewAutoRun");
+		}
 		if version < u64::from(VERSION) {
 			o.insert("version".into(), VERSION.into());
 		}
@@ -299,7 +326,7 @@ pub fn save(path: &Path, settings: &Settings) -> Result<(), String> {
 	if let Some(dir) = path.parent() {
 		fs::create_dir_all(dir).map_err(|e| e.to_string())?;
 	}
-	let text = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())?;
+	let text = serde_json::to_string_pretty(&settings.to_file()).map_err(|e| e.to_string())?;
 	fs::write(path, text + "\n").map_err(|e| e.to_string())
 }
 
@@ -677,6 +704,55 @@ mod tests {
 		assert_eq!(load(&path), Settings::default());
 		assert_eq!(load(&dir.join("missing.json")), Settings::default());
 		let _ = fs::remove_dir_all(&dir);
+	}
+
+	#[test]
+	fn only_fields_that_differ_from_the_defaults_are_written() {
+		let dir = temp("minimal");
+		let path = dir.join("settings.json");
+		let s = Settings {
+			tab_width: 2,
+			publisher: "Liminal HQ".into(),
+			..Settings::default()
+		};
+		save(&path, &s).unwrap();
+		let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+		assert_eq!(
+			written,
+			json!({ "version": VERSION, "publisher": "Liminal HQ", "tabWidth": 2 })
+		);
+		assert_eq!(load(&path), s);
+		save(&path, &Settings::default()).unwrap();
+		let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+		assert_eq!(written, json!({ "version": VERSION }));
+		let _ = fs::remove_dir_all(&dir);
+	}
+
+	#[test]
+	fn a_key_added_later_takes_its_default_when_the_file_lacks_it() {
+		// A file with no `previewAutoRun`, `publisher` or `showSkippedSteps` gets the code's defaults, and saving it
+		// does not write them back.
+		let s = from_value(json!({ "version": 2, "tabWidth": 3 }));
+		assert!(s.preview_auto_run);
+		assert!(s.show_skipped_steps);
+		assert_eq!(s.publisher, "");
+		let written = s.to_file();
+		assert_eq!(written, json!({ "version": 2, "tabWidth": 3 }));
+	}
+
+	#[test]
+	fn a_version_one_file_does_not_pin_the_old_dry_run_default() {
+		// The first builds wrote every field, and the dry run followed edits off then; D166 turned it on.
+		let old = json!({ "version": 1, "previewAutoRun": false, "tabWidth": 2, "menuBar": false });
+		let s = from_value(old);
+		assert!(s.preview_auto_run);
+		assert_eq!(s.tab_width, 2);
+		assert_eq!(s.version, VERSION);
+		// A choice made on a version 2 file is kept.
+		let chosen = from_value(json!({ "version": 2, "previewAutoRun": false }));
+		assert!(!chosen.preview_auto_run);
+		let again = from_value(chosen.to_file());
+		assert!(!again.preview_auto_run);
 	}
 
 	#[test]

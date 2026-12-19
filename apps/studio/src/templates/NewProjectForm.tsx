@@ -3,7 +3,7 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createdAnswer } from '../chrome/dialogWindow';
 import type { DialogResult } from '../chrome/dialogWindow';
 import chrome from '../chrome/Chrome.module.css';
@@ -84,14 +84,20 @@ export function NewProjectForm({
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const formRef = useRef<HTMLFormElement>(null);
+	const whyOffId = useId();
 
 	const template = templates?.find((tpl) => tpl.id === selectedId);
 	const stored = answersById[selectedId];
 	const answers = useMemo<Answers>(() => {
 		const own = stored ?? {};
 		const name = typeof own['product.name'] === 'string' ? own['product.name'] : '';
-		return idTouched ? own : { ...own, 'product.id': suggestId(name) };
-	}, [stored, idTouched]);
+		// The publisher from Preferences starts the form, so it is asked once; clearing the field leaves it empty.
+		const start =
+			own['product.publisher'] === undefined && settings.publisher
+				? { ...own, 'product.publisher': settings.publisher }
+				: own;
+		return idTouched ? start : { ...start, 'product.id': suggestId(name) };
+	}, [stored, idTouched, settings.publisher]);
 	const name = typeof answers['product.name'] === 'string' ? answers['product.name'] : '';
 	const leaf = folderName(name);
 	const dest = leaf && parent.trim() ? joinPath(parent.trim(), leaf) : '';
@@ -213,6 +219,23 @@ export function NewProjectForm({
 			(e) => setError(errorMessage(e)),
 		);
 
+	/** Why Create project is off, from the backend's check: the fields that need an answer, named by their labels. */
+	const labelOf = (param: TemplateInfo['params'][number]) =>
+		OWN_LABELS[param.id] ? t(OWN_LABELS[param.id]!.label) : param.label;
+	const blocked = template
+		? template.params.filter((param) => problems?.[param.id] !== undefined)
+		: [];
+	const whyOff = ((): string | null => {
+		if (!template || ready || busy) return null;
+		if (problems === null) return null;
+		if (problems['']) return problems[''];
+		if (blocked.length > 0)
+			return t('newProject.needs', { fields: blocked.map((param) => labelOf(param)).join(', ') });
+		if (!parent.trim()) return t('newProject.needsFolder');
+		if (!leaf) return t('newProject.needsName');
+		return null;
+	})();
+
 	const params = template
 		? [
 				...LEAD.map((id) => template.params.find((p) => p.id === id)).filter((p) => !!p),
@@ -266,7 +289,8 @@ export function NewProjectForm({
 									<ParamField
 										key={`${template.id}/${param.id}`}
 										param={param}
-										label={own ? t(own.label) : param.label}
+										label={labelOf(param)}
+										required={param.default === undefined && param.kind !== 'bool'}
 										value={valueOf(param, answers)}
 										problem={shownProblem}
 										autoFocus={index === 0}
@@ -302,11 +326,19 @@ export function NewProjectForm({
 									</button>
 								</span>
 							</label>
-							<p className={cx(text.dim, text.small)}>
-								{dest
-									? t('newProject.filesGoIn', { folder: `${dest}/installer` })
-									: t('newProject.sameFiles')}
-							</p>
+							{dest ? (
+								<>
+									<p className={cx(text.dim, text.small)}>{t('newProject.willCreate')}</p>
+									<p className={styles.folderLine}>
+										<code>{dest}</code>
+									</p>
+									<p className={cx(text.dim, text.small)}>
+										{t('newProject.filesGoIn', { folder: `${dest}/installer` })}
+									</p>
+								</>
+							) : (
+								<p className={cx(text.dim, text.small)}>{t('newProject.sameFiles')}</p>
+							)}
 						</div>
 
 						<div className={styles.side}>
@@ -363,10 +395,24 @@ export function NewProjectForm({
 				</p>
 			) : null}
 			<div className={chrome.dlgActions}>
+				{whyOff ? (
+					<p
+						id={whyOffId}
+						className={cx(text.dim, text.small, styles.whyOff)}
+						data-testid="why-off"
+					>
+						{whyOff}
+					</p>
+				) : null}
 				<button type="button" className={ui.btn} onClick={() => onAnswer(null)}>
 					{t('common.cancel')}
 				</button>
-				<button type="submit" className={cx(ui.btn, ui.primary)} disabled={!ready || busy}>
+				<button
+					type="submit"
+					className={cx(ui.btn, ui.primary)}
+					disabled={!ready || busy}
+					aria-describedby={whyOff ? whyOffId : undefined}
+				>
 					{busy ? t('newProject.creating') : t('newProject.create')}
 				</button>
 			</div>

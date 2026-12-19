@@ -11,7 +11,9 @@ import styles from '../chrome/Chrome.module.css';
 import { createApi } from '../lib/api';
 import type { Host } from '../lib/host';
 import type { SettingsPort } from '../lib/settings';
+import { inTauri } from '../chrome/windowControls';
 import { useEscapeGuard } from './escapeGuard';
+import { PREFERENCES_PAGE_EVENT, pageFrom } from './openPreferences';
 import { preferenceSections } from './sections';
 import { usePreferences } from './usePreferences';
 
@@ -54,6 +56,24 @@ export function PreferencesScreen({
 }: PreferencesScreenProps) {
 	const { settings, failures, update, reset } = usePreferences(port);
 	const [active, setActive] = useState(initialId);
+	// An open window is asked to move to a page (a missing-runtime message points at Runtimes).
+	useEffect(() => {
+		if (!inTauri()) return;
+		let stop: (() => void) | undefined;
+		let over = false;
+		void import('@tauri-apps/api/event').then(async ({ listen }) => {
+			const off = await listen<string>(PREFERENCES_PAGE_EVENT, (e) => {
+				const page = pageFrom(e.payload);
+				if (page) setActive(page);
+			});
+			if (over) off();
+			else stop = off;
+		});
+		return () => {
+			over = true;
+			stop?.();
+		};
+	}, []);
 	const guard = useEscapeGuard();
 	const targets = useTargets(loadTargets);
 	const sections = useMemo(
