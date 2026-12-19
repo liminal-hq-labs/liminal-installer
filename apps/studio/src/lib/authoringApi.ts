@@ -48,6 +48,8 @@ export interface AuthoringApi {
 	updateComponent(id: string, patch: ComponentPatch, label: string): Promise<ComponentView>;
 	moveComponent(id: string, index: number, label: string): Promise<ComponentView[]>;
 	renameComponent(id: string, newId: string, label: string): Promise<RenameReport>;
+	/** Gives one target a copy of the component that applies to it alone, with its own rules; one undo entry. Answers the copy. */
+	splitComponentForTarget(component: string, target: string, label: string): Promise<ComponentView>;
 	removeComponent(id: string, label: string): Promise<RenameReport>;
 	getTargets(): Promise<TargetView[]>;
 	addTarget(target: TargetData, label: string): Promise<TargetView>;
@@ -108,6 +110,8 @@ export function tauriAuthoring(): AuthoringApi {
 		updateComponent: (id, patch, label) => invoke('update_component', { id, patch, label }),
 		moveComponent: (id, index, label) => invoke('move_component', { id, index, label }),
 		renameComponent: (id, newId, label) => invoke('rename_component', { id, newId, label }),
+		splitComponentForTarget: (component, target, label) =>
+			invoke('split_component_for_target', { component, target, label }),
 		removeComponent: (id, label) => invoke('remove_component', { id, label }),
 		getTargets: () => invoke('get_targets'),
 		addTarget: (target, label) => invoke('add_target', { target, label }),
@@ -192,6 +196,9 @@ export const noAuthoring: AuthoringApi = {
 		throw unavailable();
 	},
 	renameComponent: async () => {
+		throw unavailable();
+	},
+	splitComponentForTarget: async () => {
 		throw unavailable();
 	},
 	removeComponent: async () => {

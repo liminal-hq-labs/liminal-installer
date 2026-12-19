@@ -102,6 +102,14 @@ export function FilesSection({ view, disabled, commit }: SectionProps) {
 	const c = view.component;
 	const files = c.files;
 	const label = (i: number) => t('components.files.ruleN', { n: i + 1 });
+	// The targets this component gets, as the backend lists them; the others have nothing of its files to show.
+	const mine = targets.filter((x) => x.components.includes(c.id));
+	const shown = mine.length > 0 ? mine : targets;
+	const others = [
+		...new Set(mine.filter((x) => x.full_id !== matchTarget).map((x) => x.target.id)),
+	];
+	const here = targets.find((x) => x.full_id === matchTarget)?.target.id ?? matchTarget;
+	const sharing = others.filter((id) => id !== here);
 	const origin = staged?.files.find((f) => f.origin)?.origin ?? '';
 	const startIn = origin.includes('/') ? origin.slice(0, origin.lastIndexOf('/')) : undefined;
 	const pointed = (rule: number, paths: string[]) =>
@@ -120,7 +128,7 @@ export function FilesSection({ view, disabled, commit }: SectionProps) {
 							void studio.run(() => studio.components.setMatchTarget(e.target.value))
 						}
 					>
-						{targets.map((x) => (
+						{shown.map((x) => (
 							<option key={x.full_id} value={x.full_id}>
 								{x.full_id}
 							</option>
@@ -129,6 +137,23 @@ export function FilesSection({ view, disabled, commit }: SectionProps) {
 				</label>
 			</div>
 			<p className={cx(text.small, text.dim)}>{t('components.files.help')}</p>
+			{sharing.length > 0 && matchTarget ? (
+				<div className={ui.rowActions}>
+					<p className={cx(text.small, text.muted)} data-testid="comp-shared">
+						{t('components.files.shared', { targets: sharing.join(', ') })}
+					</p>
+					<button
+						type="button"
+						className={cx(ui.btn, ui.small)}
+						disabled={disabled}
+						onClick={() =>
+							void studio.run(() => studio.components.splitForTarget(c.id, matchTarget))
+						}
+					>
+						{t('components.files.split', { target: here })}
+					</button>
+				</div>
+			) : null}
 			{files.length === 0 ? <p className={text.muted}>{t('components.files.none')}</p> : null}
 			<ol className={styles.rules}>
 				{files.map((rule, i) => {

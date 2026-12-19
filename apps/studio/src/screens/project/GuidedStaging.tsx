@@ -123,6 +123,13 @@ export function GuidedStaging() {
 			}
 		});
 
+	const split = (row: UnstagedRow) =>
+		void studio.run(async () => {
+			await studio.components.splitForTarget(row.component, row.target);
+			studio.project.setState({ problems: await studio.api.checkProject() });
+			await reload();
+		});
+
 	const dropped = (paths: string[]) =>
 		void studio.run(async () => {
 			if (rows === null) return;
@@ -211,6 +218,7 @@ export function GuidedStaging() {
 				<div className={styles.body}>
 					<h2 id="guided-h">{t('guided.title')}</h2>
 					<p className={cx(text.small, text.muted)}>{t('guided.help')}</p>
+					<p className={cx(text.small, text.muted)}>{t('guided.pickAny')}</p>
 					<ul className={styles.rows}>
 						{rows.map((row) => {
 							const [before, after = ''] = t('guided.needs', {
@@ -228,8 +236,30 @@ export function GuidedStaging() {
 										{before}
 										<code className={text.mono}>{row.source}</code>
 										{after}
+										{row.shared_with.length > 0 ? (
+											<span
+												className={cx(text.small, text.dim, styles.shared)}
+												data-testid={`guided-shared-${row.target}-${row.rule}`}
+											>
+												{t('guided.shared', { targets: list(row.shared_with) })}
+											</span>
+										) : null}
 									</span>
 									<span className={styles.actions}>
+										{row.shared_with.length > 0 ? (
+											<button
+												type="button"
+												className={cx(ui.btn, ui.small)}
+												disabled={busy}
+												aria-label={t('guided.splitFor', {
+													component: row.component_name,
+													target: row.target,
+												})}
+												onClick={() => split(row)}
+											>
+												{t('guided.split')}
+											</button>
+										) : null}
 										<StagePicker
 											kind={row.pick}
 											rule={row.source}

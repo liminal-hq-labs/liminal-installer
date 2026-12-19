@@ -63,6 +63,10 @@ pub struct UnstagedRow {
 	pub pick: PickKind,
 	/// Whether the target is a retro one, whose file names have to be 8.3.
 	pub retro: bool,
+	/// The other targets that get this rule from the same component, when a file picked under another
+	/// name would rename the rule for them too (an exact source with no `{target}` in its name). Empty
+	/// when the pick touches only this target. `split_component_for_target` gives this target its own copy.
+	pub shared_with: Vec<String>,
 }
 
 /// How a picked file's name is kept when it differs from an exact source's.
@@ -333,6 +337,17 @@ fn walk_files(dir: &Path, prefix: &str, out: &mut Vec<(String, PathBuf)>, skippe
 	}
 }
 
+/// The ids of the other targets `component` also serves, which a change to its rule reaches too.
+fn sharing_targets(project: &Project, component: &Component, target_id: &str) -> Vec<String> {
+	let mut ids: Vec<String> = Vec::new();
+	for t in &project.installer.targets {
+		if t.id != target_id && component.applies_to(&t.id) && !ids.contains(&t.id) {
+			ids.push(t.id.clone());
+		}
+	}
+	ids
+}
+
 fn bad(what: &str, why: impl ToString) -> StudioError {
 	StudioError::invalid(what, why)
 }
@@ -440,6 +455,20 @@ fn plan_stage(project: &Project, req: &StageRequest) -> Result<Plan, StudioError
 						} else {
 							format!("{from_dir}/{picked_name}")
 						};
+						let shared = sharing_targets(project, component, &target.id);
+						if !shared.is_empty() {
+							let names: Vec<String> =
+								shared.iter().map(|t| format!("`{t}`")).collect();
+							warnings.push(format!(
+								"the rule `{}` of component `{}` is shared, so renaming it to `{picked_name}` also renames it for target{} {}; \
+								 `split_component_for_target` gives `{}` a copy of its own",
+								rule.from,
+								component.id,
+								if shared.len() == 1 { "" } else { "s" },
+								names.join(", "),
+								target.id
+							));
+						}
 						let mut after = component.clone();
 						let mut followed = Vec::new();
 						after.files[req.rule].from = new_from.clone();
@@ -844,6 +873,13 @@ impl Studio {
 						SourceKind::Tree => PickKind::Folder,
 					},
 					retro: retro(&t.renderer),
+					shared_with: if SourceKind::of(from) == SourceKind::File
+						&& !from.rsplit('/').next().unwrap_or(from).contains("{target}")
+					{
+						sharing_targets(p, c, &t.id)
+					} else {
+						Vec::new()
+					},
 				});
 			}
 			Ok(rows)
@@ -899,8 +935,12 @@ impl Studio {
 		let replace = req.replace;
 		let run_root = root.clone();
 		let warn = warnings.clone();
+		let notify = self.files_notifier(label, source);
 		let job = self.staging.jobs.start("stage", move |ctx| {
-			let mut result = run_copy(&run_root, copies, replace, ctx, ctx.cancel())?;
+			let copied = run_copy(&run_root, copies, replace, ctx, ctx.cancel());
+			// The files are in place (or taken back) before anyone is told, so the checks they run read the end state.
+			notify();
+			let mut result = copied?;
 			result.warnings = warn;
 			serde_json::to_value(&result).map_err(|e| BuildError::Other(e.to_string()))
 		});
@@ -1008,6 +1048,8 @@ impl Studio {
 		&self,
 		paths: &[String],
 		force: bool,
+		label: &str,
+		source: Source,
 	) -> Result<UnstageResult, StudioError> {
 		let list = self.list_staged()?;
 		let root = self.with_project(|p| Ok(p.root.clone()))?;
@@ -1037,12 +1079,20 @@ impl Studio {
 			}
 		}
 		self.staging.forget(&root, &removed);
+		if !removed.is_empty() {
+			self.files_notifier(label, source)();
+		}
 		Ok(UnstageResult { removed, kept })
 	}
 
 	/// Copies again from where the staged files came from, on a job. `paths` names the files to
 	/// refresh; none means every file whose origin changed.
-	pub fn refresh_staged(&self, paths: Option<&[String]>) -> Result<StageStarted, StudioError> {
+	pub fn refresh_staged(
+		&self,
+		paths: Option<&[String]>,
+		label: &str,
+		source: Source,
+	) -> Result<StageStarted, StudioError> {
 		let list = self.list_staged()?;
 		let root = self.with_project(|p| Ok(p.root.clone()))?;
 		let mut copies = Vec::new();
@@ -1069,8 +1119,11 @@ impl Studio {
 		}
 		let run_root = root;
 		let warn = warnings.clone();
+		let notify = self.files_notifier(label, source);
 		let job = self.staging.jobs.start("stage", move |ctx| {
-			let mut result = run_copy(&run_root, copies, true, ctx, ctx.cancel())?;
+			let copied = run_copy(&run_root, copies, true, ctx, ctx.cancel());
+			notify();
+			let mut result = copied?;
 			result.warnings = warn;
 			serde_json::to_value(&result).map_err(|e| BuildError::Other(e.to_string()))
 		});
@@ -1220,7 +1273,7 @@ mod tests {
 				.unwrap()
 				.origin_changed
 		);
-		let refresh = s.refresh_staged(None).unwrap();
+		let refresh = s.refresh_staged(None, "Refresh", Source::Ui).unwrap();
 		assert_eq!(finish(&s, &refresh).state, li_build::JobState::Done);
 		assert_eq!(read(&root, "dist/dos-x86/APP.EXE"), "MZ two, rebuilt");
 	}
@@ -1305,7 +1358,12 @@ mod tests {
 				.unused
 		);
 		let gone = s
-			.unstage_files(&["dist/dos-x86/SPARROW.EXE".into()], false)
+			.unstage_files(
+				&["dist/dos-x86/SPARROW.EXE".into()],
+				false,
+				"Unstage",
+				Source::Ui,
+			)
 			.unwrap();
 		assert_eq!(gone.removed.len(), 1);
 		assert!(!root.join("dist/dos-x86/SPARROW.EXE").exists());
@@ -1576,8 +1634,13 @@ mod tests {
 		req = request(0, "dos-x86", &[]);
 		assert!(s.stage_files(&req, "x", Source::Ui).is_err());
 		assert!(
-			s.unstage_files(&["dist/dos-x86/NOPE.EXE".into()], false)
-				.is_err()
+			s.unstage_files(
+				&["dist/dos-x86/NOPE.EXE".into()],
+				false,
+				"Unstage",
+				Source::Ui
+			)
+			.is_err()
 		);
 	}
 
@@ -1636,5 +1699,78 @@ mod tests {
 		assert_eq!(note.line, "installer/dist/");
 		fs::write(dir.path().join(".gitignore"), "installer/dist/\n").unwrap();
 		assert!(s.list_staged().unwrap().git_note.is_none());
+	}
+	/// Collects every change event the Studio raises.
+	fn record(s: &Studio) -> std::sync::Arc<std::sync::Mutex<Vec<(String, Source)>>> {
+		let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+		let sink = std::sync::Arc::clone(&seen);
+		s.on_change(move |e| sink.lock().unwrap().push((e.kind.to_owned(), e.source)));
+		seen
+	}
+
+	#[test]
+	fn a_stage_through_the_agent_path_raises_a_files_event_after_the_copy() {
+		let (_d, s, root) = open_example("lt-fizz");
+		let scratch = tempfile::tempdir().unwrap();
+		add_app(&s, &["dos-x86"]);
+		let seen = record(&s);
+		let file = data_file(scratch.path(), "APP.EXE", b"MZ");
+		// The name already fits the rule, so no document changes: only the copy says anything.
+		let answer = crate::mcp::handle_rpc(
+			&s,
+			&serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+				"name": "stage_files",
+				"arguments": {"component": "app", "rule": 0, "target": "dos-x86", "paths": [file.display().to_string()]}
+			}}),
+		)
+		.unwrap();
+		assert_eq!(answer["result"]["isError"], false, "{answer}");
+		assert!(root.join("dist/dos-x86/APP.EXE").is_file());
+		assert_eq!(
+			*seen.lock().unwrap(),
+			[("files".to_owned(), Source::Mcp)],
+			"one event, from the agent, once the file is in place"
+		);
+		// Taking the file away says so too.
+		let gone = crate::mcp::handle_rpc(
+			&s,
+			&serde_json::json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+				"name": "unstage_files", "arguments": {"paths": ["dist/dos-x86/APP.EXE"], "force": true}
+			}}),
+		)
+		.unwrap();
+		assert_eq!(gone["result"]["isError"], false, "{gone}");
+		assert_eq!(seen.lock().unwrap().len(), 2);
+	}
+
+	#[test]
+	fn a_shared_rule_is_named_before_and_after_a_rename() {
+		let (_d, s, root) = open_example("lt-fizz");
+		let scratch = tempfile::tempdir().unwrap();
+		add_app(&s, &["dos-x86", "win16-x86"]);
+		let rows = s.list_unstaged().unwrap();
+		let dos = rows.iter().find(|r| r.target == "dos-x86").unwrap();
+		assert_eq!(dos.shared_with, ["win16-x86"]);
+		let file = data_file(scratch.path(), "SPARROW.EXE", b"MZ");
+		let started = s
+			.stage_files(&request(0, "dos-x86", &[&file]), "Stage", Source::Ui)
+			.unwrap();
+		finish(&s, &started);
+		let warning = started
+			.warnings
+			.iter()
+			.find(|w| w.contains("is shared"))
+			.unwrap_or_else(|| panic!("{started:?}"));
+		assert!(warning.contains("`win16-x86`"), "{warning}");
+		assert!(warning.contains("split_component_for_target"), "{warning}");
+		assert!(root.join("dist/dos-x86/SPARROW.EXE").is_file());
+	}
+
+	#[test]
+	fn a_component_with_one_target_has_nothing_shared() {
+		let (_d, s, _root) = open_example("lt-fizz");
+		add_app(&s, &["dos-x86"]);
+		let rows = s.list_unstaged().unwrap();
+		assert!(rows[0].shared_with.is_empty());
 	}
 }

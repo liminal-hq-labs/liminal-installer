@@ -224,12 +224,12 @@ export function demoApi(options: { fresh?: boolean } = {}): Api {
 		can_undo: cursor > 0,
 		can_redo: cursor < entries.length,
 	});
-	const emit = (kind: ChangeEvent['kind'], doc: Doc, label: string, source: Source) => {
+	const emit = (kind: ChangeEvent['kind'], doc: Doc | undefined, label: string, source: Source) => {
 		const target = liveTarget;
 		listeners.forEach((l) =>
 			l({
 				kind,
-				doc,
+				doc: doc ?? null,
 				label,
 				source,
 				can_undo: cursor > 0,
@@ -354,6 +354,7 @@ export function demoApi(options: { fresh?: boolean } = {}): Api {
 				.filter((m) => m.exclude.includes(id))
 				.map((m) => m.id),
 	});
+	componentsDemo.onFiles = (label) => emit('files', undefined, label, 'ui');
 	componentsDemo.onEdit = (label, before) =>
 		edit({ type: 'components' }, componentsDemo.snapshot(), label, before);
 	/** Runs a change to the themes as one undoable entry. */

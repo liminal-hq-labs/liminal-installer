@@ -149,6 +149,38 @@ describe('the Components screen', () => {
 		expect(root.querySelector('[data-testid="rule-0"]')?.textContent).toContain('Nothing matches');
 	});
 
+	it('offers only the targets the component applies to under Show matches for', async () => {
+		const { root, pick } = await mountComponents();
+		const options = () =>
+			[
+				...root.querySelectorAll<HTMLOptionElement>(
+					'select[class*="input"]:not([aria-label]) option',
+				),
+			].map((o) => o.value);
+		// The game component serves every target; the sound drivers serve DOS and Win16 only.
+		expect(options().some((id) => id.startsWith('linux-x86_64'))).toBe(true);
+		await pick('sound');
+		expect(options().length).toBeGreaterThan(0);
+		expect(options().every((id) => id.startsWith('dos-x86') || id.startsWith('win16-x86'))).toBe(
+			true,
+		);
+	});
+
+	it('splits a component for one target as one undoable entry', async () => {
+		const { root, click, rows, api, pick } = await mountComponents();
+		await pick('sound');
+		expect(root.querySelector('[data-testid="comp-shared"]')?.textContent).toContain('also serves');
+		const before = rows().length;
+		const split = [...root.querySelectorAll('button')].find((b) =>
+			b.textContent?.startsWith('Split for '),
+		);
+		await click(split);
+		expect(rows().length).toBe(before + 1);
+		const found = await api.getComponents();
+		expect(found.some((c) => /^sound-/.test(c.component.id))).toBe(true);
+		expect((await api.history()).entries.at(-1)?.label).toContain('Split component');
+	});
+
 	it('moves a component with Alt+Down as one undoable entry', async () => {
 		const { rows, key, root, app } = await mountComponents();
 		await key(root.querySelector('[role="listbox"]'), 'ArrowDown');

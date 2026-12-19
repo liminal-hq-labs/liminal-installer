@@ -1027,6 +1027,85 @@ impl Studio {
 		self.get_components()
 	}
 
+	/// Gives one target a component of its own: a copy that applies to `target` only, with its own rules,
+	/// shortcuts and file types, while the original keeps the other targets. A rule that several targets
+	/// share can then be renamed for one of them (D188). One undoable change; answers the copy, placed
+	/// right after the original, named `<id>-<target>`.
+	pub fn split_component_for_target(
+		&self,
+		id: &str,
+		target: &str,
+		label: &str,
+		source: Source,
+	) -> Result<ComponentView, StudioError> {
+		let (text, new_id) = self.with_project(|p| {
+			let original = find(p, id)?;
+			refuse_generated(original)?;
+			let target_id = p
+				.installer
+				.targets
+				.iter()
+				.find(|t| t.full_id() == target || t.id == target)
+				.map(|t| t.id.clone())
+				.ok_or_else(|| StudioError::NotFound(format!("target `{target}`")))?;
+			if !original.applies_to(&target_id) {
+				return Err(bad(
+					"target",
+					format!("`{id}` does not apply to target `{target_id}`"),
+				));
+			}
+			let mut rest: Vec<String> = Vec::new();
+			for t in &p.installer.targets {
+				if t.id != target_id && original.applies_to(&t.id) && !rest.contains(&t.id) {
+					rest.push(t.id.clone());
+				}
+			}
+			if rest.is_empty() {
+				return Err(bad(
+					"target",
+					format!(
+						"`{id}` applies only to target `{target_id}`, so there is nothing to split"
+					),
+				));
+			}
+			let taken = |name: &str| p.components.components.iter().any(|c| c.id == name);
+			let base = format!("{id}-{target_id}");
+			let new_id = (1..)
+				.map(|n| {
+					if n == 1 {
+						base.clone()
+					} else {
+						format!("{base}-{n}")
+					}
+				})
+				.find(|name| !taken(name))
+				.expect("an unused id");
+			let mut copy = ComponentData::from(original);
+			copy.id = new_id.clone();
+			copy.name = format!("{} ({target_id})", original.name);
+			copy.targets = vec![target_id.clone()];
+			validate(p, &copy)?;
+			let mut kept = ComponentData::from(original);
+			kept.targets = rest;
+			let mut text = update_component_text(&components_text(p), original, &model_of(&kept))?;
+			text = add_component_text(&text, &model_of(&copy))?;
+			let at = p
+				.components
+				.components
+				.iter()
+				.position(|c| c.id == id)
+				.expect("found above");
+			Ok((move_component_text(&text, &new_id, at + 1)?, new_id))
+		})?;
+		self.apply(
+			DocKey::Components,
+			Some(Doc::Components(text)),
+			label,
+			source,
+		)?;
+		self.component_view(&new_id)
+	}
+
 	/// Renames a component and the lists that name it (a medium's `exclude`), in one undoable
 	/// change. A flow condition that names it is listed and left as written.
 	pub fn rename_component(
@@ -1626,5 +1705,89 @@ files   = [{ from = "dist/{target}/QUILLPIC.DLL", to = "{install}/" }]
 			c_before
 		);
 		assert_eq!(std::fs::read_to_string(&installer).unwrap(), i_before);
+	}
+	fn shared_app(s: &Studio, targets: &[&str]) {
+		s.add_component(
+			ComponentData {
+				id: "app".into(),
+				name: "App".into(),
+				required: false,
+				default: true,
+				targets: targets.iter().map(|t| (*t).to_owned()).collect(),
+				files: vec![FileRuleData {
+					from: "dist/{target}/APP.EXE".into(),
+					to: "{install}/".into(),
+				}],
+				shortcut: vec![],
+				file_types: vec![],
+				url_schemes: vec![],
+				path: vec![],
+			},
+			"Add app",
+			Source::Ui,
+		)
+		.unwrap();
+	}
+
+	#[test]
+	fn a_split_gives_one_target_a_copy_as_one_undo_entry() {
+		let (_d, s, root) = open_example("lt-fizz");
+		shared_app(&s, &["dos-x86", "win16-x86"]);
+		let before = std::fs::read_to_string(root.join("components.toml")).unwrap();
+		let entries = s.history().entries.len();
+		let copy = s
+			.split_component_for_target("app", "win16-x86", "Split", Source::Mcp)
+			.unwrap();
+		assert_eq!(copy.component.id, "app-win16-x86");
+		assert_eq!(copy.component.targets, ["win16-x86"]);
+		assert_eq!(copy.component.files[0].from, "dist/{target}/APP.EXE");
+		let views = s.get_components().unwrap();
+		let at = |id: &str| views.iter().position(|v| v.component.id == id).unwrap();
+		assert_eq!(
+			at("app-win16-x86"),
+			at("app") + 1,
+			"placed after the original"
+		);
+		assert_eq!(views[at("app")].component.targets, ["dos-x86"]);
+		assert_eq!(s.history().entries.len(), entries + 1);
+		s.undo(Source::Ui).unwrap();
+		assert_eq!(
+			std::fs::read_to_string(root.join("components.toml")).unwrap(),
+			before
+		);
+	}
+
+	#[test]
+	fn a_split_of_a_component_for_every_target_keeps_the_rest_and_refuses_a_lone_target() {
+		let (_d, s, _root) = open_example("lt-fizz");
+		shared_app(&s, &[]);
+		let mut all: Vec<String> = s
+			.get_targets()
+			.unwrap()
+			.iter()
+			.map(|t| t.target.id.clone())
+			.collect();
+		all.dedup();
+		assert!(all.len() > 1, "{all:?}");
+		let first = &all[0];
+		s.split_component_for_target("app", first, "Split", Source::Ui)
+			.unwrap();
+		let views = s.get_components().unwrap();
+		let kept = &views
+			.iter()
+			.find(|v| v.component.id == "app")
+			.unwrap()
+			.component;
+		assert_eq!(kept.targets.len(), all.len() - 1);
+		assert!(!kept.targets.contains(first));
+		// The copy serves only its target, so splitting it again has nothing to do.
+		let err = s
+			.split_component_for_target(&format!("app-{first}"), first, "Split", Source::Ui)
+			.unwrap_err();
+		assert!(err.to_string().contains("nothing to split"), "{err}");
+		let err = s
+			.split_component_for_target("app", first, "Split", Source::Ui)
+			.unwrap_err();
+		assert!(err.to_string().contains("does not apply"), "{err}");
 	}
 }

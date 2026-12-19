@@ -7,9 +7,10 @@ import type { Source } from "./Source";
  */
 export type ChangeEvent = { 
 /**
- * `open`, `edit`, `undo` or `redo`.
+ * `open`, `edit`, `undo` or `redo`; `files` when the staged files changed (a copy ended or files were
+ * removed) and no document did, so the checks, the unstaged list and the components read again.
  */
-kind: 'open' | 'edit' | 'undo' | 'redo', 
+kind: 'open' | 'edit' | 'undo' | 'redo' | 'files', 
 /**
  * The first document changed.
  */

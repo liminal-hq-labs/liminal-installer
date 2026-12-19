@@ -43,6 +43,8 @@ export interface Targets {
 	readonly store: TargetsStore;
 	/** Reads the targets, what each writes and where its files land. A newer read wins over one in flight. */
 	load(): Promise<void>;
+	/** Reads again when read before, as a change from elsewhere (an agent, an undo) needs. */
+	refresh(): Promise<void>;
 	add(target: TargetData, label: string): Promise<TargetView>;
 	update(target: string, patch: TargetPatch, label: string): Promise<TargetView>;
 	move(target: string, index: number, label: string): Promise<void>;
@@ -90,6 +92,9 @@ export function createTargets(api: Api): Targets {
 	return {
 		store,
 		load,
+		refresh: async () => {
+			if (store.getState().loaded) await load();
+		},
 		add: (target, label) => edited(() => api.addTarget(target, label)),
 		update: (target, patch, label) => edited(() => api.updateTarget(target, patch, label)),
 		move: async (target, index, label) => {

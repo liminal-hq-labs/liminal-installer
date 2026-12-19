@@ -106,6 +106,8 @@ export interface Components {
 	patch(id: string, patch: ComponentPatch, label: string): Promise<boolean>;
 	move(id: string, to: number): Promise<boolean>;
 	rename(id: string, newId: string): Promise<boolean>;
+	/** Gives `target` a copy of component `id` that applies to it alone, and picks the copy. True when it worked. */
+	splitForTarget(id: string, target: string): Promise<boolean>;
 	/** Removes a component; the caller has asked the person. */
 	remove(id: string): Promise<boolean>;
 	/** Copies the picked files into the project for a rule, and waits for the copy. */
@@ -156,6 +158,13 @@ export function createComponents(api: Api): Components {
 	/** The targets a component applies to, as full ids. */
 	const appliesTo = (c: ComponentData, targets: TargetView[]): TargetView[] =>
 		targets.filter((x) => c.targets.length === 0 || c.targets.includes(x.target.id));
+
+	/** The target to show matches for: `wanted` when the component gets it, else the first it gets (the backend says which). */
+	const targetFor = (id: string | null, targets: TargetView[], wanted: string): string => {
+		const gets = targets.filter((x) => id !== null && x.components.includes(id));
+		const pool = gets.length > 0 ? gets : targets;
+		return pool.some((x) => x.full_id === wanted) ? wanted : (pool[0]?.full_id ?? '');
+	};
 
 	/** Reads what the picked component's files need: the target's folders, each rule's matches and what lands where. */
 	async function readDetail(mine: number): Promise<void> {
@@ -215,9 +224,7 @@ export function createComponents(api: Api): Components {
 		const selected = items.some((c) => c.component.id === wantedNow)
 			? wantedNow
 			: (items[0]?.component.id ?? null);
-		const matchTarget = targets.some((x) => x.full_id === wantedTarget)
-			? wantedTarget
-			: (targets[0]?.full_id ?? '');
+		const matchTarget = targetFor(selected, targets, wantedTarget);
 		if (mine !== generation) return;
 		store.setState((s) => ({
 			items,
@@ -306,7 +313,12 @@ export function createComponents(api: Api): Components {
 		},
 		async select(id) {
 			if (id === get().selected) return;
-			store.setState({ selected: id, notice: null, error: null });
+			store.setState({
+				selected: id,
+				notice: null,
+				error: null,
+				matchTarget: targetFor(id, get().targets, get().matchTarget),
+			});
 			const mine = ++generation;
 			try {
 				await readDetail(mine);
@@ -367,6 +379,16 @@ export function createComponents(api: Api): Components {
 			);
 			renamed = null;
 			return done !== null;
+		},
+		async splitForTarget(id, target) {
+			const name = get().items.find((c) => c.component.id === id)?.component.name ?? id;
+			return (
+				(await change(
+					() =>
+						api.splitComponentForTarget(id, target, t('history.componentSplit', { name, target })),
+					(copy) => ({ selected: copy.component.id, notice: null }),
+				)) !== null
+			);
 		},
 		async remove(id) {
 			const name = get().items.find((c) => c.component.id === id)?.component.name ?? id;
