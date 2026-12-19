@@ -229,129 +229,133 @@ export function NewProjectForm({
 				void create();
 			}}
 		>
-			<section aria-labelledby="np-templates">
-				<h2 id="np-templates" className={styles.heading}>
-					{t('newProject.templates')}
-				</h2>
-				<p className={cx(text.dim, text.small)}>{t('newProject.templatesHint')}</p>
-				{loadError ? (
-					<p className={text.err} role="alert">
-						{t('newProject.templatesFailed', { why: loadError })}
-					</p>
-				) : templates === null ? (
-					<p className={text.dim} role="status">
-						{t('newProject.loadingTemplates')}
-					</p>
-				) : templates.length === 0 ? (
-					<p className={text.dim}>{t('newProject.noTemplates')}</p>
-				) : (
-					<TemplateGallery
-						templates={templates}
-						selectedId={selectedId}
-						thumbs={thumbs}
-						onPick={pick}
-					/>
-				)}
-			</section>
-
-			{template ? (
-				<div className={styles.columns}>
-					<div className={styles.form}>
-						<h2 className={styles.heading}>{template.name}</h2>
-						{params.map((param, index) => {
-							const own = OWN_LABELS[param.id];
-							const shownProblem = touched[param.id] ? problems?.[param.id] : undefined;
-							return (
-								<ParamField
-									key={`${template.id}/${param.id}`}
-									param={param}
-									label={own ? t(own.label) : param.label}
-									value={valueOf(param, answers)}
-									problem={shownProblem}
-									autoFocus={index === 0}
-									{...(own ? { placeholder: t(own.placeholder) } : {})}
-									onChange={(v) => change(param.id, v)}
-									onBlur={() => setTouched((all) => ({ ...all, [param.id]: true }))}
-									{...(param.kind === 'path' ? { onBrowse: () => browseFile(param.id) } : {})}
-								/>
-							);
-						})}
-						<label className={ui.field}>
-							<span>{t('newProject.createIn')}</span>
-							<span className={styles.row}>
-								<input
-									type="text"
-									value={parent}
-									onChange={(e) => setParent(e.target.value)}
-									placeholder={t('newProject.folderPlaceholder')}
-								/>
-								<button
-									type="button"
-									className={ui.btn}
-									onClick={() =>
-										void host
-											.browse('folder', t('newProject.chooseFolder'), parent || undefined)
-											.then(
-												(p) => p && setParent(p),
-												(e) => setError(errorMessage(e)),
-											)
-									}
-								>
-									{t('newProject.browse')}
-								</button>
-							</span>
-						</label>
-						<p className={cx(text.dim, text.small)}>
-							{dest
-								? t('newProject.filesGoIn', { folder: `${dest}/installer` })
-								: t('newProject.sameFiles')}
+			<div className={chrome.dlgScroll}>
+				<section aria-labelledby="np-templates">
+					<h2 id="np-templates" className={styles.heading}>
+						{t('newProject.templates')}
+					</h2>
+					<p className={cx(text.dim, text.small)}>{t('newProject.templatesHint')}</p>
+					{loadError ? (
+						<p className={text.err} role="alert">
+							{t('newProject.templatesFailed', { why: loadError })}
 						</p>
-					</div>
+					) : templates === null ? (
+						<p className={text.dim} role="status">
+							{t('newProject.loadingTemplates')}
+						</p>
+					) : templates.length === 0 ? (
+						<p className={text.dim}>{t('newProject.noTemplates')}</p>
+					) : (
+						<TemplateGallery
+							templates={templates}
+							selectedId={selectedId}
+							thumbs={thumbs}
+							onPick={pick}
+						/>
+					)}
+				</section>
 
-					<div className={styles.side}>
-						<h2 className={styles.heading}>{t('newProject.livePreview')}</h2>
-						<div className={styles.big}>
-							<Thumbnail
-								shown={shown ?? undefined}
-								failed={shownError !== null}
-								label={t('newProject.thumbnail', { template: template.name })}
-							/>
-						</div>
-						{shown ? (
+				{template ? (
+					<div className={styles.columns}>
+						<div className={styles.form}>
+							<h2 className={styles.heading}>{template.name}</h2>
+							{params.map((param, index) => {
+								const own = OWN_LABELS[param.id];
+								const shownProblem = touched[param.id] ? problems?.[param.id] : undefined;
+								return (
+									<ParamField
+										key={`${template.id}/${param.id}`}
+										param={param}
+										label={own ? t(own.label) : param.label}
+										value={valueOf(param, answers)}
+										problem={shownProblem}
+										autoFocus={index === 0}
+										{...(own ? { placeholder: t(own.placeholder) } : {})}
+										onChange={(v) => change(param.id, v)}
+										onBlur={() => setTouched((all) => ({ ...all, [param.id]: true }))}
+										{...(param.kind === 'path' ? { onBrowse: () => browseFile(param.id) } : {})}
+									/>
+								);
+							})}
+							<label className={ui.field}>
+								<span>{t('newProject.createIn')}</span>
+								<span className={styles.row}>
+									<input
+										type="text"
+										value={parent}
+										onChange={(e) => setParent(e.target.value)}
+										placeholder={t('newProject.folderPlaceholder')}
+									/>
+									<button
+										type="button"
+										className={ui.btn}
+										onClick={() =>
+											void host
+												.browse('folder', t('newProject.chooseFolder'), parent || undefined)
+												.then(
+													(p) => p && setParent(p),
+													(e) => setError(errorMessage(e)),
+												)
+										}
+									>
+										{t('newProject.browse')}
+									</button>
+								</span>
+							</label>
 							<p className={cx(text.dim, text.small)}>
-								{t('newProject.drawnFor', {
-									target: shown.preview.target.split(':')[0] ?? '',
-									renderer: shown.preview.renderer,
-								})}
+								{dest
+									? t('newProject.filesGoIn', { folder: `${dest}/installer` })
+									: t('newProject.sameFiles')}
 							</p>
-						) : null}
-						{shownError ? (
-							<p className={cx(text.err, text.small)}>
-								{t('newProject.previewFailed', { why: shownError })}
-							</p>
-						) : null}
-						<h2 className={styles.heading}>
-							{plan ? tn('newProject.files', plan.writes.length) : t('newProject.files')}
-						</h2>
-						{plan ? (
-							<ul className={styles.files} aria-label={t('newProject.files')}>
-								{plan.writes.map((w) => (
-									<li key={w.path}>
-										<span>{w.path}</span>
-										<span className={text.dim}>{t('newProject.fileSize', { bytes: w.bytes })}</span>
-									</li>
-								))}
-							</ul>
-						) : planError ? (
-							<p className={cx(text.err, text.small)} role="alert">
-								{planError}
-							</p>
-						) : (
-							<p className={cx(text.dim, text.small)}>{t('newProject.filesWait')}</p>
-						)}
+						</div>
+
+						<div className={styles.side}>
+							<h2 className={styles.heading}>{t('newProject.livePreview')}</h2>
+							<div className={styles.big}>
+								<Thumbnail
+									shown={shown ?? undefined}
+									failed={shownError !== null}
+									label={t('newProject.thumbnail', { template: template.name })}
+								/>
+							</div>
+							{shown ? (
+								<p className={cx(text.dim, text.small)}>
+									{t('newProject.drawnFor', {
+										target: shown.preview.target.split(':')[0] ?? '',
+										renderer: shown.preview.renderer,
+									})}
+								</p>
+							) : null}
+							{shownError ? (
+								<p className={cx(text.err, text.small)}>
+									{t('newProject.previewFailed', { why: shownError })}
+								</p>
+							) : null}
+							<h2 className={styles.heading}>
+								{plan ? tn('newProject.files', plan.writes.length) : t('newProject.files')}
+							</h2>
+							{plan ? (
+								<ul className={styles.files} aria-label={t('newProject.files')}>
+									{plan.writes.map((w) => (
+										<li key={w.path}>
+											<span>{w.path}</span>
+											<span className={text.dim}>
+												{t('newProject.fileSize', { bytes: w.bytes })}
+											</span>
+										</li>
+									))}
+								</ul>
+							) : planError ? (
+								<p className={cx(text.err, text.small)} role="alert">
+									{planError}
+								</p>
+							) : (
+								<p className={cx(text.dim, text.small)}>{t('newProject.filesWait')}</p>
+							)}
+						</div>
 					</div>
-				</div>
-			) : null}
+				) : null}
+			</div>
 
 			{error ? (
 				<p className={text.err} role="alert">

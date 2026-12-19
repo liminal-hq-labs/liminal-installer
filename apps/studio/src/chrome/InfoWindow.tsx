@@ -87,19 +87,32 @@ function InfoWindow({ spec, id, store, host, controls }: InfoWindowProps) {
 					</div>
 				) : spec.kind === 'shortcuts' || spec.kind === 'agent' || spec.kind === 'new-project' ? (
 					<div className={styles.dlgBody}>
-						<PageDialog
-							kind={spec.kind}
-							host={host}
-							settings={store.get().settings}
-							onAnswer={(r) => void answer(id, r, controls)}
-						/>
+						{spec.kind === 'new-project' ? (
+							<PageDialog
+								kind={spec.kind}
+								host={host}
+								settings={store.get().settings}
+								onAnswer={(r) => void answer(id, r, controls)}
+							/>
+						) : (
+							<div className={styles.dlgScroll}>
+								<PageDialog
+									kind={spec.kind}
+									host={host}
+									settings={store.get().settings}
+									onAnswer={(r) => void answer(id, r, controls)}
+								/>
+							</div>
+						)}
 						{spec.kind === 'new-project' ? null : (
 							<DialogButtons spec={spec} onAnswer={(r) => void answer(id, r, controls)} />
 						)}
 					</div>
 				) : (
 					<div className={styles.dlgBody}>
-						<DialogMessage spec={spec} />
+						<div className={styles.dlgScroll}>
+							<DialogMessage spec={spec} />
+						</div>
 						<DialogButtons spec={spec} onAnswer={(r) => void answer(id, r, controls)} />
 					</div>
 				)}

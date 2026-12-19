@@ -28,7 +28,7 @@ export function ComponentsScreen() {
 	const move = (id: string, to: number) => void studio.run(() => studio.components.move(id, to));
 
 	return (
-		<div className={ui.screen}>
+		<div className={cx(ui.screen, styles.fill)}>
 			<div className={ui.screenHead}>
 				<div>
 					<h1>{t('components.title')}</h1>

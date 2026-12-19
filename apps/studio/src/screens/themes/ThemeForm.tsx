@@ -76,7 +76,7 @@ function PageRows({
 								<th scope="col">{t('themes.pages.after')}</th>
 								<th scope="col">{t('themes.pages.skippable')}</th>
 								<th scope="col">
-									<span className={styles.srOnly}>{t('themes.pages.actions')}</span>
+									<span className={ui.srOnly}>{t('themes.pages.actions')}</span>
 								</th>
 							</tr>
 						</thead>

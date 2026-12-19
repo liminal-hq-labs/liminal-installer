@@ -257,3 +257,17 @@
 .problems li.error {
 	border-left-color: var(--lis-colour-error);
 }
+
+/*
+ * Text for assistive technology only. It is out of the flow, so its containing block must clip it:
+ * the scroll container (`main`) and the dialog body are `position: relative`. Without that it lands
+ * at the end of the scrolled content and stretches the window surface (see docs/studio.md).
+ */
+.srOnly {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

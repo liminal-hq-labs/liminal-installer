@@ -98,7 +98,7 @@ export function StagedFiles() {
 						<thead>
 							<tr>
 								<th scope="col">
-									<span className={styles.srOnly}>{t('components.staged.picture')}</span>
+									<span className={ui.srOnly}>{t('components.staged.picture')}</span>
 								</th>
 								<th scope="col">{t('components.staged.file')}</th>
 								<th scope="col" className={media.num}>
@@ -107,7 +107,7 @@ export function StagedFiles() {
 								<th scope="col">{t('components.staged.usedBy')}</th>
 								<th scope="col">{t('components.staged.origin')}</th>
 								<th scope="col">
-									<span className={styles.srOnly}>{t('components.actions')}</span>
+									<span className={ui.srOnly}>{t('components.actions')}</span>
 								</th>
 							</tr>
 						</thead>

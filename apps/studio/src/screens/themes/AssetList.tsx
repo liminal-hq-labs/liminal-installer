@@ -74,7 +74,7 @@ export function AssetList({ view }: { view: ThemeView }) {
 						<thead>
 							<tr>
 								<th scope="col">
-									<span className={styles.srOnly}>{t('themes.assets.thumb')}</span>
+									<span className={ui.srOnly}>{t('themes.assets.thumb')}</span>
 								</th>
 								<th scope="col">{t('themes.assets.name')}</th>
 								<th scope="col">{t('themes.assets.kind')}</th>
@@ -83,7 +83,7 @@ export function AssetList({ view }: { view: ThemeView }) {
 								</th>
 								<th scope="col">{t('themes.assets.usedBy')}</th>
 								<th scope="col">
-									<span className={styles.srOnly}>{t('themes.pages.actions')}</span>
+									<span className={ui.srOnly}>{t('themes.pages.actions')}</span>
 								</th>
 							</tr>
 						</thead>

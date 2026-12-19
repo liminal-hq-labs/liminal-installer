@@ -3,11 +3,19 @@
  * SPDX-License-Identifier: Apache-2.0 OR MIT
  */
 
+/* The screen fills the window's content area so the two columns can scroll on their own. */
+.fill {
+	height: 100%;
+	min-height: 0;
+}
 .body {
+	flex: 1 1 360px;
+	min-height: 360px;
 	display: grid;
 	grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+	grid-template-rows: minmax(0, 1fr);
 	gap: 16px;
-	align-items: start;
+	align-items: stretch;
 }
 @media (max-width: 860px) {
 	.body {
@@ -19,6 +27,10 @@
 	flex-direction: column;
 	gap: 8px;
 	min-width: 0;
+	min-height: 0;
+}
+.listColumn > [role='toolbar'] {
+	flex: none;
 }
 .empty {
 	display: flex;
@@ -35,6 +47,11 @@
 	flex-direction: column;
 	gap: 6px;
 	min-width: 0;
+	min-height: 0;
+	flex: 1 1 auto;
+	overflow: auto;
+	/* Room for the focus ring, which the scroll container would clip. */
+	padding: 3px;
 }
 .row {
 	display: grid;
@@ -86,6 +103,9 @@
 	flex-direction: column;
 	gap: 12px;
 	min-width: 0;
+	min-height: 0;
+	overflow: auto;
+	padding: 3px;
 }
 .detailHead {
 	display: flex;
@@ -227,15 +247,6 @@
 	gap: 6px;
 	justify-content: flex-end;
 }
-.srOnly {
-	position: absolute;
-	inline-size: 1px;
-	block-size: 1px;
-	overflow: hidden;
-	clip-path: inset(50%);
-	white-space: nowrap;
-}
-
 .listColumn :global(button) {
 	padding-inline: 8px;
 }
