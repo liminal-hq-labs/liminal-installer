@@ -1310,6 +1310,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "li-stamp"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "li-studio"
 version = "0.1.0"
 dependencies = [
