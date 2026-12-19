@@ -15,9 +15,9 @@ use std::sync::Arc;
 
 use agent::Agent;
 use li_model::{Flow, Layout};
+use li_studio::install_tree::InstallTree;
 use li_studio::layouts::LayoutChoice;
 use li_studio::mcp::McpInfo;
-use li_studio::install_tree::InstallTree;
 use li_studio::media::{MediaEdit, MediaInfo, MediaKind, MediaPlan};
 use li_studio::studio::{FlowView, HistoryView, ProjectSummary, TargetInfo};
 use li_studio::templates::{
@@ -816,6 +816,46 @@ fn get_targets(state: State<AppState>) -> Res<Vec<li_studio::targets_edit::Targe
 }
 
 #[tauri::command]
+fn get_product(state: State<AppState>) -> Res<li_studio::product::ProductView> {
+	state.studio.get_product()
+}
+
+#[tauri::command]
+fn set_product_field(
+	state: State<AppState>,
+	field: String,
+	value: String,
+	label: String,
+) -> Res<li_studio::product::ProductView> {
+	state
+		.studio
+		.set_product_field(&field, &value, &label, Source::Ui)
+}
+
+#[tauri::command]
+fn set_product_icon(
+	state: State<AppState>,
+	field: String,
+	path: Option<String>,
+	label: String,
+) -> Res<li_studio::product::ProductView> {
+	state.studio.set_product_icon(
+		&field,
+		path.as_deref().map(std::path::Path::new),
+		&label,
+		Source::Ui,
+	)
+}
+
+#[tauri::command]
+fn installer_identity(
+	state: State<AppState>,
+	target: String,
+) -> Res<li_studio::product::IdentityView> {
+	state.studio.installer_identity(&target)
+}
+
+#[tauri::command]
 fn add_target(
 	state: State<AppState>,
 	target: li_studio::targets_edit::TargetData,
@@ -1147,6 +1187,10 @@ pub fn run() {
 			split_component_for_target,
 			remove_component,
 			get_targets,
+			get_product,
+			set_product_field,
+			set_product_icon,
+			installer_identity,
 			add_target,
 			update_target,
 			move_target,

@@ -1337,6 +1337,7 @@ dependencies = [
  "li-retro",
  "li-retro-build",
  "li-script",
+ "li-stamp",
  "li-template",
  "ratatui",
  "serde",
