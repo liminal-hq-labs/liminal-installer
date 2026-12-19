@@ -20,6 +20,7 @@ li-render-web.workspace = true
 li-runner.workspace = true
 li-package.workspace = true
 li-retro-build.workspace = true
+li-stamp.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

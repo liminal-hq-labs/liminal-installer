@@ -23,6 +23,7 @@ pub mod catalogue;
 pub mod check;
 pub mod diag;
 pub mod dos;
+pub mod identity;
 pub mod jobs;
 pub mod proc;
 pub mod progress;
