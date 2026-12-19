@@ -1756,7 +1756,6 @@ export const enMessages = {
 	'build.progress.done': '{done} bytes',
 	'build.working': 'Working on {item}',
 	'build.log': 'Build log',
-	'build.log.empty': 'Nothing logged yet.',
 	'build.state.pending': 'Waiting',
 	'build.state.running': 'Building',
 	'build.state.done': 'Built',

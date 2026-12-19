@@ -64,12 +64,13 @@ describe('starting a build', () => {
 		expect(m.panel()!.textContent).toContain('Working on FIZZ.IMG');
 
 		// The log is a polite live region that changes at most once a second.
-		const log = m.panel()!.querySelector('[role="log"]')!;
-		expect(log.getAttribute('aria-live')).toBe('polite');
-		expect(log.textContent).toBe('Nothing logged yet.');
+		// There is no log box until there is something in it.
+		expect(m.panel()!.querySelector('[role="log"]')).toBeNull();
 		await act(async () => {
 			vi.advanceTimersByTime(1000);
 		});
+		const log = m.panel()!.querySelector('[role="log"]')!;
+		expect(log.getAttribute('aria-live')).toBe('polite');
 		expect(log.textContent).toBe('packing');
 
 		await m.emit(

@@ -29,6 +29,20 @@ pub enum Phase {
 	Package,
 }
 
+impl Phase {
+	/// The stage's name as a log line starts with it.
+	pub fn name(self) -> &'static str {
+		match self {
+			Phase::Check => "check",
+			Phase::Compile => "compile",
+			Phase::Pack => "pack",
+			Phase::Runtime => "runtime",
+			Phase::Write => "write",
+			Phase::Package => "package",
+		}
+	}
+}
+
 /// Receives what a build is doing. A caller that does not care passes [`NoProgress`]. The
 /// methods take `&self` so one reporter can be shared with a worker thread.
 pub trait Progress: Send + Sync {

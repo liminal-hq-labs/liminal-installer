@@ -16,7 +16,7 @@ run: <tmp>/out/helper-sample-1.2.3-linux-x86_64.run
 -- files
 658570496199cae90fa36bfdcb0232590c393172fd03cc1d5f490c867c8b356b       2782  helper-sample-1.2.3-linux-x86_64.run
 == build windows-x86:win32-classic (exit 0)
-files: <tmp>/out/win32 (SETUP.EXE, SETUP.LPK and README.TXT; 376 bytes installed from a 2199-byte pack)
+files: <tmp>/out/win32 (SETUP.EXE, SETUP.LPK and README.TXT (Setup's own readme, not the product's); 376 bytes installed from a 2199-byte pack)
 warning: flow `launch` is not used by the Windows runtime, which runs `install` and `uninstall`
 warning: flow `modify` is not used by the Windows runtime, which runs `install` and `uninstall`
 warning: flow `update` is not used by the Windows runtime, which runs `install` and `uninstall`

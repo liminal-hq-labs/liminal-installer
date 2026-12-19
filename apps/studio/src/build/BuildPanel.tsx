@@ -86,7 +86,7 @@ export function BuildPanel() {
 	// Opening the panel moves focus to it, so a keyboard user lands on what Build started.
 	useEffect(() => {
 		if (open) root.current?.focus({ preventScroll: false });
-		if (open) root.current?.scrollIntoView?.({ block: 'nearest' });
+		if (open) root.current?.scrollIntoView?.({ block: 'start' });
 	}, [open]);
 
 	if (!open) return null;
@@ -338,18 +338,20 @@ function Running() {
 					) : null}
 				</div>
 			) : null}
-			<div className={styles.block}>
-				<h3 id="build-log-h">{t('build.log')}</h3>
-				<pre
-					className={styles.log}
-					role="log"
-					aria-live="polite"
-					aria-labelledby="build-log-h"
-					tabIndex={0}
-				>
-					{log || t('build.log.empty')}
-				</pre>
-			</div>
+			{log ? (
+				<div className={styles.block}>
+					<h3 id="build-log-h">{t('build.log')}</h3>
+					<pre
+						className={styles.log}
+						role="log"
+						aria-live="polite"
+						aria-labelledby="build-log-h"
+						tabIndex={0}
+					>
+						{log}
+					</pre>
+				</div>
+			) : null}
 			{revealError ? (
 				<p role="alert" className={text.err}>
 					{t('build.reveal.failed', { message: revealError })}
