@@ -340,18 +340,7 @@ fn backend(e: impl ToString) -> StudioError {
 }
 
 fn sim_for(target: &Target) -> SimMachine {
-	let os = match target
-		.id
-		.split_once('-')
-		.map_or(target.id.as_str(), |(o, _)| o)
-	{
-		"windows" => "windows",
-		"macos" => "macos",
-		"dos" => "windows",
-		"win16" => "windows",
-		_ => "linux",
-	};
-	SimMachine::new().with_os(os)
+	SimMachine::for_target(&target.id)
 }
 
 fn intent(

@@ -1772,6 +1772,7 @@ export const enMessages = {
 	'build.runtime.intro':
 		'The Studio never builds a runtime. Choose the SETUP.EXE you already have; it is kept in Preferences.',
 	'build.runtime.choose': 'Choose file…',
+	'runtime.openSettings': 'Open Runtime settings',
 	'build.runtime.failed': 'Could not use that file: {message}',
 	'build.version.title': 'This project takes its version from a git tag, and there is none',
 	'build.version.label': 'Version to build',

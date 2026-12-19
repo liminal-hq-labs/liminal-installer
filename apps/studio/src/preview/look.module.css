@@ -65,6 +65,9 @@ button.badge:hover {
 	color: var(--lis-warn, #c58b00);
 	background: color-mix(in srgb, var(--lis-warn, #c58b00) 15%, transparent);
 }
+.settingsLink {
+	margin-inline-start: 0.5rem;
+}
 .compareArea {
 	display: flex;
 	flex-direction: column;

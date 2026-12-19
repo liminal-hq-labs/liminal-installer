@@ -8,8 +8,12 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountOverview, result, runtime, status } from '../app/buildTestKit';
+import { openPreferences } from '../preferences/openPreferences';
+
+vi.mock('../preferences/openPreferences', () => ({ openPreferences: vi.fn(async () => true) }));
 
 afterEach(() => {
+	vi.mocked(openPreferences).mockClear();
 	vi.useRealTimers();
 	document.body.replaceChildren();
 });
@@ -218,6 +222,17 @@ describe('a build that cannot start', () => {
 		expect(links).toHaveLength(2);
 		await m.click(links[0]);
 		expect(document.activeElement?.getAttribute('data-target')).toBe('win16-x86:win16');
+	});
+
+	it('links a missing runtime to the Runtimes page in Preferences', async () => {
+		const m = await mountOverview({
+			plans: { [DOS]: { runtimes: [runtime('dos', false)] } },
+		});
+		await m.settle();
+		await m.click(m.button(`Build ${DOS}`));
+		await m.settle();
+		await m.click(m.button('Open Runtime settings'));
+		expect(openPreferences).toHaveBeenCalledWith('runtimes');
 	});
 
 	it('names the missing runtime, takes a chosen file and then builds', async () => {

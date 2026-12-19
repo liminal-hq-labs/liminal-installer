@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useBuild, useStudio } from '../app/StudioContext';
 import { t, tn } from '../i18n/messages';
+import { openPreferences } from '../preferences/openPreferences';
 import { formatBytes } from '../lib/media';
 import type { BuildCause, BuildState, Phase, TargetBuild } from '../lib/types';
 import { runtimeFor } from '../preview/useRealRender';
@@ -222,6 +223,13 @@ function Pending() {
 									onClick={() => void studio.builds.chooseRuntime(r.kind)}
 								>
 									{t('build.runtime.choose')}
+								</button>
+								<button
+									type="button"
+									className={ui.btn}
+									onClick={() => void openPreferences('runtimes')}
+								>
+									{t('runtime.openSettings')}
 								</button>
 							</div>
 							{runtimeError?.kind === r.kind ? (

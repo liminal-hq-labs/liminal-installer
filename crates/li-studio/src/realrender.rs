@@ -85,7 +85,7 @@ impl Runtime {
 	fn where_to_set(self) -> String {
 		let (_, script) = self.built_at();
 		format!(
-			"Set it in Preferences > Projects > Tools or in {}, or as a last resort build it with {script}.",
+			"Set it in Preferences > Runtimes or in {}, or as a last resort build it with {script}.",
 			self.env_var()
 		)
 	}
@@ -1163,7 +1163,7 @@ mod tests {
 		};
 		let e = runner.runtime_exe(Runtime::Win32, &bare).unwrap_err();
 		let text = e.to_string();
-		assert!(text.contains("Preferences > Projects > Tools"), "{text}");
+		assert!(text.contains("Preferences > Runtimes"), "{text}");
 		assert!(text.contains("LIMINST_WIN32_RUNTIME"), "{text}");
 		assert!(text.contains("win32/build.sh"), "{text}");
 		assert_eq!(text.matches("Preferences").count(), 1);
