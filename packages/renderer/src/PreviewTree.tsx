@@ -31,9 +31,6 @@ import {
 } from './model';
 import styles from './renderer.module.css';
 
-/** A sample clock for the Windows taskbar. It is part of the artwork, not a message. */
-const SAMPLE_CLOCK = '4:15 PM';
-
 const camel = (name: string): string =>
 	name.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 
@@ -211,6 +208,7 @@ function Bar({ cx, node, pct }: { cx: Ctx; node: LayoutNode; pct: number }): Rea
 }
 
 function Node({ cx, node }: { cx: Ctx; node: LayoutNode }): ReactNode {
+	if (cx.skip?.has(node)) return null;
 	const p = props(node);
 	const label = text(cx, str(node, 'label'));
 	switch (node.kind) {
@@ -290,7 +288,6 @@ function Node({ cx, node }: { cx: Ctx; node: LayoutNode }): ReactNode {
 			return <Meter cx={cx} node={node} label={label} />;
 		case 'button': {
 			const name = <HotLabel cx={cx} label={str(node, 'label')} hot={str(node, 'hotkey')} />;
-			const plain = str(node, 'label');
 			return (
 				<button
 					className={pv(
@@ -313,16 +310,6 @@ function Node({ cx, node }: { cx: Ctx; node: LayoutNode }): ReactNode {
 							{'< '}
 							{name}
 							{' >'}
-						</>
-					) : cx.look === 'win95' && plain === 'Next' ? (
-						<>
-							{name}
-							{' >'}
-						</>
-					) : cx.look === 'win95' && plain === 'Back' ? (
-						<>
-							{'< '}
-							{name}
 						</>
 					) : (
 						name
@@ -776,131 +763,75 @@ function DosFrame({ cx, pt }: { cx: Ctx; pt: Parts }): ReactNode {
 
 const SVG_PIXEL = { shapeRendering: 'crispEdges', 'aria-hidden': true } as const;
 
-const FileIcons = (): ReactNode => (
-	<>
-		<svg {...SVG_PIXEL} width="34" height="28" viewBox="0 0 34 28">
-			<path d="M1.5 5.5 h11 l3 3 h17 v18 h-31 z" fill="#ffff80" stroke="#808000" />
-			<rect x="2" y="10" width="30" height="1" fill="#ffffff" />
-		</svg>
-		<Arrow />
-		<svg {...SVG_PIXEL} width="34" height="34" viewBox="0 0 34 34">
-			<path d="M9.5 3.5 h11 l5 5 v22 h-16 z" fill="#ffffff" stroke="#404040" />
-			<path d="M20.5 3.5 v5 h5" fill="#dfdfdf" stroke="#404040" />
-			<rect x="4.5" y="18.5" width="10" height="10" fill="#c0c0c0" stroke="#404040" />
-			<rect x="7" y="21" width="5" height="3" fill="#ffffff" />
-		</svg>
-	</>
-);
-const DriveIcon = (): ReactNode => (
-	<svg {...SVG_PIXEL} width="34" height="14" viewBox="0 0 34 14">
-		<rect x="0.5" y="2.5" width="33" height="10" fill="#dfdfdf" stroke="#404040" />
-		<rect x="1" y="3" width="32" height="2" fill="#ffffff" />
-		<rect x="4" y="8" width="18" height="1" fill="#808080" />
-		<rect x="26" y="7" width="4" height="2" fill="#00c000" />
-	</svg>
-);
-const Arrow = (): ReactNode => (
-	<svg {...SVG_PIXEL} width="14" height="14" viewBox="0 0 14 14">
-		<path d="M7 1 L13 7 L10 7 L10 13 L4 13 L4 7 L1 7 Z" fill="#c0c0c0" stroke="#404040" />
-	</svg>
-);
-const TotalIcon = (): ReactNode => (
-	<svg aria-hidden="true" width="34" height="34" viewBox="0 0 34 34">
-		<circle cx="20" cy="15" r="12" fill="#e0e0e0" stroke="#404040" />
-		<circle cx="20" cy="15" r="9" fill="none" stroke="#8fd3ff" strokeWidth="2" />
-		<circle cx="20" cy="15" r="6" fill="none" stroke="#ffd36b" strokeWidth="2" />
-		<circle cx="20" cy="15" r="3" fill="#ffffff" stroke="#404040" />
-		<rect x="2.5" y="20.5" width="11" height="11" fill="#202020" stroke="#000" />
-		<rect x="5" y="21" width="6" height="4" fill="#c0c0c0" />
-		<rect x="4" y="27" width="8" height="4" fill="#ffffff" />
-	</svg>
-);
-const LowIcon = ({ low, label }: { low: boolean; label: string }): ReactNode => (
-	<svg aria-hidden="true" width="34" height="34" viewBox="0 0 34 34">
-		<path
-			d="M10.5 1.5 h13 l9 9 v13 l-9 9 h-13 l-9 -9 v-13 z"
-			fill={low ? '#ff4040' : '#d4d4d4'}
-			stroke={low ? '#800000' : '#a0a0a0'}
-		/>
-		<text
-			x="17"
-			y="21"
-			textAnchor="middle"
-			fontFamily="Tahoma, Verdana, sans-serif"
-			fontSize="10"
-			fontWeight="700"
-			fill="#ffffff"
-		>
-			{label}
-		</text>
-	</svg>
-);
+/** The Windows 95 setup program's wizard geometry, in pixels (`win32/setup/src/gui.rs`). */
+const WIZARD = {
+	/** The plain teal banner's width, when the theme has no side picture. */
+	banner: 150,
+	/** The client width with the plain banner. */
+	plain: 514,
+	/** The page's width beside a side picture: 336 makes a 500-pixel client for a 164-pixel picture. */
+	sidePage: 336,
+	/** The page area's height with the plain banner; with a side picture it is the picture's height. */
+	page: 450,
+	/** The button row under the page. */
+	bar: 52,
+	/** The margin round the page. */
+	pad: 14,
+} as const;
 
-/** The classic Windows setup status group: file, total and free-space gauges as lit-block columns. */
-function WinStatus({ cx, meters }: { cx: Ctx; meters: LayoutNode[] }): ReactNode {
-	if (meters.length === 0) return null;
-	return (
-		<div className={pv('pv-status')} role="group" aria-label={t('renderer.setupStatus')}>
-			{meters.map((m, mi) => {
-				const pct = Math.round(fraction(cx, m) * 100);
-				const source = meterSource(m);
-				const low = isLow(m, pct);
-				const lit = Math.round((pct / 100) * 14);
-				const colourOf = source === 'free_space' ? (low ? '#c00000' : '#800080') : '#000080';
-				return (
-					<div
-						key={mi}
-						className={pv('pv-vmeter')}
-						data-kind="meter"
-						data-source={source}
-						{...at(cx, m)}
-						role="meter"
-						aria-label={text(cx, str(m, 'label'))}
-						aria-valuenow={pct}
-						aria-valuemin={0}
-						aria-valuemax={100}
-					>
-						<span className={pv('pv-vgauge', 'pv-sunken')}>
-							{Array.from({ length: 14 }, (_, b) => (
-								<i key={b} style={{ background: b < lit ? colourOf : 'transparent' }} />
-							))}
-						</span>
-						<span className={pv('pv-vicons')}>
-							{source === 'file' ? (
-								<FileIcons />
-							) : source === 'total' ? (
-								<>
-									<DriveIcon />
-									<Arrow />
-									<TotalIcon />
-								</>
-							) : (
-								<>
-									<DriveIcon />
-									<span style={{ height: 14 }} />
-									<LowIcon low={low} label={str(m, 'warn_label') || t('renderer.low')} />
-								</>
-							)}
-						</span>
-					</div>
-				);
-			})}
-		</div>
-	);
-}
+/** The actions the Win32 setup program draws as its bar's buttons (`gui.rs`), not in the page. */
+const BAR_ACTIONS = new Set(['back', 'next', 'commit', 'finish', 'ok', 'cancel']);
 
-function WinFrame({ cx, pt }: { cx: Ctx; pt: Parts }): ReactNode {
-	const bd = pt.backdrop ? props(pt.backdrop) : {};
+/** The nodes in `n` and below it that `test` picks. */
+const findAll = (n: LayoutNode, test: (n: LayoutNode) => boolean): LayoutNode[] => [
+	...(test(n) ? [n] : []),
+	...(n.children ?? []).flatMap((c) => findAll(c, test)),
+];
+const isBarButton = (n: LayoutNode): boolean =>
+	n.kind === 'button' && BAR_ACTIONS.has(str(n, 'action') || 'next');
+
+/**
+ * Windows 95 and later as the Win32 setup program draws it (D211): one window titled with the
+ * product, the theme's side picture (or a teal banner naming the product) with the step caption
+ * over its foot, the page's title as a bold heading, its controls, and Back, Next and Cancel in a
+ * row of their own. The runtime draws no stage backdrop, credit, taskbar or pixel art, so neither
+ * does this. The stage's status meters are drawn in the page, ahead of it, on a commit page only,
+ * as the compiler puts them there.
+ */
+function WizardFrame({
+	cx,
+	pt,
+	wizard,
+}: {
+	cx: Ctx;
+	pt: Parts;
+	wizard: RenderOptions['wizard'];
+}): ReactNode {
 	const fp = props(pt.frame);
-	const title = text(cx, String(fp.title ?? ''));
+	const product = cx.vars['product.name'] ?? '';
+	const caption = t('renderer.wizardTitle', { product });
+	const heading = text(cx, String(fp.title ?? ''));
+	const side = wizard?.side ?? null;
+	const step = wizard?.step ?? null;
+	const bannerW = side ? side.width : WIZARD.banner;
+	const clientW = side ? side.width + WIZARD.sidePage : WIZARD.plain;
+	const pageH = side ? side.height : WIZARD.page;
+	// The runtime puts every Back, Next and Cancel the page has in the bar, wherever the layout puts
+	// it, and draws no images.
+	const meters = wizard?.commit ? pt.status : [];
+	const all = [...meters, ...pt.body, ...pt.footer];
+	const buttons = all.flatMap((n) => findAll(n, isBarButton));
+	const images = all.flatMap((n) => findAll(n, (c) => c.kind === 'image'));
+	const page: Ctx = { ...cx, skip: new Set([...buttons, ...images]) };
+	const slotOf = (n: LayoutNode): number => {
+		const action = str(n, 'action');
+		return action === 'back' ? 0 : action === 'cancel' ? 2 : 1;
+	};
 	return (
-		<div className={pv('pv-stage')} {...at(cx, pt.backdrop)}>
-			<div className={pv('pv-w-mark')}>{text(cx, String(bd.title ?? ''))}</div>
-			<div className={pv('pv-w-sub')}>{text(cx, String(bd.subtitle ?? ''))}</div>
-			<div className={pv('pv-w-credit')}>{text(cx, String(bd.credit ?? ''))}</div>
-			<div className={pv('pv-w-dialog')} role="dialog" aria-label={title} {...at(cx, pt.frame)}>
+		<div className={pv('pv-stage', 'pv-wz-desk')} {...at(cx, pt.backdrop)}>
+			<div className={pv('pv-wz-window')} role="dialog" aria-label={caption} {...at(cx, pt.frame)}>
 				<div className={pv('pv-w-title')}>
-					<span>{title}</span>
+					<span>{caption}</span>
 					<button
 						className={pv('pv-w-close')}
 						type="button"
@@ -915,37 +846,52 @@ function WinFrame({ cx, pt }: { cx: Ctx; pt: Parts }): ReactNode {
 						</svg>
 					</button>
 				</div>
-				<div className={pv('pv-w-main')}>
-					{pt.side.length ? (
-						<div className={pv('pv-w-side')} aria-hidden="true">
-							<List cx={cx} nodes={pt.side} />
-						</div>
-					) : null}
-					<div className={pv('pv-w-content')}>
-						<List cx={cx} nodes={pt.body} />
+				<div
+					className={pv('pv-wz-client')}
+					style={{ width: clientW, height: pageH + WIZARD.bar }}
+					data-wizard-client={`${clientW}x${pageH + WIZARD.bar}`}
+				>
+					<div
+						className={pv('pv-wz-banner', !side && 'pv-wz-plain')}
+						style={{ width: bannerW, height: pageH }}
+						aria-hidden="true"
+					>
+						{side ? (
+							<img
+								className={pv('pv-wz-picture')}
+								src={side.src}
+								alt=""
+								width={side.width}
+								height={side.height}
+							/>
+						) : (
+							<span className={pv('pv-wz-name')}>{product}</span>
+						)}
+						{step ? (
+							<span className={pv('pv-wz-step')}>
+								{t('renderer.stepOf', { value: step.number, max: step.total })}
+							</span>
+						) : null}
+					</div>
+					<div
+						className={pv('pv-wz-page')}
+						style={{
+							left: bannerW + WIZARD.pad,
+							width: clientW - bannerW - 2 * WIZARD.pad,
+							height: pageH - WIZARD.pad,
+						}}
+					>
+						{heading ? <div className={pv('pv-wz-heading')}>{heading}</div> : null}
+						<List cx={page} nodes={[...meters, ...pt.body]} />
+					</div>
+					<div className={pv('pv-wz-bar')} style={{ top: pageH }}>
+						{[0, 1, 2].map((slot) => (
+							<span key={slot} className={pv('pv-wz-slot', slot === 2 && 'pv-wz-last')}>
+								<List cx={cx} nodes={buttons.filter((b) => slotOf(b) === slot).slice(0, 1)} />
+							</span>
+						))}
 					</div>
 				</div>
-				<div className={pv('pv-w-sep')} />
-				<div className={pv('pv-w-footer')}>
-					<List cx={cx} nodes={pt.footer.flatMap((f) => f.children ?? [])} />
-				</div>
-			</div>
-			<WinStatus cx={cx} meters={pt.status} />
-			<div className={pv('pv-w-task')}>
-				<span className={pv('pv-w-start')}>
-					<svg {...SVG_PIXEL} width="16" height="14" viewBox="0 0 16 14">
-						<rect x="1" y="1" width="6" height="5" fill="#f00" />
-						<rect x="8" y="1" width="6" height="5" fill="#0a0" />
-						<rect x="1" y="7" width="6" height="5" fill="#00f" />
-						<rect x="8" y="7" width="6" height="5" fill="#ff0" />
-					</svg>
-					{t('renderer.start')}
-				</span>
-				<span className={pv('pv-w-win')}>
-					{text(cx, String(bd.taskbar ?? t('renderer.setup')))}
-				</span>
-				<span className={pv('pv-w-spacer')} />
-				<span className={pv('pv-w-clock')}>{SAMPLE_CLOCK}</span>
 			</div>
 		</div>
 	);
@@ -1189,7 +1135,7 @@ export function PreviewTree({ root, options: o }: { root: LayoutNode; options: R
 				) : look === 'win31' ? (
 					<Win31Frame cx={cx} pt={pt} />
 				) : look === 'win95' ? (
-					<WinFrame cx={cx} pt={pt} />
+					<WizardFrame cx={cx} pt={pt} wizard={o.wizard} />
 				) : look === 'win11' ? (
 					<Win11Frame cx={cx} pt={pt} />
 				) : (
@@ -1244,7 +1190,8 @@ export function LayoutPreview({
 		},
 		[screen],
 	);
-	return <PreviewTree root={screen.root} options={{ ...o, renderer, pathOf }} />;
+	const wizard = { commit: step.kind === 'commit', ...o.wizard };
+	return <PreviewTree root={screen.root} options={{ ...o, renderer, pathOf, wizard }} />;
 }
 
 /**

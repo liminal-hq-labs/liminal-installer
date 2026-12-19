@@ -13,11 +13,14 @@ export {
 	hasSchemes,
 	isModern,
 	lookFor,
+	runtimeStep,
 	type Interact,
 	type Live,
 	type Look,
 	type RenderOptions,
 	type Scheme,
+	type StepLike,
+	type Wizard,
 } from './model';
 export { resolveForRenderer } from './resolve';
 export {
