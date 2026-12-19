@@ -20,6 +20,7 @@ fn fixture(scope: Scope) -> PackageInfo {
 		description: "A space adventure about carbonated heroics.".into(),
 		licence: Some("MIT".into()),
 		homepage: Some("https://example.org/fizz".into()),
+		copyright: "\u{a9} 2026 Liminal HQ".into(),
 		arch: Arch::X86_64,
 		scope,
 		target: "linux-x86_64".into(),
@@ -324,4 +325,70 @@ fn from_project_reports_missing_files_and_foreign_placeholders() {
 		PackageInfo::from_project(&installer, &foreign, &installer.targets[0], "1", dir.path())
 			.unwrap_err();
 	assert!(err.to_string().contains("{start_menu}"), "{err}");
+}
+
+fn bare(scope: Scope) -> PackageInfo {
+	PackageInfo {
+		licence: None,
+		homepage: None,
+		copyright: "\u{a9} Liminal HQ".into(),
+		..fixture(scope)
+	}
+}
+
+#[test]
+fn deb_control_and_copyright_with_and_without_the_optional_fields() {
+	let with = fixture(Scope::Machine);
+	let control = deb::control(&with, 4);
+	assert!(control.contains("Homepage: https://example.org/fizz\n"));
+	assert!(control.contains("Description: A space adventure about carbonated heroics.\n"));
+	let copyright = deb::copyright_file(&with);
+	assert!(copyright.contains("Copyright: \u{a9} 2026 Liminal HQ\n"));
+	assert!(copyright.ends_with("License: MIT\n"));
+
+	let without = bare(Scope::Machine);
+	assert!(!deb::control(&without, 4).contains("Homepage"));
+	let copyright = deb::copyright_file(&without);
+	assert!(copyright.contains("Copyright: \u{a9} Liminal HQ\n"));
+	assert!(copyright.ends_with("License: Proprietary\n"));
+}
+
+#[test]
+fn rpm_and_pkgbuild_say_the_licence_id_and_never_a_file_name() {
+	let spec = rpm::spec(&fixture(Scope::Machine));
+	assert!(spec.contains("Summary:        A space adventure about carbonated heroics.\n"));
+	assert!(spec.contains("License:        MIT\n"));
+	assert!(spec.contains("URL:            https://example.org/fizz\n"));
+	let bare_spec = rpm::spec(&bare(Scope::Machine));
+	assert!(bare_spec.contains("License:        Proprietary\n"));
+	assert!(!bare_spec.contains("URL:"));
+
+	let pkgbuild = arch::pkgbuild(&fixture(Scope::Machine), "abc");
+	assert!(pkgbuild.contains("license=('MIT')\n"));
+	assert!(pkgbuild.contains("url='https://example.org/fizz'\n"));
+	let bare_pkgbuild = arch::pkgbuild(&bare(Scope::Machine), "abc");
+	assert!(bare_pkgbuild.contains("license=('custom')\n"));
+	assert!(!bare_pkgbuild.contains("url="));
+}
+
+#[test]
+fn freebsd_manifest_splits_a_licence_expression() {
+	let mut info = fixture(Scope::Machine);
+	info.licence = Some("Apache-2.0 OR MIT".into());
+	let manifest = freebsd::manifest(&info, 14).unwrap();
+	assert!(manifest.contains("\"licenselogic\": \"or\""), "{manifest}");
+	assert!(manifest.contains("\"Apache-2.0\""), "{manifest}");
+	assert!(manifest.contains("\"MIT\""), "{manifest}");
+	let plain = freebsd::manifest(&bare(Scope::Machine), 14).unwrap();
+	assert!(!plain.contains("licenselogic"), "{plain}");
+	assert!(plain.contains("https://localhost/"));
+}
+
+#[test]
+fn macos_info_plist_carries_the_copyright_line() {
+	let plist = macos::info_plist(&fixture(Scope::Machine));
+	assert!(
+		plist.contains("<string>\u{a9} 2026 Liminal HQ</string>"),
+		"{plist}"
+	);
 }

@@ -173,14 +173,13 @@ impl Builder for NativeBuilder {
 				return Ok(built);
 			}
 		}
-		let mut info = PackageInfo::from_project(
+		let info = PackageInfo::from_project(
 			&req.project.installer,
 			&req.project.components,
 			req.target,
 			&req.version,
 			&req.project.dir,
 		)?;
-		info.licence = req.project.installer.product.licence.clone();
 		let outputs = if !req.outputs.is_empty() {
 			req.outputs.clone()
 		} else if !req.target.outputs.is_empty() {

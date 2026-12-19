@@ -24,11 +24,19 @@ pub fn control(info: &PackageInfo, installed_size_kib: u64) -> String {
 	if let Some(h) = &info.homepage {
 		out.push_str(&format!("Homepage: {h}\n"));
 	}
-	out.push_str(&format!("Description: {}\n", info.name));
-	if info.description != info.name {
-		out.push_str(&format!(" {}\n", info.description));
-	}
+	out.push_str(&format!("Description: {}\n", info.description));
 	out
+}
+
+/// `/usr/share/doc/<slug>/copyright`, in the machine-readable format: the copyright line and the
+/// licence's SPDX expression, or `Proprietary` when the product names none.
+pub fn copyright_file(info: &PackageInfo) -> String {
+	format!(
+		"Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\nUpstream-Name: {}\n\nFiles: *\nCopyright: {}\nLicense: {}\n",
+		info.name,
+		info.copyright,
+		info.licence.as_deref().unwrap_or("Proprietary")
+	)
 }
 
 /// Writes the package tree under `root`: `DEBIAN/control`, the payload under `/opt/<slug>` and
@@ -57,7 +65,13 @@ pub fn write_tree(info: &PackageInfo, root: &Path) -> Result<u64> {
 				.map_err(|err| PackageError::io(&link, err))?;
 		}
 	}
-	let size = bytes.div_ceil(1024);
+	let doc = doc_dir(root, info);
+	std::fs::create_dir_all(&doc).map_err(|err| PackageError::io(&doc, err))?;
+	let copyright_path = doc.join("copyright");
+	std::fs::write(&copyright_path, copyright_file(info))
+		.map_err(|err| PackageError::io(&copyright_path, err))?;
+	set_mode(&copyright_path, 0o644)?;
+	let size = (bytes + copyright_file(info).len() as u64).div_ceil(1024);
 	let debian = root.join("DEBIAN");
 	std::fs::create_dir_all(&debian).map_err(|err| PackageError::io(&debian, err))?;
 	set_mode(&debian, 0o755)?;
@@ -66,6 +80,10 @@ pub fn write_tree(info: &PackageInfo, root: &Path) -> Result<u64> {
 		.map_err(|err| PackageError::io(&control_path, err))?;
 	set_mode(&control_path, 0o644)?;
 	Ok(size)
+}
+
+fn doc_dir(root: &Path, info: &PackageInfo) -> std::path::PathBuf {
+	root.join("usr/share/doc").join(info.slug())
 }
 
 #[cfg(unix)]
