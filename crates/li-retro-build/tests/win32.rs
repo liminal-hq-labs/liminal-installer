@@ -180,7 +180,9 @@ fn installs_with_long_names_shortcuts_and_an_uninstall_entry() {
 		assert_eq!((a.size, a.crc), (b.1, b.2), "{name}");
 	}
 	assert_eq!(r.keys, ["hq.liminal.lt-fizz"]);
-	assert_eq!(r.shortcuts.len(), 1);
+	// The product's own item and the uninstaller's.
+	assert_eq!(r.shortcuts.len(), 2);
+	assert!(r.shortcuts[1].ends_with("Uninstall Lieutenant Fizz — Episode One.lnk"));
 	assert_eq!(r.extras, ["UNINST.EXE", "UNINST.DAT"]);
 	assert_eq!(r.dirs[0], ".");
 }

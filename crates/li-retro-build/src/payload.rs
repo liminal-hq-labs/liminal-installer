@@ -190,6 +190,12 @@ pub fn build(
 			let rel = rel_of(&s.target).map_err(|e| {
 				CompileError::Message(format!("component `{}` shortcut `{}`: {e}", c.id, s.name))
 			})?;
+			// A component shared with other systems names its program without `.exe`; Windows needs it.
+			let rel = if flavour == Flavour::Win32 {
+				with_exe(rel, &files)
+			} else {
+				rel
+			};
 			let args = s.args.clone().unwrap_or_default();
 			let startup = s.place.trim_matches(['{', '}']) == "startup";
 			if flavour == Flavour::Win32 {
@@ -227,21 +233,7 @@ pub fn build(
 					flavour.name()
 				));
 			}
-			let stem = rel
-				.rsplit('\\')
-				.next()
-				.unwrap_or(&rel)
-				.split('.')
-				.next()
-				.unwrap_or("RUN")
-				.to_owned();
-			let mut batch = format!("{stem}.BAT");
-			let mut n = 1;
-			while batches.contains(&batch) || rel.eq_ignore_ascii_case(&batch) {
-				batch = format!("{}{n}.BAT", &stem[..stem.len().min(7)]);
-				n += 1;
-			}
-			batches.push(batch.clone());
+			let batch = unique_batch(&rel, &mut batches);
 			ops.push(Op::Shortcut {
 				name: s.name.clone(),
 				target: rel,
@@ -276,6 +268,13 @@ pub fn build(
 		// Every operation this component added belongs to it.
 		owners.resize(ops.len(), ci as u16);
 	}
+	if flavour != Flavour::Dos
+		&& let Some(op) = readme_op(project, flavour, &files, &mut batches, warnings)
+	{
+		// The component that installs the file owns the item: unticked, the item is not made.
+		owners.push(op.1);
+		ops.push(op.0);
+	}
 	for pre in &project.installer.uninstall.pre {
 		if flavour != Flavour::Win32 {
 			warnings.push(format!(
@@ -307,6 +306,98 @@ pub fn build(
 	}
 	let (entries, data) = files.into_iter().unzip();
 	Ok((entries, data, ops, owners))
+}
+
+/// The path below the install folder the product's `readme` names, as the target's destination,
+/// when some component installs it.
+pub fn readme_dest<'a>(
+	project: &Project,
+	flavour: Flavour,
+	mut files: impl Iterator<Item = &'a FileEntry>,
+) -> Option<(String, u16)> {
+	let readme = project
+		.installer
+		.product
+		.readme
+		.as_deref()?
+		.replace('\\', "/");
+	let rel = match flavour {
+		Flavour::Win32 => win_rel(&readme),
+		_ => dos_rel(&readme),
+	}
+	.ok()?;
+	files
+		.find(|f| f.dest.eq_ignore_ascii_case(&rel))
+		.map(|f| (f.dest.clone(), f.component))
+}
+
+/// The "Read me" shortcut for the product's `readme` and the component that owns it. The Windows 3.1
+/// item has a launcher batch file only for the day Program Manager is absent.
+fn readme_op(
+	project: &Project,
+	flavour: Flavour,
+	files: &[(FileEntry, Vec<u8>)],
+	batches: &mut Vec<String>,
+	warnings: &mut Vec<String>,
+) -> Option<(Op, u16)> {
+	let Some((dest, owner)) = readme_dest(project, flavour, files.iter().map(|(f, _)| f)) else {
+		if project.installer.product.readme.is_some() {
+			warnings.push(format!(
+				"`readme` names a file this target does not install, so it has no Read me shortcut: {}",
+				project.installer.product.readme.as_deref().unwrap_or("")
+			));
+		}
+		return None;
+	};
+	let batch = if flavour == Flavour::Win32 {
+		String::new()
+	} else {
+		unique_batch(&dest, batches)
+	};
+	Some((
+		Op::Shortcut {
+			name: "Read me".to_owned(),
+			target: dest,
+			batch,
+		},
+		owner,
+	))
+}
+
+/// A launcher's file name for the program at `rel`, one `batches` does not hold yet; it is added.
+fn unique_batch(rel: &str, batches: &mut Vec<String>) -> String {
+	let stem = rel
+		.rsplit('\\')
+		.next()
+		.unwrap_or(rel)
+		.split('.')
+		.next()
+		.unwrap_or("RUN")
+		.to_owned();
+	let mut batch = format!("{stem}.BAT");
+	let mut n = 1;
+	while batches.contains(&batch) || rel.eq_ignore_ascii_case(&batch) {
+		batch = format!("{}{n}.BAT", &stem[..stem.len().min(7)]);
+		n += 1;
+	}
+	batches.push(batch.clone());
+	batch
+}
+
+/// `target` with `.exe` and the case the installed file has, when it names a program without its
+/// extension and the file is among `files`.
+fn with_exe(target: String, files: &[(FileEntry, Vec<u8>)]) -> String {
+	if target.rsplit('\\').next().unwrap_or("").contains('.') {
+		return target;
+	}
+	let exe = format!("{target}.exe");
+	match files
+		.iter()
+		.find(|(f, _)| f.dest.eq_ignore_ascii_case(&exe))
+	{
+		Some((f, _)) => f.dest.clone(),
+		None => target,
+	}
 }
 
 /// The registered name of a file type: the product id and the extension, so two products never
@@ -346,16 +437,8 @@ fn file_type_op(
 		.or_else(|| c.shortcut.first().map(|s| s.target.as_str()))
 		.ok_or_else(|| "no `open_with` and no shortcut names the program".to_string())?;
 	let mut target = rel_of(open).map_err(|e| e.to_string())?;
-	// A component shared with other systems names its program without `.exe`; Windows needs it.
-	let bare = !target.rsplit('\\').next().unwrap_or("").contains('.');
-	if flavour == Flavour::Win32 && bare {
-		let exe = format!("{target}.exe");
-		if let Some((f, _)) = files
-			.iter()
-			.find(|(f, _)| f.dest.eq_ignore_ascii_case(&exe))
-		{
-			target = f.dest.clone();
-		}
+	if flavour == Flavour::Win32 {
+		target = with_exe(target, files);
 	}
 	Ok(Op::FileType {
 		prog_id: prog_id(&project.installer.product.id, &ext),
