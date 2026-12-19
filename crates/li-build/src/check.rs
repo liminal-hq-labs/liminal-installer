@@ -7,8 +7,12 @@ use std::collections::BTreeSet;
 
 use li_model::{Node, StepType, Target};
 
-use crate::diag::{Diagnostic, DiagnosticAt, Report};
+use crate::diag::{Diagnostic, DiagnosticAt, Report, Severity};
 use crate::project::{Project, ThemeData};
+
+mod product;
+
+pub use product::{ICON_MAX_BYTES, IconImage, read_ico_directory};
 
 /// One set of checks over a loaded project. Implementations add their own findings and are run
 /// together by [`check_project`].
@@ -70,11 +74,25 @@ pub fn check_project(
 /// The checks a build refuses on: [`DefaultChecker`] and [`EngineChecker`] over one target (by
 /// id or `id:renderer`). A report with errors means the build does not start.
 pub fn gate(project: &Project, target: &str) -> Report {
-	check_project(
+	let report = check_project(
 		project,
 		&[target.to_owned()],
 		&[&DefaultChecker, &EngineChecker],
-	)
+	);
+	// A licence that is a bundled template's text is a warning to `check` and an error to a
+	// build (D197).
+	let template_licence = product::licence_is_template_text(project);
+	let diagnostics = report
+		.diagnostics
+		.into_iter()
+		.map(|mut d| {
+			if template_licence && d.code == "licence-placeholder" {
+				d.severity = Severity::Error;
+			}
+			d
+		})
+		.collect();
+	Report::new(report.targets, diagnostics)
 }
 
 fn file_of(_project: &Project, name: &str) -> String {
@@ -127,6 +145,7 @@ impl ProjectChecker for DefaultChecker {
 		check_components(project, targets, &mut d);
 		check_flows(project, targets, &mut d);
 		check_themes(project, targets, &mut d);
+		product::check_product(project, targets, &mut d);
 		d
 	}
 }

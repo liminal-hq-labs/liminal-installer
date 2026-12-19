@@ -1,6 +1,14 @@
 == check (exit 0)
+warning[licence-placeholder]: `LICENCE.TXT` still holds stand-in text; write your own licence before shipping
+  --> installer/installer.toml
+warning[stale-product-name]: layout `confirm-uninstall` says "Neutral Sample", a sample product's name, and this product is "Plume Notes"
+  --> installer/layouts/confirm-uninstall.layout.json
+warning[stale-product-name]: layout `update-offer` says "Neutral Sample", a sample product's name, and this product is "Plume Notes"
+  --> installer/layouts/update-offer.layout.json
+warning[uninstall-finish-reuses-install]: the uninstall flow ends on the install flow's `done` layout, which talks about installing
+  --> installer/flows/uninstall.flow.json
 warning[updates-native-updater]: with a native Windows install the Tauri updater runs Tauri's own setup over the files the engine placed; the engine catches the receipt up on the next launch or repair, and uninstall leaves the updater's uninstall.exe behind (installer.toml [updates])
-Checked 3 targets: 0 errors, 1 warning.
+Checked 3 targets: 0 errors, 5 warnings.
 == check --json (exit 0)
 {
 	"ok": true,
@@ -10,8 +18,42 @@ Checked 3 targets: 0 errors, 1 warning.
 		"windows-x86_64"
 	],
 	"errors": 0,
-	"warnings": 1,
+	"warnings": 5,
 	"diagnostics": [
+		{
+			"severity": "warning",
+			"code": "licence-placeholder",
+			"message": "`LICENCE.TXT` still holds stand-in text; write your own licence before shipping",
+			"file": "installer/installer.toml"
+		},
+		{
+			"severity": "warning",
+			"code": "stale-product-name",
+			"message": "layout `confirm-uninstall` says \"Neutral Sample\", a sample product's name, and this product is \"Plume Notes\"",
+			"file": "installer/layouts/confirm-uninstall.layout.json",
+			"at": {
+				"layout": "confirm-uninstall"
+			}
+		},
+		{
+			"severity": "warning",
+			"code": "stale-product-name",
+			"message": "layout `update-offer` says \"Neutral Sample\", a sample product's name, and this product is \"Plume Notes\"",
+			"file": "installer/layouts/update-offer.layout.json",
+			"at": {
+				"layout": "update-offer"
+			}
+		},
+		{
+			"severity": "warning",
+			"code": "uninstall-finish-reuses-install",
+			"message": "the uninstall flow ends on the install flow's `done` layout, which talks about installing",
+			"file": "installer/flows/uninstall.flow.json",
+			"at": {
+				"flow": "uninstall",
+				"layout": "done"
+			}
+		},
 		{
 			"severity": "warning",
 			"code": "updates-native-updater",
@@ -32,11 +74,12 @@ c4fc59bbff28112d370a12435c60479b758fabc98827c9ffbb5d98cbacb923a9         43  plu
 59c7931732c491ba7a1ed71335ba4734e810f7a2867795bdda00672cdc78fdd4        180  plumenotes_1.2.3_amd64-tree/opt/plumenotes/plume-notes
 7ba60100800a3b3c246ebadad535e971506759752cda380a62c5426e057a5ff1        202  plumenotes_1.2.3_amd64-tree/opt/plumenotes/plume-sync
 symlink  plumenotes_1.2.3_amd64-tree/usr/bin/plumenotes -> /opt/plumenotes/plume-notes
+f4b1574d5ad31d3f197e6228d7e815c8d6cfba106ee1c254a3760b8081d301da        158  plumenotes_1.2.3_amd64-tree/usr/share/doc/plumenotes/copyright
 == build macos-aarch64:canvas (exit 0)
 pkg: <tmp>/out/distribution.xml (wrote distribution.xml and Info.plist; build with `pkgbuild` and `productbuild`)
 pkg: <tmp>/out/distribution.xml (wrote distribution.xml and Info.plist; build with `pkgbuild` and `productbuild`)
 -- files
-1042b50a02adbcb81912d17373b53ed57d2f80027f2948838ff272680e878938        865  Info.plist
+d57316fd9d11b27ae7649d34ee3e6cb53e164c2d98056596c1c3483aa76466c7        868  Info.plist
 6eb8fa399e06e9a90ea0a81f237f8279d4519747637c2cdb05cc8e81635221f7        708  distribution.xml
 == build windows-x86_64:canvas (exit 0)
 setup-exe: `setup-exe` is not available yet; skipped

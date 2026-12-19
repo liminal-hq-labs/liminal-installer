@@ -1,5 +1,9 @@
 == check (exit 0)
-Checked 4 targets: 0 errors, 0 warnings.
+warning[licence-placeholder]: `LICENCE.TXT` still holds stand-in text; write your own licence before shipping
+  --> installer/installer.toml
+warning[uninstall-finish-reuses-install]: the uninstall flow ends on the install flow's `done` layout, which talks about installing
+  --> installer/flows/uninstall.flow.json
+Checked 4 targets: 0 errors, 2 warnings.
 == check --json (exit 0)
 {
 	"ok": true,
@@ -10,8 +14,25 @@ Checked 4 targets: 0 errors, 0 warnings.
 		"windows-x86_64"
 	],
 	"errors": 0,
-	"warnings": 0,
-	"diagnostics": []
+	"warnings": 2,
+	"diagnostics": [
+		{
+			"severity": "warning",
+			"code": "licence-placeholder",
+			"message": "`LICENCE.TXT` still holds stand-in text; write your own licence before shipping",
+			"file": "installer/installer.toml"
+		},
+		{
+			"severity": "warning",
+			"code": "uninstall-finish-reuses-install",
+			"message": "the uninstall flow ends on the install flow's `done` layout, which talks about installing",
+			"file": "installer/flows/uninstall.flow.json",
+			"at": {
+				"flow": "uninstall",
+				"layout": "done"
+			}
+		}
+	]
 }
 == build linux-x86_64:canvas (exit 0)
 run: <tmp>/out/neutral-sample-1.2.3-linux-x86_64.run
