@@ -98,6 +98,41 @@ ignore_failure = true      # carry on when it fails or outlasts wait_ms; the def
 
 `capabilities` lists what the project asks to be allowed. `run` is the only one: it lets `[[uninstall.pre]]` start a program of the product, and `liminst check` reports `run-undeclared` for an entry without it and `unknown-capability` for any other name. A theme cannot add an operation, and a script cannot add this one (a script's own capabilities are the `li.*` modules of §7).
 
+### Product identity fields
+
+`[product]` also carries optional fields for every place a product's identity shows. A missing field has a plain default and never a template leftover, and a project that sets none of them is written back with none.
+
+| Field | Is | When missing |
+|---|---|---|
+| `icon` | An `.ico` beside `installer.toml`: the setup program's icon | The bundled Liminal installer icon |
+| `uninstall_icon` | An `.ico`: the uninstaller's icon | The bundled Liminal uninstaller icon |
+| `description` | One line saying what the product is | The name |
+| `homepage` | An `http` or `https` address | No link: no `Homepage:` line, no `URLInfoAbout` |
+| `support` | An `http` or `https` address for help | No `HelpLink` |
+| `copyright` | The copyright line, such as `© 2026 Liminal HQ` | `© {publisher}`, with no year |
+| `licence` | The licence file the licence page shows | No licence page (see below) |
+| `licence_id` | An SPDX expression such as `Apache-2.0 OR MIT` | Package metadata says `Proprietary` or `custom` |
+| `readme` | An installed path such as `{install}/README.TXT` | No Readme shortcut or value |
+
+`licence` is the file a person reads and `licence_id` is what a package says: an RPM's `License:`, a PKGBUILD's `license=()`, a FreeBSD manifest's `licenses` (an expression with `OR` or `AND` becomes a list and a `licenselogic`) and the Debian `copyright` file. The licence file's name never reaches a package's licence field. `description` is a Debian `Description:` and an RPM `Summary:`, and `homepage` is the Debian `Homepage:`, RPM `URL:`, PKGBUILD `url=` and FreeBSD `www`. `copyright` is the macOS `NSHumanReadableCopyright` and the Debian `copyright` file's line.
+
+`liminst check` reports these findings, each with the file and, for an icon, the target:
+
+| Code | Severity | When |
+|---|---|---|
+| `bad-icon` | error | `icon` or `uninstall_icon` cannot be read, or its directory is not an icon's |
+| `icon-no-classic` | error | A `win32-classic` target and the icon has no 32 by 32 image at 8 bits or fewer (Windows 95 cannot show a 32-bit image) |
+| `icon-no-16-colour` | error | A `win16` target and the icon has no 32 by 32 image in 16 colours |
+| `icon-too-large` | error | The icon file is over 256 KiB |
+| `bad-url` | error | `homepage` or `support` is not an `http` or `https` address with a host |
+| `readme-not-installed` | error | `readme` is not a file below `{install}`, or no component of a target installs it |
+| `licence-missing` | error | The install flow has a licence page (a layout with a control bound to `licence.accepted`) and `licence` is unset or the file is gone |
+| `licence-placeholder` | warning; error for `build` when the file is a bundled template's text | The licence file is a bundled template's text, compared after `{{product.name}}` is filled, or says "This file is a stand-in." |
+| `stale-product-name` | warning | A layout's text names a bundled sample product, such as "Neutral Sample", and the product is not that one |
+| `uninstall-finish-reuses-install` | warning | The uninstall flow's finish step uses the install flow's finish layout |
+
+An icon is checked from its directory only; no image is decoded.
+
 `feed_key` is the public half of a key made by `liminst keygen`. A relative path is looked up beside `installer.toml`, then in the project folder. `build` reads it and carries it in the `.lip` (§14), where the installed runner keeps it. A product with no `feed_key` cannot update from a feed unless the person names a key.
 
 ## 4 · Components

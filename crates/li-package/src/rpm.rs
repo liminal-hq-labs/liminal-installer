@@ -21,7 +21,7 @@ pub fn spec(info: &PackageInfo) -> String {
 	out.push_str(&format!("Name:           {slug}\n"));
 	out.push_str(&format!("Version:        {}\n", info.package_version()));
 	out.push_str("Release:        1\n");
-	out.push_str(&format!("Summary:        {}\n", info.name));
+	out.push_str(&format!("Summary:        {}\n", info.description));
 	out.push_str(&format!(
 		"License:        {}\n",
 		info.licence.as_deref().unwrap_or("Proprietary")

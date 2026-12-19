@@ -1,5 +1,7 @@
 == check (exit 0)
-Checked 6 targets: 0 errors, 0 warnings.
+warning[licence-placeholder]: `LICENCE.TXT` still holds stand-in text; write your own licence before shipping
+  --> installer/installer.toml
+Checked 6 targets: 0 errors, 1 warning.
 == check --json (exit 0)
 {
 	"ok": true,
@@ -12,8 +14,15 @@ Checked 6 targets: 0 errors, 0 warnings.
 		"linux-x86_64"
 	],
 	"errors": 0,
-	"warnings": 0,
-	"diagnostics": []
+	"warnings": 1,
+	"diagnostics": [
+		{
+			"severity": "warning",
+			"code": "licence-placeholder",
+			"message": "`LICENCE.TXT` still holds stand-in text; write your own licence before shipping",
+			"file": "installer/installer.toml"
+		}
+	]
 }
 == build dos-x86:tui-retro (exit 0)
 files: <tmp>/out/dos (SETUP.EXE, SETUP.LPK and README.TXT (Setup's own readme, not the product's); 203 bytes installed from a 3783-byte pack)

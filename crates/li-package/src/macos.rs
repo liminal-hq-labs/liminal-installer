@@ -80,7 +80,7 @@ pub fn info_plist(info: &PackageInfo) -> String {
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>{publisher}</string>
+	<string>{copyright}</string>
 </dict>
 </plist>
 "#,
@@ -88,6 +88,6 @@ pub fn info_plist(info: &PackageInfo) -> String {
 		id = esc(&pkg_identifier(info)),
 		name = esc(&info.name),
 		version = esc(&info.version),
-		publisher = esc(&info.publisher),
+		copyright = esc(&info.copyright),
 	)
 }

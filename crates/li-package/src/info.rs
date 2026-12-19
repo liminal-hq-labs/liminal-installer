@@ -97,8 +97,11 @@ pub struct PackageInfo {
 	pub publisher: String,
 	pub version: String,
 	pub description: String,
+	/// The SPDX licence expression (`licence_id`), never the licence file's name.
 	pub licence: Option<String>,
 	pub homepage: Option<String>,
+	/// The copyright line: the product's, or `© {publisher}` when it sets none.
+	pub copyright: String,
 	pub arch: Arch,
 	pub scope: Scope,
 	/// The target id such as `linux-x86_64`.
@@ -184,9 +187,10 @@ impl PackageInfo {
 			name: installer.product.name.clone(),
 			publisher: installer.product.publisher.clone(),
 			version: version.to_owned(),
-			description: installer.product.name.clone(),
-			licence: None,
-			homepage: None,
+			description: installer.product.description_or_name().to_owned(),
+			licence: non_blank(installer.product.licence_id.as_deref()),
+			homepage: non_blank(installer.product.homepage.as_deref()),
+			copyright: installer.product.copyright_or_default(),
 			arch: Arch::from_target(&target.id),
 			scope: installer.defaults.scope,
 			target: target.id.clone(),
@@ -259,6 +263,13 @@ fn is_executable(p: &Path) -> bool {
 }
 
 /// Turns `{install}/SOUND/` into `SOUND/`; any other placeholder is an error.
+/// The text trimmed, or `None` when it is missing or blank.
+fn non_blank(text: Option<&str>) -> Option<String> {
+	text.map(str::trim)
+		.filter(|t| !t.is_empty())
+		.map(str::to_owned)
+}
+
 fn install_relative(path: &str, component: &str) -> Result<String> {
 	let rest = path.strip_prefix("{install}").unwrap_or(path);
 	if let Some(start) = rest.find('{') {

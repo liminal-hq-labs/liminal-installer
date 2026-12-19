@@ -64,8 +64,56 @@ pub struct Product {
 	pub name: String,
 	pub publisher: String,
 	pub version: VersionSource,
+	/// The licence file the licence page shows, beside `installer.toml`.
 	#[serde(default)]
 	pub licence: Option<String>,
+	/// The setup program's icon: an `.ico` beside `installer.toml`.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub icon: Option<String>,
+	/// The uninstaller's icon: an `.ico` beside `installer.toml`.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub uninstall_icon: Option<String>,
+	/// One line saying what the product is. Package metadata reads it; the name stands in when
+	/// it is missing.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub description: Option<String>,
+	/// An `http` or `https` address for the product's home page.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub homepage: Option<String>,
+	/// An `http` or `https` address for help.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub support: Option<String>,
+	/// The copyright line, such as `© 2026 Liminal HQ`.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub copyright: Option<String>,
+	/// An SPDX licence expression such as `Apache-2.0 OR MIT`, for package metadata. It is not
+	/// the licence file; `licence` is.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub licence_id: Option<String>,
+	/// An installed path such as `{install}/README.TXT`.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub readme: Option<String>,
+}
+
+impl Product {
+	/// The line that says what the product is: `description` when set and not blank, else the
+	/// name.
+	pub fn description_or_name(&self) -> &str {
+		self.description
+			.as_deref()
+			.map(str::trim)
+			.filter(|d| !d.is_empty())
+			.unwrap_or(&self.name)
+	}
+
+	/// The copyright line: `copyright` when set and not blank, else `© {publisher}` with no
+	/// year, so a build stays reproducible.
+	pub fn copyright_or_default(&self) -> String {
+		match self.copyright.as_deref().map(str::trim) {
+			Some(c) if !c.is_empty() => c.to_owned(),
+			_ => format!("\u{a9} {}", self.publisher),
+		}
+	}
 }
 
 /// A literal version, or the place to read it from at build time (`{ from = "git-tag" }`).
@@ -192,4 +240,71 @@ pub struct FileTypeRule {
 	pub name: String,
 	#[serde(default)]
 	pub open_with: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	const MINIMAL: &str =
+		"[product]\nid = \"a.b\"\nname = \"Thing\"\npublisher = \"Pub\"\nversion = \"1.0\"\n";
+
+	fn parse(text: &str) -> InstallerFile {
+		toml::from_str(text).expect("parses")
+	}
+
+	#[test]
+	fn a_product_without_the_new_fields_parses_with_none() {
+		let p = parse(MINIMAL).product;
+		assert!(p.icon.is_none() && p.uninstall_icon.is_none());
+		assert!(p.description.is_none() && p.homepage.is_none() && p.support.is_none());
+		assert!(p.copyright.is_none() && p.licence_id.is_none() && p.readme.is_none());
+		assert_eq!(p.description_or_name(), "Thing");
+		assert_eq!(p.copyright_or_default(), "\u{a9} Pub");
+	}
+
+	#[test]
+	fn a_product_without_the_new_fields_writes_no_new_keys() {
+		let out = toml::to_string(&parse(MINIMAL)).expect("writes");
+		for key in [
+			"icon",
+			"uninstall_icon",
+			"description",
+			"homepage",
+			"support",
+			"copyright",
+			"licence_id",
+			"readme",
+		] {
+			assert!(!out.contains(key), "unexpected `{key}` in:\n{out}");
+		}
+	}
+
+	#[test]
+	fn each_new_field_parses_and_round_trips() {
+		let text = format!(
+			"{MINIMAL}icon = \"art/app.ico\"\nuninstall_icon = \"art/remove.ico\"\ndescription = \"Does a thing\"\nhomepage = \"https://example.org\"\nsupport = \"https://example.org/help\"\ncopyright = \"\u{a9} 2026 Pub\"\nlicence_id = \"MIT\"\nreadme = \"{{install}}/README.TXT\"\n"
+		);
+		let first = parse(&text);
+		let p = &first.product;
+		assert_eq!(p.icon.as_deref(), Some("art/app.ico"));
+		assert_eq!(p.uninstall_icon.as_deref(), Some("art/remove.ico"));
+		assert_eq!(p.description_or_name(), "Does a thing");
+		assert_eq!(p.homepage.as_deref(), Some("https://example.org"));
+		assert_eq!(p.support.as_deref(), Some("https://example.org/help"));
+		assert_eq!(p.copyright_or_default(), "\u{a9} 2026 Pub");
+		assert_eq!(p.licence_id.as_deref(), Some("MIT"));
+		assert_eq!(p.readme.as_deref(), Some("{install}/README.TXT"));
+		let again = parse(&toml::to_string(&first).expect("writes"));
+		assert_eq!(again, first);
+	}
+
+	#[test]
+	fn a_blank_description_and_copyright_fall_back() {
+		let mut p = parse(MINIMAL).product;
+		p.description = Some("  ".into());
+		p.copyright = Some(String::new());
+		assert_eq!(p.description_or_name(), "Thing");
+		assert_eq!(p.copyright_or_default(), "\u{a9} Pub");
+	}
 }

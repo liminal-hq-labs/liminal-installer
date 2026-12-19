@@ -1,5 +1,9 @@
 == check (exit 0)
-Checked 6 targets: 0 errors, 0 warnings.
+warning[licence-placeholder]: `LICENCE.TXT` still holds stand-in text; write your own licence before shipping
+  --> installer/installer.toml
+warning[uninstall-finish-reuses-install]: the uninstall flow ends on the install flow's `done` layout, which talks about installing
+  --> installer/flows/uninstall.flow.json
+Checked 6 targets: 0 errors, 2 warnings.
 == check --json (exit 0)
 {
 	"ok": true,
@@ -12,8 +16,25 @@ Checked 6 targets: 0 errors, 0 warnings.
 		"macos-aarch64"
 	],
 	"errors": 0,
-	"warnings": 0,
-	"diagnostics": []
+	"warnings": 2,
+	"diagnostics": [
+		{
+			"severity": "warning",
+			"code": "licence-placeholder",
+			"message": "`LICENCE.TXT` still holds stand-in text; write your own licence before shipping",
+			"file": "installer/installer.toml"
+		},
+		{
+			"severity": "warning",
+			"code": "uninstall-finish-reuses-install",
+			"message": "the uninstall flow ends on the install flow's `done` layout, which talks about installing",
+			"file": "installer/flows/uninstall.flow.json",
+			"at": {
+				"flow": "uninstall",
+				"layout": "done"
+			}
+		}
+	]
 }
 == build linux-x86_64:canvas (exit 0)
 run: <tmp>/out/planboard-1.2.3-linux-x86_64.run
@@ -22,7 +43,7 @@ rpm: <tmp>/out/planboard.spec (wrote the spec and <tmp>/out/planboard-1.2.3.tar.
 -- files
 aa74e8a17ff4b7aa664c03ab0eea02f61458aaad9b8e5b1b4454a6c42711ddbd       3201  planboard-1.2.3-linux-x86_64.run
 b3e231e51da93fd780d3f4c724abf593482a280ded6666441b089d4160f9f43d        845  planboard-1.2.3.tar.gz
-08e0d4554db66b38d8803d7449ac91b6878043a16eb57f66324028ab971bf21d        656  planboard.spec
+2dcfb86085d1b13fac831d1c9f19e42151f4a067c6fe12041b963ec694c726f5        656  planboard.spec
 5a651a6f53256f24a579e3c6e405511c3d106d6aa89b926aeb950f6176ef5553        171  planboard_1.2.3_amd64-tree/DEBIAN/control
 fa695f8f1a5ca4f95131eab9bb019cfe8da60b1306cb5f1b835cf5c5cbb94813       1096  planboard_1.2.3_amd64-tree/opt/planboard/.liminal/receipt.json
 6701734d6dcb2403a560a7b2673bc3cb4377c7966f91213cf2f732e20a783577        184  planboard_1.2.3_amd64-tree/opt/planboard/bin/pbcli
@@ -30,6 +51,7 @@ fa695f8f1a5ca4f95131eab9bb019cfe8da60b1306cb5f1b835cf5c5cbb94813       1096  pla
 31f0470764e9d2700abddea7d033eb377fe729a8393299f9fd82b020c3d62948         28  planboard_1.2.3_amd64-tree/opt/planboard/docs/SHORTCUTS.md
 2de011219821bd4d96dd6e097f3cd62f4a4c248561a67c5f262ba106d6824fa2        176  planboard_1.2.3_amd64-tree/opt/planboard/planboard
 symlink  planboard_1.2.3_amd64-tree/usr/bin/planboard -> /opt/planboard/planboard
+fff47c01b3889e70701d98d72900cae946374bbde2d63980762df1b72c1382b7        156  planboard_1.2.3_amd64-tree/usr/share/doc/planboard/copyright
 == build linux-x86_64:tui (exit 0)
 run: <tmp>/out/planboard-1.2.3-linux-x86_64.run
 -- files
@@ -70,7 +92,7 @@ web: <tmp>/out/web (the web runner bundle, no runner yet; build one with `bun ru
 pkg: <tmp>/out/distribution.xml (wrote distribution.xml and Info.plist; build with `pkgbuild` and `productbuild`)
 pkg: <tmp>/out/distribution.xml (wrote distribution.xml and Info.plist; build with `pkgbuild` and `productbuild`)
 -- files
-2e7884a46b80893e6bd9db6e436caa0fb58ebf3c6fd04bdd544188d5203734f2        860  Info.plist
+6f03e2462f09e61d977498391b35cc8dc69d86713a5b348f0c84b0af2b82fd55        863  Info.plist
 e25777321e49b825dd2dde1f920adb1b01db319e9d81d215c2901f86023a757b        688  distribution.xml
 1c54f78d14d8ce322ff3638c2974978ad1ba94763ac767c708b6601023033eab        299  web/liminal-runner.placeholder
 cccdbb2131a6792b872cc17c96f6fa37e6a16034db596f53b6956a6cf2358a32        647  web/manifest.json
