@@ -149,6 +149,10 @@ pub struct TreeEntry {
 	pub change: Option<TreeChange>,
 	/// The disks it ships on (retro targets, when the project has media).
 	pub disks: Vec<TreeDiskLink>,
+	/// Its size is a stand-in the dry run's own sample writes (the uninstaller the install keeps),
+	/// not the size a build produces.
+	#[serde(default)]
+	pub estimate: bool,
 }
 
 /// One root of the tree, by its placeholder.
@@ -717,6 +721,7 @@ fn modern(i: &Intent) -> (Vec<TreeRoot>, Vec<TreeRegistration>) {
 						from_script,
 						change: None,
 						disks: Vec::new(),
+						estimate: false,
 					});
 				} else {
 					by_root.entry(root).or_default();
@@ -741,6 +746,7 @@ fn modern(i: &Intent) -> (Vec<TreeRoot>, Vec<TreeRegistration>) {
 					from_script,
 					change: None,
 					disks: Vec::new(),
+					estimate: false,
 				});
 			}
 			Operation::WriteFile { path, contents } => {
@@ -757,6 +763,7 @@ fn modern(i: &Intent) -> (Vec<TreeRoot>, Vec<TreeRegistration>) {
 					from_script,
 					change: None,
 					disks: Vec::new(),
+					estimate: false,
 				});
 			}
 			other => {
@@ -1104,6 +1111,7 @@ fn retro(
 				from_script: false,
 				change: None,
 				disks: Vec::new(),
+				estimate: false,
 			});
 		}
 	}
@@ -1159,6 +1167,7 @@ fn retro(
 			from_script: false,
 			change: None,
 			disks: Vec::new(),
+			estimate: false,
 		});
 	}
 	for x in &r.extras {
@@ -1176,6 +1185,7 @@ fn retro(
 			from_script: false,
 			change: None,
 			disks: Vec::new(),
+			estimate: true,
 		});
 	}
 	// The launchers (`B`) and INI files (`I`) the install wrote below the install folder, and the
@@ -1199,6 +1209,7 @@ fn retro(
 			from_script: false,
 			change: None,
 			disks: Vec::new(),
+			estimate: false,
 		});
 	}
 	let registrations = retro_registrations(i, flavour, &installed, &o);
@@ -1720,6 +1731,9 @@ impl InstallTree {
 				if e.kind == TreeEntryKind::File {
 					line.push_str(&match (e.size, e.staged) {
 						(_, false) => "  not staged".to_owned(),
+						(Some(n), true) if e.estimate => {
+							format!("  {} bytes (estimate)", thousands(n))
+						}
 						(Some(n), true) => format!("  {} bytes", thousands(n)),
 						(None, true) => String::new(),
 					});
@@ -1934,6 +1948,22 @@ mod tests {
 		assert!(entry(&t, "{install}", "FIZZ.EXE").unwrap().staged);
 		assert!(!entry(&t, "{install}", "LEVELS/*").unwrap().staged);
 		assert_eq!(t.totals.unknown, 1, "{}", t.to_text());
+	}
+
+	#[test]
+	fn the_uninstaller_a_retro_install_keeps_is_an_estimate() {
+		let (_d, _s, root) = open_example("lt-fizz");
+		let t = build(&root, "win16-x86", None, &[]).unwrap();
+		let rows: Vec<_> = t
+			.roots
+			.iter()
+			.flat_map(|r| &r.entries)
+			.filter(|e| e.path.to_ascii_uppercase().starts_with("UNINST."))
+			.collect();
+		assert!(!rows.is_empty(), "{}", t.to_text());
+		assert!(rows.iter().all(|e| e.estimate), "{rows:?}");
+		// A file copied from the payload is the size it is, not an estimate.
+		assert!(!entry(&t, "{install}", "FIZZ.EXE").unwrap().estimate);
 	}
 
 	const PRE: &str = r#"

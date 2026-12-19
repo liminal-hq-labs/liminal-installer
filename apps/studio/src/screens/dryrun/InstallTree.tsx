@@ -134,7 +134,17 @@ function Row({ tree, entry, focused }: { tree: Tree; entry: TreeEntry; focused: 
 			</span>
 			{isFolder ? null : entry.staged ? (
 				entry.size === null ? null : (
-					<span className={styles.size}>{formatBytes(entry.size)}</span>
+					<span className={styles.size}>
+						{formatBytes(entry.size)}
+						{entry.estimate ? (
+							<>
+								{' '}
+								<span className={styles.estimate} title={t('tree.estimate.hint')}>
+									{t('tree.estimate')}
+								</span>
+							</>
+						) : null}
+					</span>
 				)
 			) : (
 				<span className={cx(styles.size, styles.notStaged)} title={t('tree.notStaged.hint')}>

@@ -10,8 +10,8 @@ Components: game, sound, levels, bonus (off), savegames (off), screensaver (off)
     SOUND/
       ADLIB.DRV  29 bytes  [sound]
       SBPRO.DRV  41 bytes  [sound]
-    UNINST.DAT  4,787 bytes
-    UNINST.EXE  7 bytes
+    UNINST.DAT  4,787 bytes (estimate)
+    UNINST.EXE  7 bytes (estimate)
 
 Registrations
     shortcut Lieutenant Fizz -> {install}/FIZZ.EXE in Program Manager · Lieutenant Fizz — Episode One  [game]

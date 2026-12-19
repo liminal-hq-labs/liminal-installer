@@ -35,4 +35,9 @@ from_script: boolean, change: TreeChange | null,
 /**
  * The disks it ships on (retro targets, when the project has media).
  */
-disks: Array<TreeDiskLink>, };
+disks: Array<TreeDiskLink>, 
+/**
+ * Its size is a stand-in the dry run's own sample writes (the uninstaller the install keeps),
+ * not the size a build produces.
+ */
+estimate: boolean, };

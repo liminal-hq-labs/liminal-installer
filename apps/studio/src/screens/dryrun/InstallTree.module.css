@@ -125,6 +125,11 @@
 .notStaged {
 	color: var(--lis-colour-warning);
 }
+.estimate {
+	font-family: var(--lis-font-sans, inherit);
+	font-style: italic;
+	color: var(--lis-text-muted);
+}
 .meta {
 	display: inline-flex;
 	flex: 1;
