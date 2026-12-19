@@ -32,9 +32,11 @@ use li_model::project::VersionSource;
 use li_retro::pack::Pack;
 use li_retro_build::Flavour;
 
+use crate::build_jobs::{BuildRuntimes, runtime_hints};
 use crate::error::{ErrorKind, StudioError};
 use crate::history::Source;
 use crate::project::{Doc, DocKey};
+use crate::realrender::Runtime;
 use crate::studio::Studio;
 
 /// What a `SETUP.EXE` is counted at when none is found, in bytes. They are the sizes of the
@@ -85,14 +87,11 @@ fn default_dir(flavour: Flavour) -> &'static str {
 	}
 }
 
-/// Looks for a runtime's `SETUP.EXE` without building anything: the environment variable the
-/// CLI reads, then the folders a checkout builds it in, found by walking up from the project
-/// (`li_build::runtimes::find`, which `liminst build` and the real render share).
-fn find_runtime(root: &Path, flavour: Flavour) -> Option<PathBuf> {
-	let hints = li_build::RuntimeHints {
-		search_from: vec![root.to_path_buf()],
-		..li_build::RuntimeHints::default()
-	};
+/// Looks for a runtime's `SETUP.EXE` without building anything: the path saved in Preferences,
+/// the environment variable the CLI reads, then the folders a checkout builds it in. The hints
+/// are the ones a build and the real render use (`runtime_hints`).
+fn find_runtime(root: &Path, runtimes: &BuildRuntimes, flavour: Flavour) -> Option<PathBuf> {
+	let hints = runtime_hints(Runtime::of(flavour).kind(), runtimes, root);
 	li_build::runtimes::find(flavour.into(), &hints)
 		.ok()
 		.map(|found| found.path)
@@ -222,7 +221,11 @@ fn file_name_of(source: &str) -> String {
 }
 
 /// Everything `li_media::plan` needs for `info`, read from the project in `root`.
-pub fn gather(root: &Path, info: MediaInfo) -> Result<PlanInput, StudioError> {
+pub fn gather(
+	root: &Path,
+	runtimes: &BuildRuntimes,
+	info: MediaInfo,
+) -> Result<PlanInput, StudioError> {
 	let eng = li_engine::Project::load_installer_dir(root).map_err(engine_err)?;
 	let version = product_version(root, &eng);
 	let compile_version = version.clone().unwrap_or_else(|| "0.0.0".to_owned());
@@ -247,7 +250,7 @@ pub fn gather(root: &Path, info: MediaInfo) -> Result<PlanInput, StudioError> {
 			continue;
 		}
 		let log2 = flavour.chunk_log2();
-		let setup = match find_runtime(root, flavour) {
+		let setup = match find_runtime(root, runtimes, flavour) {
 			Some(path) => match fs::metadata(&path) {
 				Ok(m) => SetupExe::Found {
 					bytes: m.len(),
@@ -493,7 +496,11 @@ impl Studio {
 		if let Some(edit) = overrides {
 			info = edit.apply(&info);
 		}
-		Ok(li_media::plan(&gather(&root, info)?))
+		Ok(li_media::plan(&gather(
+			&root,
+			&self.build_runtimes(),
+			info,
+		)?))
 	}
 
 	/// Adds a medium of `kind` with every retro target, as one undoable change.
@@ -642,7 +649,7 @@ dir = "WIN95"
 		// Alone, a target's SETUP.LPK is exactly what the compiler writes.
 		info.common = CommonMode::None;
 		info.targets.truncate(1);
-		let input = gather(&root, info).unwrap();
+		let input = gather(&root, &BuildRuntimes::default(), info).unwrap();
 		let plan = li_media::plan(&input);
 		let eng = li_engine::Project::load_installer_dir(&root).unwrap();
 		let compiled = li_retro_build::compile(&eng, "dos-x86", "1.0.0").unwrap();
@@ -660,6 +667,42 @@ dir = "WIN95"
 		let total: u64 = plan.files.iter().map(|f| f.raw).sum();
 		assert_eq!(total, again.install_bytes());
 		drop(d);
+	}
+
+	#[test]
+	fn a_runtime_named_in_preferences_replaces_the_estimate() {
+		let (d, s, root) = with_media("lt-fizz");
+		let info = s.list_media().unwrap().remove(0);
+		let exe = d.path().join("SETUP.EXE");
+		fs::write(&exe, vec![7u8; 1234]).unwrap();
+		let setups = |input: &PlanInput| {
+			input
+				.targets
+				.iter()
+				.map(|t| t.setup.clone())
+				.collect::<Vec<_>>()
+		};
+		let named = BuildRuntimes {
+			dos: Some(exe.display().to_string()),
+			win32: Some(exe.display().to_string()),
+			win16: Some(exe.display().to_string()),
+			..BuildRuntimes::default()
+		};
+		let with = gather(&root, &named, info.clone()).unwrap();
+		assert!(!setups(&with).is_empty());
+		assert!(
+			setups(&with)
+				.iter()
+				.all(|x| matches!(x, SetupExe::Found { bytes: 1234, .. })),
+			"{:?}",
+			setups(&with)
+		);
+		let plan = li_media::plan(&with);
+		assert!(
+			!format!("{:?}", plan.warnings).contains("no SETUP.EXE was found"),
+			"{:?}",
+			plan.warnings
+		);
 	}
 
 	#[test]

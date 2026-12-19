@@ -166,7 +166,7 @@ export function RealRender({
 					{t('real.missing', { missing: missing.missing.join(', '), hint: missing.hint })}
 				</p>
 			) : null}
-			{error ? (
+			{error && !missing ? (
 				<p className={text.err} role="alert">
 					{t('real.failed', { message: error })}
 				</p>
