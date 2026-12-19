@@ -62,6 +62,7 @@ fn project(format: u16) -> (Project, Vec<u8>) {
 		ops: vec![],
 		owners: vec![],
 		side: vec![],
+		metadata: vec![],
 	};
 	let specs: Vec<FileSpec> = files
 		.iter()

@@ -65,8 +65,10 @@ fn a_theme_with_no_image_carries_none() {
 	let p = Project::load(&root).expect("load lt-fizz");
 	let c = li_retro_build::compile_win32(&p, "windows-x86", "1.0.0").expect("compile");
 	assert!(c.project.side.is_empty());
-	// A project with nothing that needs a newer format stays readable by the DOS and Windows 3.1 runtimes.
-	assert_eq!(c.project.format, model::FORMAT_BASE);
+	// A Windows 95 project is format 8 even without a picture: the image is written empty.
+	assert_eq!(c.project.format, model::FORMAT);
+	let back = model::Project::decode(&c.project.encode().unwrap()).expect("decode");
+	assert_eq!(back, c.project);
 }
 
 #[test]

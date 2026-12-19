@@ -40,9 +40,9 @@ fn win32(c: &li_retro_build::Compiled, root: &Path) -> HostPlatform {
 const DIR: &str = "C:\\Program Files\\Helper Sample";
 
 #[test]
-fn the_compiler_writes_format_6_for_the_helper_and_5_for_the_others() {
+fn the_windows_95_compiler_writes_format_8_and_the_others_5_or_6() {
 	let c = li_retro_build::compile_win32(&helper(), "windows-x86", "1.0.0").unwrap();
-	assert_eq!(c.project.format, model::FORMAT_LINKS);
+	assert_eq!(c.project.format, model::FORMAT);
 	assert!(
 		c.project.ops.contains(&Op::Shortcut {
 			name: "Helper Sample".into(),
@@ -82,9 +82,13 @@ fn the_compiler_writes_format_6_for_the_helper_and_5_for_the_others() {
 	let bytes = c.project.encode().unwrap();
 	assert_eq!(model::Project::decode(&bytes).unwrap(), c.project);
 
-	// A project that uses none of it stays at 5, so the DOS and Windows 3.1 runtimes still read it.
+	// A project that uses none of it stays at 5 for DOS and Windows 3.1, so those runtimes still read it.
 	let plain = Project::load(&helper_dir().join("../lt-fizz")).unwrap();
 	let c = li_retro_build::compile_win32(&plain, "windows-x86", "1.0.0").unwrap();
+	assert_eq!(c.project.format, model::FORMAT);
+	let c = li_retro_build::compile(&plain, "dos-x86", "1.0.0").unwrap();
+	assert_eq!(c.project.format, model::FORMAT_BASE);
+	let c = li_retro_build::compile_win16(&plain, "win16-x86", "1.0.0").unwrap();
 	assert_eq!(c.project.format, model::FORMAT_BASE);
 }
 

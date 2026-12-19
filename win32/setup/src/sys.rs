@@ -140,6 +140,7 @@ pub const HKEY_LOCAL_MACHINE: usize = 0x8000_0002;
 pub const KEY_ALL_ACCESS: u32 = 0xF003F;
 pub const KEY_READ: u32 = 0x20019;
 pub const REG_SZ: u32 = 1;
+pub const REG_DWORD: u32 = 4;
 pub const CLSCTX_INPROC_SERVER: u32 = 1;
 
 #[repr(C)]
@@ -190,6 +191,20 @@ pub struct PaintStruct {
 	pub restore: i32,
 	pub inc_update: i32,
 	pub reserved: [u8; 32],
+}
+
+/// The local date and time `GetLocalTime` fills in.
+#[repr(C)]
+#[derive(Default)]
+pub struct SystemTime {
+	pub year: u16,
+	pub month: u16,
+	pub day_of_week: u16,
+	pub day: u16,
+	pub hour: u16,
+	pub minute: u16,
+	pub second: u16,
+	pub milliseconds: u16,
 }
 
 #[repr(C)]
@@ -289,6 +304,7 @@ unsafe extern "system" {
 	pub fn MoveFileExA(from: *const u8, to: *const u8, flags: u32) -> i32;
 	pub fn GetLastError() -> u32;
 	pub fn GetTickCount() -> u32;
+	pub fn GetLocalTime(time: *mut SystemTime);
 	pub fn Sleep(ms: u32);
 	pub fn GetEnvironmentVariableA(name: *const u8, buf: *mut u8, len: u32) -> u32;
 	pub fn GetTempPathA(len: u32, buf: *mut u8) -> u32;
@@ -366,6 +382,7 @@ unsafe extern "system" {
 	pub fn AdjustWindowRect(rect: *mut Rect, style: u32, menu: i32) -> i32;
 	pub fn GetSystemMetrics(index: i32) -> i32;
 	pub fn LoadCursorA(instance: Handle, name: *const u8) -> Handle;
+	pub fn LoadIconA(instance: Handle, name: *const u8) -> Handle;
 	pub fn MessageBoxA(hwnd: Handle, text: *const u8, caption: *const u8, flags: u32) -> i32;
 	pub fn SetTimer(hwnd: Handle, id: usize, ms: u32, proc_: *const c_void) -> usize;
 	pub fn KillTimer(hwnd: Handle, id: usize) -> i32;

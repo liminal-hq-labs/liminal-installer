@@ -360,9 +360,30 @@ pub fn compile_for(
 	} else {
 		Vec::new()
 	};
+	// What the Windows 95 shell shows of the product: its pages and its readme.
+	let metadata = if flavour == Flavour::Win32 {
+		let product = &project.installer.product;
+		let mut list = Vec::new();
+		for (key, value) in [
+			(model::META_HOMEPAGE, product.homepage.clone()),
+			(model::META_SUPPORT, product.support.clone()),
+			(
+				model::META_README,
+				payload::readme_dest(project, flavour, files.iter()).map(|(dest, _)| dest),
+			),
+		] {
+			if let Some(value) = value.filter(|v| !v.is_empty()) {
+				list.push((key, value));
+			}
+		}
+		list
+	} else {
+		Vec::new()
+	};
 	let out = model::Project {
 		// The newest format only for a project that needs it, so the others stay readable by the DOS and Windows 3.1 runtimes.
-		format: if !side.is_empty() {
+		// A Windows 95 project is always format 8, which says what the runtime shows of the product.
+		format: if flavour == Flavour::Win32 {
 			model::FORMAT
 		} else if ops.iter().any(model::Op::needs_format_6) {
 			model::FORMAT_LINKS
@@ -397,6 +418,7 @@ pub fn compile_for(
 		ops,
 		owners,
 		side,
+		metadata,
 	};
 	out.validate()
 		.map_err(|e| CompileError::Message(e.to_string()))?;

@@ -52,7 +52,11 @@ use alloc::vec::Vec;
 
 use crate::Error;
 use crate::model::{FileEntry, Op, Project, rooted};
+#[cfg(feature = "shell-extras")]
+use crate::model::{META_HOMEPAGE, META_README, META_SUPPORT};
 use crate::pack::{Crc, Pack};
+#[cfg(feature = "shell-extras")]
+use crate::platform::ArpExtra;
 #[cfg(feature = "shell-extras")]
 use crate::platform::ProgramExit;
 use crate::platform::{GroupAdd, Platform, ShortcutKind};
@@ -600,7 +604,8 @@ fn run_pre<P: Platform>(p: &mut P, pre: &[PreRecord]) -> Result<(), Error> {
 
 /// A shortcut with a command line, or in the Startup folder, made through the shell
 /// (`shell-extras`). Where there are no `.lnk` shortcuts it does nothing: the product's own
-/// launcher is the Start menu item.
+/// launcher is the Start menu item. `note` describes the shortcut, and `icon` is an icon file and
+/// index for one that does not show its target's own.
 #[cfg(feature = "shell-extras")]
 #[allow(clippy::too_many_arguments)]
 fn shell_link<P: Platform>(
@@ -611,6 +616,8 @@ fn shell_link<P: Platform>(
 	target: &str,
 	args: &str,
 	startup: bool,
+	note: &str,
+	icon: Option<(&str, u32)>,
 	j: &mut Journal,
 	made: &mut Made,
 ) -> Result<(), Error> {
@@ -632,7 +639,7 @@ fn shell_link<P: Platform>(
 	let lnk = format!("{folder}\\{}.lnk", file_safe(name));
 	let existed = p.exists(&lnk);
 	if let Some(s) = p.shell() {
-		s.make_shortcut_args(&lnk, &join(dir, target), args, dir, name)?;
+		s.make_shortcut_args(&lnk, &join(dir, target), args, dir, note, icon)?;
 	}
 	if !existed {
 		j.files.push(lnk.clone());
@@ -795,6 +802,9 @@ fn do_install<P: Platform>(
 	if !progress(p, &pr) {
 		return Err(Error::Cancelled);
 	}
+	// The first program a Start menu item starts is the product's icon in Add/Remove Programs.
+	#[cfg(feature = "shell-extras")]
+	let mut main_exe: Option<&str> = None;
 	let mut done_bytes = 0u64;
 	for f in files {
 		let to = target_path(p, dir, &f.dest)?;
@@ -865,6 +875,13 @@ fn do_install<P: Platform>(
 				target,
 				batch,
 			} => {
+				#[cfg(feature = "shell-extras")]
+				if main_exe.is_none()
+					&& target.len() > 4
+					&& target.as_bytes()[target.len() - 4..].eq_ignore_ascii_case(b".exe")
+				{
+					main_exe = Some(target);
+				}
 				if shell_shortcut(p, project, dir, name, target, j, made)? {
 					continue;
 				}
@@ -895,7 +912,9 @@ fn do_install<P: Platform>(
 				target,
 				args,
 				startup,
-			} => shell_link(p, project, dir, name, target, args, *startup, j, made)?,
+			} => shell_link(
+				p, project, dir, name, target, args, *startup, name, None, j, made,
+			)?,
 			#[cfg(feature = "shell-extras")]
 			Op::PreUninstall {
 				run,
@@ -937,10 +956,38 @@ fn do_install<P: Platform>(
 			let command = format!("{} /U {dir}", join(dir, "UNINST.EXE"));
 			group_item(p, project, &item, &command, dir, made)?;
 		}
+		// Where there are `.lnk` shortcuts, the uninstaller is an item in the product's folder too,
+		// with the icon of the second group of its own file.
+		#[cfg(feature = "shell-extras")]
+		{
+			let exe = join(dir, "UNINST.EXE");
+			let mut note = String::from("Remove ");
+			note.push_str(&project.name);
+			note.push_str(" from this computer");
+			let mut args = String::from("/U \"");
+			args.push_str(dir);
+			args.push('"');
+			let mut name = String::from("Uninstall ");
+			name.push_str(&project.name);
+			shell_link(
+				p,
+				project,
+				dir,
+				&name,
+				"UNINST.EXE",
+				&args,
+				false,
+				&note,
+				Some((&exe, 1)),
+				j,
+				made,
+			)?;
+		}
 	}
 	if p.shell().is_some_and(|s| s.registers_uninstall()) {
 		let uninstall = format!("\"{}\" /U \"{dir}\"", join(dir, "UNINST.EXE"));
 		let key = project.id.clone();
+		#[cfg(not(feature = "shell-extras"))]
 		if let Some(s) = p.shell() {
 			s.register_uninstall(
 				&key,
@@ -952,6 +999,39 @@ fn do_install<P: Platform>(
 					("UninstallString", &uninstall),
 				],
 			)?;
+		}
+		// What Windows 2000 and later show beside the name: the icon (the product's own program, else
+		// the uninstaller's), the date, the links and the readme. The shell leaves out a value that is
+		// empty. There is no modify or repair, so both buttons are switched off.
+		#[cfg(feature = "shell-extras")]
+		{
+			let base = [
+				("DisplayName", project.name.as_str()),
+				("DisplayVersion", &project.version),
+				("Publisher", &project.publisher),
+				("InstallLocation", dir),
+				("UninstallString", &uninstall),
+			];
+			let mut icon = join(dir, main_exe.unwrap_or("UNINST.EXE"));
+			icon.push_str(if main_exe.is_some() { ",0" } else { ",1" });
+			let date = p.shell().map(|s| s.install_date()).unwrap_or_default();
+			let readme = project.meta(META_README).map(|r| join(dir, r));
+			let kib = made
+				.files
+				.iter()
+				.fold(0u32, |sum, f| sum.saturating_add(f.1))
+				.div_ceil(1024);
+			let extra = ArpExtra {
+				icon: &icon,
+				date: &date,
+				homepage: project.meta(META_HOMEPAGE).unwrap_or(""),
+				support: project.meta(META_SUPPORT).unwrap_or(""),
+				readme: readme.as_deref().unwrap_or(""),
+				size_kib: kib,
+			};
+			if let Some(s) = p.shell() {
+				s.register_uninstall_full(&key, &base, &extra)?;
+			}
 		}
 		made.keys.push(key);
 	}

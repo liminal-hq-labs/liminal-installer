@@ -7,9 +7,11 @@
 //! `ole32`, which Windows 95 has). The vtables are called by hand: there is no `windows` crate here and
 //! no C runtime. See D65 for why this and not Program Manager DDE or writing the `.lnk` format.
 
-use alloc::string::String;
+use alloc::string::{String, ToString};
 use core::ffi::c_void;
 use core::ptr::{null, null_mut};
+
+use li_retro::platform::ArpExtra;
 
 use crate::sys::*;
 use crate::text::{ansi, utf8, wide};
@@ -49,9 +51,16 @@ unsafe fn release(obj: *mut c_void) {
 	f(obj);
 }
 
-/// Writes `lnk`, a shortcut to `target` with the command line `args` that starts in `work_dir`. Returns the
-/// COM error code on failure.
-pub fn make_shortcut(lnk: &str, target: &str, args: &str, work_dir: &str, description: &str) -> Result<(), u32> {
+/// Writes `lnk`, a shortcut to `target` with the command line `args` that starts in `work_dir`, showing the
+/// icon at `icon.1` of the file `icon.0` when one is given. Returns the COM error code on failure.
+pub fn make_shortcut(
+	lnk: &str,
+	target: &str,
+	args: &str,
+	work_dir: &str,
+	description: &str,
+	icon: Option<(&str, u32)>,
+) -> Result<(), u32> {
 	// SAFETY: standard IShellLink use. Every interface pointer is checked, used within its vtable's
 	// signatures and released.
 	unsafe {
@@ -84,6 +93,12 @@ pub fn make_shortcut(lnk: &str, target: &str, args: &str, work_dir: &str, descri
 				let a = ansi(args);
 				let set_args: SetStr = core::mem::transmute(method(link, 11));
 				set_args(link, a.as_ptr());
+			}
+			if let Some((path, index)) = icon {
+				let i = ansi(path);
+				let set_icon: unsafe extern "system" fn(*mut c_void, *const u8, i32) -> i32 =
+					core::mem::transmute(method(link, 17));
+				set_icon(link, i.as_ptr(), index as i32);
 			}
 			let mut file: *mut c_void = null_mut();
 			let query: unsafe extern "system" fn(*mut c_void, *const Guid, *mut *mut c_void) -> i32 =
@@ -138,9 +153,32 @@ pub fn registry_string(root: usize, sub: &str, name: &str) -> Option<String> {
 
 const UNINSTALL: &str = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\";
 
+/// Today's date on this machine as `YYYYMMDD`.
+pub fn local_date() -> String {
+	let mut t = SystemTime::default();
+	// SAFETY: fills the structure it is given.
+	unsafe { GetLocalTime(&mut t) };
+	// year * 10000 + month * 100 + day is the eight digits.
+	(u32::from(t.year) * 10000 + u32::from(t.month) * 100 + u32::from(t.day)).to_string()
+}
+
+/// Writes the text value `name`, unless it is empty.
+unsafe fn set_text(key: usize, name: &str, value: &str) {
+	if !value.is_empty() {
+		let (n, v) = (ansi(name), ansi(value));
+		RegSetValueExA(key, n.as_ptr(), 0, REG_SZ, v.as_ptr(), v.len() as u32);
+	}
+}
+
+/// Writes the number `name` as a `REG_DWORD`.
+unsafe fn set_number(key: usize, name: &str, value: u32) {
+	let n = ansi(name);
+	RegSetValueExA(key, n.as_ptr(), 0, REG_DWORD, value.to_le_bytes().as_ptr(), 4);
+}
+
 /// Adds the product to Add/Remove Programs under `HKEY_LOCAL_MACHINE`, or under the current user when
-/// the machine key is closed to this account.
-pub fn register_uninstall(key: &str, values: &[(&str, &str)]) -> Result<(), i32> {
+/// the machine key is closed to this account. `extra` is what Windows 2000 and later show beside the name.
+pub fn register_uninstall(key: &str, values: &[(&str, &str)], extra: Option<&ArpExtra<'_>>) -> Result<(), i32> {
 	let sub = ansi(&alloc::format!("{UNINSTALL}{key}"));
 	let mut last = 0;
 	for root in [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER] {
@@ -154,8 +192,17 @@ pub fn register_uninstall(key: &str, values: &[(&str, &str)]) -> Result<(), i32>
 				continue;
 			}
 			for (name, value) in values {
-				let (n, v) = (ansi(name), ansi(value));
-				RegSetValueExA(k, n.as_ptr(), 0, REG_SZ, v.as_ptr(), v.len() as u32);
+				set_text(k, name, value);
+			}
+			if let Some(e) = extra {
+				set_text(k, "DisplayIcon", e.icon);
+				set_text(k, "InstallDate", e.date);
+				set_text(k, "URLInfoAbout", e.homepage);
+				set_text(k, "HelpLink", e.support);
+				set_text(k, "Readme", e.readme);
+				set_number(k, "EstimatedSize", e.size_kib);
+				set_number(k, "NoModify", 1);
+				set_number(k, "NoRepair", 1);
 			}
 			RegCloseKey(k);
 			return Ok(());

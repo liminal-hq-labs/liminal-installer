@@ -89,6 +89,7 @@ fn project() -> Project {
 		ops: vec![],
 		owners: vec![],
 		side: vec![],
+		metadata: vec![],
 	}
 }
 

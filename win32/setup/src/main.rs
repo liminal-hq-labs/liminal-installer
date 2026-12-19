@@ -202,6 +202,7 @@ fn real_main() -> i32 {
 		}
 	}
 	let mode = Mode::from_args(&flags.rest);
+	wizard.removing = matches!(mode, Ok(Mode::Uninstall(_)));
 	// An uninstall started from the install folder does its work from a copy in the temporary folder.
 	if let Ok(Mode::Uninstall(dir)) = &mode
 		&& !flags.relaunched

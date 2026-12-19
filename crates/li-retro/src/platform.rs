@@ -123,6 +123,23 @@ pub enum ProgramExit {
 	TimedOut,
 }
 
+/// The values Add/Remove Programs shows beside the name (`shell-extras`).
+#[cfg(feature = "shell-extras")]
+pub struct ArpExtra<'a> {
+	/// `DisplayIcon`: a file and the index of an icon in it, `C:\APP\APP.EXE,0`.
+	pub icon: &'a str,
+	/// `InstallDate`: `YYYYMMDD`.
+	pub date: &'a str,
+	/// `URLInfoAbout`.
+	pub homepage: &'a str,
+	/// `HelpLink`.
+	pub support: &'a str,
+	/// `Readme`: the full path of the readme.
+	pub readme: &'a str,
+	/// `EstimatedSize`, in KiB.
+	pub size_kib: u32,
+}
+
 /// How a shell makes a shortcut.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShortcutKind {
@@ -244,8 +261,9 @@ pub trait Shell {
 	fn startup_folder(&mut self) -> Option<String> {
 		None
 	}
-	/// Writes a shortcut file `lnk` that starts `target` with the command line `args` in `work_dir`
-	/// (`shell-extras`).
+	/// Writes a shortcut file `lnk` that starts `target` with the command line `args` in `work_dir`,
+	/// showing the icon at index `icon.1` of the file `icon.0` in place of the target's own when
+	/// `icon` is given (`shell-extras`).
 	#[cfg(feature = "shell-extras")]
 	fn make_shortcut_args(
 		&mut self,
@@ -254,8 +272,28 @@ pub trait Shell {
 		_args: &str,
 		work_dir: &str,
 		description: &str,
+		_icon: Option<(&str, u32)>,
 	) -> Result<(), Error> {
 		self.make_shortcut(lnk, target, work_dir, description)
+	}
+	/// Adds the product to Add/Remove Programs as [`Shell::register_uninstall`] does, with what
+	/// Windows 2000 and later show beside the name (`shell-extras`). A text value of `extra` that is
+	/// empty is not written. The size is a `REG_DWORD`, and so are `NoModify` and `NoRepair`, which
+	/// are written as 1: the runtime has no modify or repair.
+	#[cfg(feature = "shell-extras")]
+	fn register_uninstall_full(
+		&mut self,
+		key: &str,
+		values: &[(&str, &str)],
+		_extra: &ArpExtra<'_>,
+	) -> Result<(), Error> {
+		self.register_uninstall(key, values)
+	}
+	/// Today's date on this machine as `YYYYMMDD`, or an empty string when it cannot say
+	/// (`shell-extras`).
+	#[cfg(feature = "shell-extras")]
+	fn install_date(&mut self) -> String {
+		String::new()
 	}
 	/// Starts `program` with the command line `args` and waits up to `wait_ms` for it to exit
 	/// (`shell-extras`).
