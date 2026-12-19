@@ -222,6 +222,13 @@ fn uninstalls_from_the_kept_project() {
 		"{tree:#?}"
 	);
 	assert_eq!(u.steps, ["confirm", "done"]);
+	// Both flows have a step called `done`: the uninstall's page is counted in the uninstall flow
+	// ("Step 2 of 2"), not the install flow's six pages.
+	let numbers = &u.gui.as_ref().unwrap().numbers;
+	assert_eq!(
+		numbers,
+		&[("confirm".to_string(), 1, 2), ("done".to_string(), 2, 2)]
+	);
 }
 
 /// Installs, then uninstalls from the kept project. Returns whether the install folder and the

@@ -5,7 +5,7 @@
 	"root": {
 		"kind": "window",
 		"props": {
-			"title": "Neutral Sample Setup",
+			"title": "{product.name} Setup",
 			"label": "Update available",
 			"style": "neutral"
 		},
@@ -72,7 +72,7 @@
 			"tui": {
 				"kind": "window",
 				"props": {
-					"title": "Neutral Sample — Update available",
+					"title": "{product.name} — Update available",
 					"label": "Update available",
 					"border": "rounded"
 				},

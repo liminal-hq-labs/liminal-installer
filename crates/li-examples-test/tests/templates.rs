@@ -361,3 +361,141 @@ fn the_dos_template_uses_only_built_ins() {
 		}
 	}
 }
+
+/// Every file of every bundled template, project, page and theme, with its text.
+fn bundled_text(catalog: &Catalog) -> Vec<(String, String, String)> {
+	let mut all = Vec::new();
+	for template in catalog.list() {
+		for file in &template.files {
+			if let Ok(text) = std::str::from_utf8(&file.bytes) {
+				all.push((template.id.clone(), file.path.clone(), text.to_owned()));
+			}
+		}
+	}
+	all
+}
+
+#[test]
+fn no_bundled_template_says_another_product_s_name() {
+	let catalog = catalog();
+	for (template, path, text) in bundled_text(&catalog) {
+		assert!(
+			!text.contains("Neutral Sample"),
+			"{template}: {path} names the neutral example's product"
+		);
+	}
+}
+
+#[test]
+fn an_uninstall_flow_ends_on_a_page_of_its_own() {
+	let catalog = catalog();
+	for template in projects(&catalog) {
+		let dir = tempfile::tempdir().unwrap();
+		make(template, &[], dir.path());
+		let project = project::load(dir.path()).unwrap();
+		let Some(uninstall) = project.flows.get("uninstall") else {
+			continue;
+		};
+		let finish_layout = |flow: &li_model::Flow| {
+			flow.steps
+				.iter()
+				.find(|s| s.kind == li_model::StepType::Finish)
+				.and_then(|s| s.layout.clone())
+		};
+		let removed = finish_layout(uninstall);
+		assert_eq!(removed.as_deref(), Some("removed"), "{}", template.id);
+		assert_ne!(removed, finish_layout(&project.flows["install"]));
+	}
+}
+
+#[test]
+fn a_stand_in_licence_carries_its_marker_and_the_product_s_name() {
+	let catalog = catalog();
+	for template in projects(&catalog) {
+		let Some(licence) = template
+			.files
+			.iter()
+			.find(|f| f.path == "files/LICENCE.TXT")
+		else {
+			continue;
+		};
+		let text = std::str::from_utf8(&licence.bytes).unwrap();
+		assert!(
+			text.contains("This file is a stand-in."),
+			"{}: the marker line is gone",
+			template.id
+		);
+		assert!(
+			text.starts_with("{{product.name}} licence"),
+			"{}",
+			template.id
+		);
+	}
+}
+
+/// Installs the template's Windows project, then runs its uninstaller from the kept project on
+/// the host simulator, and returns the window that was scripted for the uninstall.
+fn uninstalled_windows_project(template_id: &str) -> li_retro::sim::ScriptGui {
+	use li_retro::app;
+	use li_retro::sim::{GuiOp, HostPlatform, ScriptGui};
+	let catalog = catalog();
+	let template = catalog.get(Kind::Project, template_id).unwrap();
+	let dir = tempfile::tempdir().unwrap();
+	make(template, &[], dir.path());
+	let project = li_engine::Project::load(dir.path()).unwrap();
+	write_payload(&project);
+	let compiled = compile_win32(&project, "windows-x86", "1.0.0").unwrap();
+	let root = tempfile::tempdir().unwrap();
+	fs::create_dir_all(root.path().join("Program Files")).unwrap();
+	let mut gui = ScriptGui::new();
+	gui.on(
+		"licence",
+		vec![GuiOp::Choose("licence.accepted".into(), "yes".into())],
+	);
+	let mut setup = HostPlatform::new(root.path(), compiled.lpk().unwrap());
+	setup.native = true;
+	setup.gui = Some(gui);
+	assert_eq!(app::run(&mut setup, ""), 0);
+	let installed = "C:\\Program Files\\Sample Product";
+	let kept = fs::read(setup.host(&format!("{installed}\\UNINST.DAT"))).unwrap();
+	let mut remover = HostPlatform::new(root.path(), Vec::new());
+	remover.native = true;
+	remover.gui = Some(ScriptGui::new());
+	remover.kept_project = Some(kept);
+	remover.registry = setup.registry.clone();
+	assert_eq!(app::run(&mut remover, &format!("/U \"{installed}\"")), 0);
+	remover.gui.take().unwrap()
+}
+
+#[test]
+fn a_template_s_uninstaller_names_the_product_and_ends_on_step_2_of_2() {
+	{
+		let id = "windows-wizard";
+		let gui = uninstalled_windows_project(id);
+		let page = |step: &str| gui.pages.iter().find(|(s, _, _)| s == step).unwrap();
+		let (_, title, text) = page("confirm");
+		assert!(title.contains("Sample Product"), "{id}: {title}");
+		assert!(
+			text.iter().any(|t| t == "Remove Sample Product?"),
+			"{id}: {text:?}"
+		);
+		let (_, _, text) = page("done");
+		assert!(
+			text.iter()
+				.any(|t| t.contains("Sample Product has been removed")),
+			"{id}: {text:?}"
+		);
+		assert!(
+			!text
+				.iter()
+				.any(|t| t.contains("Launch") || t.contains("installing")),
+			"{id}: {text:?}"
+		);
+		let numbers: Vec<_> = gui
+			.numbers
+			.iter()
+			.map(|(s, n, t)| (s.as_str(), *n, *t))
+			.collect();
+		assert_eq!(numbers, [("confirm", 1, 2), ("done", 2, 2)], "{id}");
+	}
+}

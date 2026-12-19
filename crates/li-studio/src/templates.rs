@@ -1179,6 +1179,7 @@ mod tests {
 			"sound-card",
 			"update-offer",
 			"confirm-uninstall",
+			"removed",
 		] {
 			assert!(ids.contains(&id.to_owned()), "{id}");
 		}
@@ -1365,7 +1366,7 @@ mod tests {
 					Err(e) => {
 						// The flow already has a commit and a finish step.
 						assert!(
-							["copying", "done"].contains(&t.id.as_str()),
+							["copying", "done", "removed"].contains(&t.id.as_str()),
 							"{name}: {} was refused: {e}",
 							t.id
 						);
