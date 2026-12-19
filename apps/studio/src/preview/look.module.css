@@ -149,3 +149,19 @@ button.badge:hover {
 	font-size: 11px;
 	line-height: 1.1;
 }
+
+.realSection {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 8px 12px;
+	border: 1px solid var(--lis-border-default);
+	border-radius: var(--lis-radius-md, 6px);
+}
+.realSection p {
+	margin: 0;
+}
+.realHeading {
+	margin: 0;
+	font-size: 13px;
+}

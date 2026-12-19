@@ -7,8 +7,14 @@ import { t } from '../i18n/messages';
 import type { ComponentInfo, Preview, PreviewStep } from '../lib/types';
 import { cx } from '../ui/cx';
 import ui from '../ui/ui.module.css';
-import { hasMovingParts, type Scheme, PreviewTree } from '@liminal-hq/installer-renderer';
+import {
+	hasMovingParts,
+	type Scheme,
+	type Wizard,
+	PreviewTree,
+} from '@liminal-hq/installer-renderer';
 import type { Run } from './useRun';
+import { wizardFor } from './useWizard';
 import styles from './RunStage.module.css';
 
 export const SPEEDS = [0.5, 1, 2, 4] as const;
@@ -62,6 +68,7 @@ export function RunStage({
 	theme,
 	fit,
 	scheme,
+	side,
 }: {
 	pv: Preview;
 	step: PreviewStep;
@@ -71,6 +78,8 @@ export function RunStage({
 	theme: string | null | undefined;
 	fit?: 'width' | 'contain';
 	scheme?: Scheme;
+	/** The theme's side picture, which a `win32-classic` page draws beside it; none draws the plain banner. */
+	side?: Wizard['side'];
 }) {
 	if (!step.layout_tree) return null;
 	return (
@@ -85,6 +94,7 @@ export function RunStage({
 				live: run.live,
 				fit,
 				scheme,
+				wizard: wizardFor(side, pv.steps, step.id),
 				interact: { mode: 'run', onChange: run.onChange, onAction: run.onAction },
 			}}
 		/>

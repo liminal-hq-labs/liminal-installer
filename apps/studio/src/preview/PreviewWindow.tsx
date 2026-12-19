@@ -17,6 +17,7 @@ import chrome from '../chrome/Chrome.module.css';
 import { createApi, errorMessage, type Api } from '../lib/api';
 import type { Preview, ProjectSummary } from '../lib/types';
 import { FullScreenBody } from './FullScreenBody';
+import { useSidePicture } from './useWizard';
 import { fitWindow, parsePreviewQuery } from './fullScreen';
 import { lookFor, type Scheme } from '@liminal-hq/installer-renderer';
 import { stepFrom } from './sim';
@@ -53,6 +54,12 @@ function PreviewWindow({ search, controls }: { search: string; controls: WindowC
 	const [fullscreen, setFullscreen] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const run = useRun(pv, summary?.components ?? [], index, setIndex);
+	const targetInfo = summary?.targets.find((x) => x.full_id === target);
+	const side = useSidePicture(
+		api,
+		pv?.theme ?? targetInfo?.theme,
+		pv?.renderer ?? targetInfo?.renderer ?? '',
+	);
 
 	useEffect(() => {
 		void (async () => {
@@ -150,6 +157,7 @@ function PreviewWindow({ search, controls }: { search: string; controls: WindowC
 						onView={setView}
 						scheme={scheme}
 						onScheme={setScheme}
+						side={side}
 						api={api}
 						fullscreen={fullscreen}
 						onToggleFullscreen={() => void toggleFullscreen()}

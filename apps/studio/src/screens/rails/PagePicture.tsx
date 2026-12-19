@@ -7,6 +7,8 @@ import { LayoutPreview } from '@liminal-hq/installer-renderer';
 import { t } from '../../i18n/messages';
 import type { ProjectSummary, TargetInfo } from '../../lib/types';
 import { productVars } from '../../preview/previewTarget';
+import { wizardFor, useSidePicture } from '../../preview/useWizard';
+import { useStudio } from '../../app/StudioContext';
 import { RailNote } from '../../ui/LiveRail';
 import type { Loaded, RailPage } from '../../ui/useRailData';
 import styles from './Rails.module.css';
@@ -26,6 +28,8 @@ export function PagePicture({
 	/** The page's state, such as the fields a script's `detect` set. */
 	state?: Record<string, unknown>;
 }) {
+	const studio = useStudio();
+	const side = useSidePicture(studio.api, target.theme, target.renderer);
 	const shown = page.data;
 	if (!shown) {
 		return (
@@ -50,6 +54,7 @@ export function PagePicture({
 						theme: target.theme,
 						components: summary.components,
 						vars: productVars(summary),
+						wizard: wizardFor(side, shown.steps ?? [], shown.step.id),
 						fit: 'contain',
 						badge: false,
 						...(state ? { state } : {}),

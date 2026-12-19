@@ -11,7 +11,13 @@ import { cx } from '../ui/cx';
 import ui from '../ui/ui.module.css';
 import { SPEEDS, RunStage } from './RunStage';
 import type { Run } from './useRun';
-import { hasMovingParts, hasSchemes, lookFor, type Scheme } from '@liminal-hq/installer-renderer';
+import {
+	hasMovingParts,
+	hasSchemes,
+	lookFor,
+	type Scheme,
+	type Wizard,
+} from '@liminal-hq/installer-renderer';
 import { SchemeSwitch } from './SchemeSwitch';
 import { stepFor, TerminalPreview, TerminalViewSwitch, type TerminalView } from './TerminalPreview';
 import styles from './FullScreenBody.module.css';
@@ -40,6 +46,8 @@ export interface FullScreenBodyProps {
 	/** Light, dark or the system's colours, for a look that has both, and the way to change it. */
 	scheme: Scheme;
 	onScheme: (scheme: Scheme) => void;
+	/** The theme's side picture for a `win32-classic` page; none draws the plain banner. */
+	side?: Wizard['side'];
 }
 
 export function FullScreenBody(props: FullScreenBodyProps) {
@@ -158,6 +166,7 @@ export function FullScreenBody(props: FullScreenBodyProps) {
 						renderer={renderer}
 						theme={pv.theme ?? info?.theme}
 						scheme={props.scheme}
+						side={props.side}
 						fit="contain"
 					/>
 				) : (
