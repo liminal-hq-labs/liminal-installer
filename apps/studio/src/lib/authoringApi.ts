@@ -6,6 +6,7 @@
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { t } from '../i18n/messages';
 import { StudioError, invokeCommand } from './api';
+import { noProduct, tauriProduct, type ProductApi } from './productApi';
 import type {
 	ComponentData,
 	ComponentLanding,
@@ -35,7 +36,7 @@ import type {
  * checks, the matching of a source and the staging; the screens draw what these return. A staged
  * bitmap's thumbnail is shown from the address `grantStagedAsset` returns, never as bytes in an answer.
  */
-export interface AuthoringApi {
+export interface AuthoringApi extends ProductApi {
 	/** The `os-arch` ids a project may declare, with the renderers that suit each. */
 	targetCatalogue(): Promise<TargetKind[]>;
 	/** The outputs a build of `target` writes; `renderer` is for an id the project does not have. */
@@ -101,6 +102,7 @@ export interface AuthoringApi {
 export function tauriAuthoring(): AuthoringApi {
 	const invoke = invokeCommand;
 	return {
+		...tauriProduct(),
 		targetCatalogue: () => invoke('target_catalogue'),
 		outputsFor: (target, renderer) => invoke('outputs_for', { target, renderer: renderer ?? null }),
 		listDestPlaceholders: (target) => invoke('list_dest_placeholders', { target }),
@@ -171,6 +173,7 @@ const unavailable = () => new StudioError('backend', t('authoring.unavailable'))
 
 /** Authoring calls for a backend with none, such as a test double: every call fails with a message. */
 export const noAuthoring: AuthoringApi = {
+	...noProduct,
 	targetCatalogue: async () => {
 		throw unavailable();
 	},

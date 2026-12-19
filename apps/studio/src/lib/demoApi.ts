@@ -29,6 +29,7 @@ import {
 import { demoAuthoring, type DemoAuthoring } from './demoAuthoring';
 import { demoInstallTree } from './demoInstallTree';
 import { demoMedia } from './demoMedia';
+import { demoProduct } from './demoProduct';
 import { demoThemes, type DemoAsset, type DemoThemeState, type DemoThemes } from './demoThemes';
 import { MEDIA_DOC } from './media';
 import { demoTauri } from './demoTauri';
@@ -200,20 +201,23 @@ export function demoApi(options: { fresh?: boolean } = {}): Api {
 				? media.snapshot()
 				: d.type === 'installer'
 					? authoring.snapshot()
-					: d.type === 'components'
-						? componentsDemo.snapshot()
-						: d.type === 'tauri'
-							? tauri.snapshot()
-							: d.type === 'flow'
-								? json(flows.get(d.id))
-								: d.type === 'layout'
-									? json(layouts.get(d.id))
-									: scripts.get(d.id);
+					: d.type === 'icon'
+						? product.snapshot()
+						: d.type === 'components'
+							? componentsDemo.snapshot()
+							: d.type === 'tauri'
+								? tauri.snapshot()
+								: d.type === 'flow'
+									? json(flows.get(d.id))
+									: d.type === 'layout'
+										? json(layouts.get(d.id))
+										: scripts.get(d.id);
 	const json = (v: unknown) => (v === undefined ? undefined : JSON.stringify(v));
 	const write = (d: Doc, text: string | undefined) => {
 		if (isThemeDoc(d)) themesDemo.restore(text);
 		else if (isMedia(d)) media.restore(text);
 		else if (d.type === 'installer') authoring.restore(text);
+		else if (d.type === 'icon') product.restore(text);
 		else if (d.type === 'components') componentsDemo.restore(text);
 		else if (d.type === 'tauri') tauri.restore(text);
 		else if (d.type === 'script')
@@ -284,6 +288,20 @@ export function demoApi(options: { fresh?: boolean } = {}): Api {
 		},
 		(label, before) => edit({ type: 'installer' }, authoring.snapshot(), label, before),
 	);
+	// The product's fields and icons are one document in the demo's history, as the installer text and the icon files are in Rust's.
+	const product = demoProduct(
+		{
+			installer,
+			targets: () =>
+				authoring.views().map((v) => ({
+					full_id: v.full_id,
+					id: v.target.id,
+					renderer: v.target.renderer,
+				})),
+		},
+		(label, before) => edit({ type: 'icon', id: 'product' }, product.snapshot(), label, before),
+	);
+	const { snapshot: _snapshot, restore: _restore, ...productCalls } = product;
 	const step = (dir: -1 | 1) => {
 		const entry = dir < 0 ? entries[cursor - 1] : entries[cursor];
 		if (!entry) throw new Error(`nothing to ${dir < 0 ? 'undo' : 'redo'}`);
@@ -611,6 +629,7 @@ export function demoApi(options: { fresh?: boolean } = {}): Api {
 		...noAuthoring,
 		...componentsCalls(),
 		...authoring,
+		...productCalls,
 		// The compiled look and the real render are made by Rust and the real runtimes; the demo has samples.
 		...demoLook({
 			choose: (target, name) => {

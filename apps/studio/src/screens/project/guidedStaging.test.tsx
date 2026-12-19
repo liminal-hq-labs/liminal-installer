@@ -24,10 +24,11 @@ type Drop = (paths: string[], at: { x: number; y: number }) => void;
 
 async function mountOverview() {
 	const api = demoApi({ fresh: true });
-	let heard: Drop | null = null;
+	// The Product card's icon wells listen for drops too, so every listener is kept.
+	const heard = new Set<Drop>();
 	api.onFilesDropped = async (handler) => {
-		heard = handler;
-		return () => undefined;
+		heard.add(handler);
+		return () => void heard.delete(handler);
 	};
 	const chrome = createChromeStore(browserSettings(undefined));
 	await chrome.init();
@@ -47,7 +48,8 @@ async function mountOverview() {
 		act(async () => {
 			(el as HTMLElement).click();
 		});
-	const drop = (paths: string[]) => act(async () => heard!(paths, { x: 0, y: 0 }));
+	const drop = (paths: string[]) =>
+		act(async () => heard.forEach((handler) => handler(paths, { x: 0, y: 0 })));
 	const checks = () => root.querySelector('[class*="stat"]:last-of-type')?.textContent ?? '';
 	return { app, api, root, card, rowNames, button, click, drop, checks };
 }

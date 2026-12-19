@@ -6,6 +6,7 @@
 import { BuildPanel } from '../build/BuildPanel';
 import { MessageText } from '../ui/MessageText';
 import { GuidedStaging } from './project/GuidedStaging';
+import { ProductSection } from './project/ProductSection';
 import { TargetsEditor } from './project/TargetsEditor';
 import { useEffect, useRef } from 'react';
 import { t, tn } from '../i18n/messages';
@@ -97,6 +98,7 @@ function ProjectScreenBody() {
 					note={tn('project.findings', problems.length)}
 				/>
 			</div>
+			<ProductSection />
 			<TargetsEditor />
 			<BuildPanel />
 			<div className={ui.columns}>
