@@ -137,6 +137,11 @@ pub struct FlowView {
 	/// What is wrong with the flow, each with the step it concerns where there is one: the flow's
 	/// own rules and the engine's checks of its conditions, hooks and built-in actions.
 	pub errors: Vec<Problem>,
+	/// The layout a page added now should start with: the first of the project's layouts that no
+	/// step of any flow uses yet. `None` when every layout is in use, so the page shows the
+	/// `page-without-layout` finding until one is chosen.
+	#[ts(optional)]
+	pub new_page_layout: Option<String>,
 	/// The steps in the order a person walks them, for the Steps list.
 	pub rows: Vec<crate::flow_edit::FlowRow>,
 }
@@ -378,9 +383,21 @@ impl Studio {
 			};
 			let mut seen = std::collections::BTreeSet::new();
 			errors.retain(|x: &Problem| seen.insert((x.message.clone(), x.step.clone())));
+			let new_page_layout = p
+				.layouts
+				.keys()
+				.find(|id| {
+					!p.flows.values().any(|f| {
+						f.steps
+							.iter()
+							.any(|s| s.layout.as_deref() == Some(id.as_str()))
+					})
+				})
+				.cloned();
 			Ok(FlowView {
 				flow: flow.clone(),
 				errors,
+				new_page_layout,
 				rows: crate::flow_edit::walk_rows(flow),
 			})
 		})

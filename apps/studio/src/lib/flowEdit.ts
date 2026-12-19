@@ -25,11 +25,16 @@ export function freshId(flow: Flow, base: string): string {
  * Adds a step. With `after`, the new step is spliced into that step's `next` edge so the graph
  * stays connected; otherwise it is appended unconnected.
  */
-export function addStep(flow: Flow, type: StepType, after?: string): { flow: Flow; id: string } {
+export function addStep(
+	flow: Flow,
+	type: StepType,
+	after?: string,
+	pageLayout?: string,
+): { flow: Flow; id: string } {
 	const out = clone(flow);
 	const id = freshId(out, type);
 	const step: Step = { id, type };
-	if (type === 'page') step.layout = '';
+	if (type === 'page') step.layout = pageLayout ?? '';
 	const prev = after ? out.steps.find((s) => s.id === after) : undefined;
 	if (prev && prev.type !== 'finish') {
 		if (type !== 'finish') step.next = prev.next;

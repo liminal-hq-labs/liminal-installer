@@ -203,6 +203,14 @@ export function demoCheckCondition(
 export function demoFlowProblems(flow: Flow, componentIds: string[]): Problem[] {
 	const out = validateFlow(flow);
 	for (const s of flow.steps) {
+		if (s.type === 'page' && !s.layout)
+			out.push({
+				severity: 'error',
+				scope: `flow:${flow.id}`,
+				step: s.id,
+				code: 'page-without-layout',
+				message: `page step \`${s.id}\` names no layout`,
+			});
 		const texts = [s.when, ...(s.branches ?? []).map((b) => b.when)].filter(
 			(t): t is string => !!t,
 		);
