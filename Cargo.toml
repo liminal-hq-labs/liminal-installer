@@ -46,6 +46,7 @@ li-retro = { path = "crates/li-retro" }
 li-retro-build = { path = "crates/li-retro-build" }
 li-lpk = { path = "crates/li-lpk", default-features = false }
 li-media = { path = "crates/li-media" }
+li-stamp = { path = "crates/li-stamp" }
 
 # Third-party crates shared by more than one member.
 ratatui = "0.30"
