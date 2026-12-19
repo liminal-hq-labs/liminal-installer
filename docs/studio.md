@@ -284,3 +284,13 @@ The Overview shows **Point these at your files** (`screens/project/GuidedStaging
 - **Done.** When the last row is staged the card says **All files are in** with Build (the Build panel, all targets) and Dry run. It is kept for that visit only; the next time the Overview opens with nothing to stage the card is not drawn. The backend's git note, when there is one, is drawn under the rows and in the done state.
 - **Browser demo.** `demoApi({ fresh: true })` (the page's `?demo=fresh`) starts as a new project: the game's program for `dos-x86` and `win16-x86` is not staged, and its checks report the two missing sources. The usual demo project keeps its files not staged and its flow-only checks, which other tests rely on.
 - **Tests.** `screens/project/guidedStaging.test.tsx`: two errors to none by picking the two programs; a drop of both matched by folder; a drop that matches one row and asks for the other; a file with no clue and a file nobody asks for; the card leaving on the next visit; the matcher's own cases.
+
+## Overflow and scrolling
+
+The window surface (`chromeSurface`) never scrolls: title bar, content and status bar stay where they are however focus moves (D180).
+
+- **The scroll container is `main`.** It is `position: relative`, as are a dialog's `dlgBody` and `dlgScroll`, so an out-of-flow child (such as the shared `ui.srOnly`, one rule in `ui/ui.module.css`) stays inside its clip. Do not define another `.srOnly`, and give any new scroll container `position: relative`.
+- **The surface and the app host are `overflow: clip`**, set in `chrome/Chrome.module.css` (the doubled `.chromeSurface.chromeSurface` beats the vendored frame's `overflow: hidden`, which script and focus can still scroll). `packages/chrome` is not edited.
+- **Dialogs.** The content of a child window scrolls (`dlgScroll`); the buttons (`dlgActions`, with `--lis-space-*` padding) stay on screen. New project keeps its form's buttons outside the scrolling part.
+- **Components** fills the content area: the list column scrolls on its own with its toolbar fixed above it, and the editor scrolls on its own; the page scrolls only when the staged files below need the room.
+- **Check.** `scripts/check-overflow.mjs` (header says how to run it, with Playwright) visits every screen and child window, scrolls `main` to the bottom, scrolls every element into view and presses Tab 60 times, and fails if the title bar moves, the surface scrolls or the surface holds more than it shows. `ui/overflowGuard.test.ts` guards the CSS rules.

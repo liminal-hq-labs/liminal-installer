@@ -96,6 +96,8 @@
 }
 .main {
 	grid-area: main;
+	/* The containing block for out of flow children such as `ui.srOnly`: they stay inside the clip. */
+	position: relative;
 	overflow: auto;
 	padding: 28px 32px 32px;
 	min-width: 0;

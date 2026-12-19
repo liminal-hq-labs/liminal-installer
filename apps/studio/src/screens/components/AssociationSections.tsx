@@ -37,7 +37,7 @@ export function FileTypesSection({ view, disabled, commit }: SectionProps) {
 								<th scope="col">{t('components.types.name')}</th>
 								<th scope="col">{t('components.types.openWith')}</th>
 								<th scope="col">
-									<span className={styles.srOnly}>{t('components.actions')}</span>
+									<span className={ui.srOnly}>{t('components.actions')}</span>
 								</th>
 							</tr>
 						</thead>

@@ -52,7 +52,7 @@ export function ShortcutsSection({ view, disabled, commit }: SectionProps) {
 								<th scope="col">{t('components.shortcuts.place')}</th>
 								<th scope="col">{t('components.shortcuts.args')}</th>
 								<th scope="col">
-									<span className={styles.srOnly}>{t('components.actions')}</span>
+									<span className={ui.srOnly}>{t('components.actions')}</span>
 								</th>
 							</tr>
 						</thead>
