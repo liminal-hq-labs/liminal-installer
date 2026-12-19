@@ -95,12 +95,13 @@ fn strings(args: &Value, key: &str) -> Result<Vec<String>, StudioError> {
 	)
 }
 
-/// Takes the pictures out of an answer unless the caller asked for them (`images`): they are PNG data URLs.
+/// Takes the pictures (`previews` and `sixteen_colour`, PNG data URLs) out of an answer unless the caller asked for them (`images`).
 fn images(mut v: Value, args: &Value) -> Result<Value, StudioError> {
 	fn strip(v: &mut Value) {
 		match v {
 			Value::Object(map) => {
-				map.remove("data_url");
+				map.remove("previews");
+				map.remove("sixteen_colour");
 				map.values_mut().for_each(strip);
 			}
 			Value::Array(items) => items.iter_mut().for_each(strip),

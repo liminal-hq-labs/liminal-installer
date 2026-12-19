@@ -72,7 +72,7 @@ pub struct ProductData {
 	pub uninstall_icon: String,
 }
 
-/// One image of an icon. `data_url` is a PNG for the images the UI draws and `None` for the rest.
+/// One image of an icon, as the `.ico` stores it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[ts(export)]
 pub struct IconImageView {
@@ -82,9 +82,17 @@ pub struct IconImageView {
 	/// The image is stored as a PNG in the `.ico`, not a bitmap.
 	pub png: bool,
 	pub bytes: u32,
-	#[serde(skip_serializing_if = "Option::is_none")]
-	#[ts(optional)]
-	pub data_url: Option<String>,
+}
+
+/// An image to draw: a PNG data URL of one of the icon's images.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
+#[ts(export)]
+pub struct IconPreview {
+	/// Pixels on a side.
+	pub size: u16,
+	/// The stored image's bit depth.
+	pub bits: u16,
+	pub data_url: String,
 }
 
 /// An icon: where it comes from and the images the UI draws.
@@ -101,7 +109,14 @@ pub struct IconView {
 	pub is_default: bool,
 	/// The file could be read as an `.ico` (always true for the bundled icon).
 	pub readable: bool,
+	/// Every image in the icon, for the list of what it holds.
 	pub images: Vec<IconImageView>,
+	/// The best image at 16, 32 and 48 pixels, in that order, where the icon has one.
+	pub previews: Vec<IconPreview>,
+	/// The 32 by 32, 16-colour image that Windows 3.1 and 16-colour displays use, when the icon has one.
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[ts(optional)]
+	pub sixteen_colour: Option<IconPreview>,
 }
 
 /// A check's finding about one product field.
@@ -267,48 +282,43 @@ fn field_of(message: &str) -> Option<String> {
 	(!key.is_empty()).then_some(key)
 }
 
-/// The best image of each shown size, and the 16-colour one Windows 3.1 and 16-colour displays use.
-fn shown(images: &[li_stamp::IconImage]) -> Vec<usize> {
-	let mut out = Vec::new();
-	for size in SHOWN_SIZES {
-		if let Some(at) = images
-			.iter()
-			.enumerate()
-			.filter(|(_, i)| i.width == size && i.height == size)
-			.max_by_key(|(_, i)| i.bit_count)
-			.map(|(at, _)| at)
-		{
-			out.push(at);
-		}
-	}
-	if let Some(at) = images
-		.iter()
-		.position(|i| i.width == 32 && i.height == 32 && i.bit_count == 4)
-		&& !out.contains(&at)
-	{
-		out.push(at);
-	}
-	out
+fn preview_of(image: &li_stamp::IconImage) -> Option<IconPreview> {
+	Some(IconPreview {
+		size: image.width,
+		bits: image.bit_count,
+		data_url: format!("data:image/png;base64,{}", base64(&png_of(image)?)),
+	})
 }
 
 fn images_of(set: &li_stamp::IconSet) -> Vec<IconImageView> {
-	let drawn = shown(&set.images);
 	set.images
 		.iter()
-		.enumerate()
-		.map(|(at, i)| IconImageView {
+		.map(|i| IconImageView {
 			width: i.width,
 			height: i.height,
 			bits: i.bit_count,
 			png: i.format == li_stamp::ImageFormat::Png,
 			bytes: i.data.len() as u32,
-			data_url: drawn
-				.contains(&at)
-				.then(|| png_of(i))
-				.flatten()
-				.map(|png| format!("data:image/png;base64,{}", base64(&png))),
 		})
 		.collect()
+}
+
+/// The best (deepest) image at each shown size.
+fn previews_of(set: &li_stamp::IconSet) -> Vec<IconPreview> {
+	SHOWN_SIZES
+		.iter()
+		.filter_map(|size| {
+			set.images
+				.iter()
+				.filter(|i| i.width == *size && i.height == *size)
+				.max_by_key(|i| i.bit_count)
+				.and_then(preview_of)
+		})
+		.collect()
+}
+
+fn sixteen_colour_of(set: &li_stamp::IconSet) -> Option<IconPreview> {
+	set.classic_16_colour().and_then(preview_of)
 }
 
 fn base64(bytes: &[u8]) -> String {
@@ -349,6 +359,8 @@ fn icon_view(root: &Path, field: &str, written: &str) -> IconView {
 			is_default: true,
 			readable: true,
 			images: images_of(&set),
+			previews: previews_of(&set),
+			sixteen_colour: sixteen_colour_of(&set),
 		};
 	}
 	let set = std::fs::read(root.join(own))
@@ -360,6 +372,8 @@ fn icon_view(root: &Path, field: &str, written: &str) -> IconView {
 		is_default: false,
 		readable: set.is_some(),
 		images: set.as_ref().map(images_of).unwrap_or_default(),
+		previews: set.as_ref().map(previews_of).unwrap_or_default(),
+		sixteen_colour: set.as_ref().and_then(sixteen_colour_of),
 	}
 }
 
@@ -374,6 +388,8 @@ fn choice_view(field: &str, c: &IconChoice) -> IconView {
 		is_default: c.is_default,
 		readable: true,
 		images: images_of(&c.set),
+		previews: previews_of(&c.set),
+		sixteen_colour: sixteen_colour_of(&c.set),
 	}
 }
 
@@ -539,13 +555,22 @@ impl Studio {
 					field_of(&problem.message).map(|field| FieldProblem { field, problem })
 				})
 				.collect();
-			let identity_targets = p
+			// The targets with the most to show first: Windows 95 and later, then Windows 3.1, then DOS.
+			let mut ranked: Vec<(u8, String)> = p
 				.installer
 				.targets
 				.iter()
-				.filter(|t| li_build::dos::flavour_for(t).is_some())
-				.map(|t| t.full_id())
+				.filter_map(|t| {
+					let rank = match li_build::dos::flavour_for(t)? {
+						li_build::dos::Flavour::Win32 => 0,
+						li_build::dos::Flavour::Win16 => 1,
+						li_build::dos::Flavour::Dos => 2,
+					};
+					Some((rank, t.full_id()))
+				})
 				.collect();
+			ranked.sort_by_key(|(rank, _)| *rank);
+			let identity_targets = ranked.into_iter().map(|(_, id)| id).collect();
 			Ok(ProductView {
 				setup_icon: icon_view(&p.root, "icon", &data.icon),
 				uninstall_icon: icon_view(&p.root, "uninstall_icon", &data.uninstall_icon),
@@ -913,26 +938,30 @@ mod tests {
 		let view = s.get_product().unwrap();
 		for icon in [&view.setup_icon, &view.uninstall_icon] {
 			assert!(icon.is_default && icon.path.is_none());
-			for size in [16u16, 32, 48] {
-				let img = icon
-					.images
-					.iter()
-					.find(|i| i.width == size && i.data_url.is_some())
-					.unwrap_or_else(|| panic!("{size}"));
-				assert!(
-					img.data_url
-						.as_deref()
-						.unwrap()
-						.starts_with("data:image/png;base64,")
-				);
-			}
-			assert!(
-				icon.images
-					.iter()
-					.any(|i| i.bits == 4 && i.width == 32 && i.data_url.is_some())
+			assert_eq!(
+				icon.previews.iter().map(|p| p.size).collect::<Vec<_>>(),
+				[16, 32, 48]
 			);
+			// The deepest image of each size is the one drawn.
+			assert!(icon.previews.iter().all(|p| p.bits == 32));
+			assert!(
+				icon.previews
+					.iter()
+					.all(|p| p.data_url.starts_with("data:image/png;base64,"))
+			);
+			let classic = icon.sixteen_colour.as_ref().unwrap();
+			assert_eq!((classic.size, classic.bits), (32, 4));
 		}
-		assert!(!view.identity_targets.is_empty());
+		// Windows 95 and later come first, then Windows 3.1, then DOS; the other targets are left out.
+		assert_eq!(
+			view.identity_targets,
+			[
+				"windows-x86:win32-classic",
+				"windows-x86_64:win32-classic",
+				"win16-x86:win16",
+				"dos-x86:tui-retro"
+			]
+		);
 	}
 
 	#[test]
@@ -1009,6 +1038,38 @@ mod tests {
 		let start = std::time::Instant::now();
 		s.installer_identity("windows-x86:win32-classic").unwrap();
 		assert!(start.elapsed().as_millis() < 500, "{:?}", start.elapsed());
+	}
+
+	#[test]
+	fn an_agent_sets_a_field_and_reads_the_identity_without_pictures_unless_it_asks() {
+		use serde_json::json;
+		let (_d, s, root) = open_example("lt-fizz");
+		let call = |name: &str, args: serde_json::Value| {
+			crate::mcp_authoring::call(&s, name, &args)
+				.expect("a tool of the module")
+				.unwrap()
+		};
+		let view = call(
+			"set_product_field",
+			json!({"field": "support", "value": "https://example.org/help"}),
+		);
+		assert_eq!(view["product"]["support"], "https://example.org/help");
+		assert!(read(&root, "installer.toml").contains("support"));
+		let plain = call("installer_identity", json!({"target": "windows-x86"}));
+		assert!(!plain.to_string().contains("data:image/png"));
+		assert_eq!(plain["setup_icon"]["is_default"], true);
+		let with = call(
+			"installer_identity",
+			json!({"target": "windows-x86", "images": true}),
+		);
+		assert!(with.to_string().contains("data:image/png"));
+		assert!(
+			!call("get_product", json!({}))
+				.to_string()
+				.contains("data:image/png")
+		);
+		s.undo(Source::Mcp).unwrap();
+		assert!(!read(&root, "installer.toml").contains("support"));
 	}
 
 	#[test]
