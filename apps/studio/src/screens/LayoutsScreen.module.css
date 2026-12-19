@@ -145,16 +145,27 @@
 	cursor: pointer;
 	color: var(--lis-text-muted, inherit);
 }
+/* The slot takes no room; the hint floats over the top of the panes, so nothing jumps and no band is left. */
+.paneArea {
+	position: relative;
+}
 .dropHintSlot {
-	min-block-size: 2.4rem;
-	margin: 4px 0;
+	position: absolute;
+	inset-inline: 0;
+	top: 0;
+	z-index: 2;
 }
 .dropHint {
 	margin: 0;
 	padding: 4px 8px;
 	border-radius: var(--lis-radius-sm);
 	border: 1px solid var(--lis-danger, #d83a3a);
-	background: color-mix(in srgb, var(--lis-danger, #d83a3a) 10%, transparent);
+	background:
+		linear-gradient(
+			color-mix(in srgb, var(--lis-danger, #d83a3a) 10%, transparent),
+			color-mix(in srgb, var(--lis-danger, #d83a3a) 10%, transparent)
+		),
+		var(--lis-bg-modal);
 	font-size: 0.85rem;
 }
 .groupHead {

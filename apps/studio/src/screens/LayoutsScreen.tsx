@@ -136,17 +136,19 @@ export function LayoutsScreen() {
 				</div>
 			</div>
 			<LayoutPicker />
-			<DropHint />
-			<div className={styles.layoutGrid}>
-				<section className={ui.card} aria-label={t('layouts.nodeTree')}>
-					<Tree />
-				</section>
-				<section className={ui.card} aria-label={t('layouts.nodeProperties')}>
-					<Inspector />
-				</section>
-				<section className={ui.card} aria-label={t('layouts.livePreview')}>
-					<PreviewPane layout={layout} />
-				</section>
+			<div className={styles.paneArea}>
+				<DropHint />
+				<div className={styles.layoutGrid}>
+					<section className={ui.card} aria-label={t('layouts.nodeTree')}>
+						<Tree />
+					</section>
+					<section className={ui.card} aria-label={t('layouts.nodeProperties')}>
+						<Inspector />
+					</section>
+					<section className={ui.card} aria-label={t('layouts.livePreview')}>
+						<PreviewPane layout={layout} />
+					</section>
+				</div>
 			</div>
 		</div>
 	);

@@ -3,7 +3,7 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-import { useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from '../i18n/messages';
 import {
 	NODE_H,
@@ -30,6 +30,54 @@ import { WalkPanel } from './flow/WalkPanel';
 import styles from './FlowScreen.module.css';
 
 const trim = (s: string, max: number) => (s.length > max ? s.slice(0, max - 1) + '…' : s);
+
+/**
+ * The scrolling frame of the step graph: a fade at each edge that has more beyond it, and the
+ * selected step scrolled into view when it changes.
+ */
+function GraphFrame({
+	selected,
+	steps,
+	children,
+}: {
+	selected: string | null;
+	/** The number of steps, so a step added and selected in one edit is found once it is drawn. */
+	steps: number;
+	children: ReactNode;
+}) {
+	const ref = useRef<HTMLDivElement>(null);
+	const [more, setMore] = useState({ before: false, after: false });
+	const measure = useCallback(() => {
+		const el = ref.current;
+		if (!el) return;
+		const before = el.scrollLeft > 2;
+		const after = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+		setMore((m) => (m.before === before && m.after === after ? m : { before, after }));
+	}, []);
+	useEffect(() => {
+		const el = ref.current;
+		if (!el) return;
+		measure();
+		if (typeof ResizeObserver === 'undefined') return;
+		const watch = new ResizeObserver(measure);
+		watch.observe(el);
+		if (el.firstElementChild) watch.observe(el.firstElementChild);
+		return () => watch.disconnect();
+	}, [measure]);
+	useEffect(() => {
+		const node = ref.current?.querySelector('[data-selected="true"]');
+		if (node && 'scrollIntoView' in node)
+			node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+	}, [selected, steps]);
+	const edge = more.before ? (more.after ? 'both' : 'before') : more.after ? 'after' : undefined;
+	return (
+		<div className={cx(styles.graphFrame, ui.card)}>
+			<div ref={ref} className={styles.graphScroll} data-more={edge} onScroll={measure}>
+				{children}
+			</div>
+		</div>
+	);
+}
 
 function Graph({ flow, errorSteps }: { flow: Flow; errorSteps: Set<string> }) {
 	const studio = useStudio();
@@ -138,6 +186,7 @@ function Graph({ flow, errorSteps }: { flow: Flow; errorSteps: Set<string> }) {
 						transform={`translate(${n.x} ${n.y})`}
 						tabIndex={0}
 						role="button"
+						data-selected={selectedStep === step.id}
 						aria-label={t('flow.nodeLabel', { type: step.type, id: step.id })}
 						onClick={() => activate(step.id)}
 						onKeyDown={(e) => {
@@ -409,7 +458,7 @@ export function FlowScreen() {
 	);
 	const selected = flow.steps.find((x) => x.id === selectedStep);
 	const add = (type: Step['type']) => {
-		const { flow: next, id } = addStep(flow, type, selectedStep ?? undefined);
+		const { flow: next, id } = addStep(flow, type, selectedStep ?? undefined, view.new_page_layout);
 		studio.project.setState({ selectedStep: id });
 		void studio.run(() => studio.saveFlow(next, t('history.addStep', { type, id })));
 	};
@@ -501,8 +550,8 @@ export function FlowScreen() {
 				/>
 			) : null}
 			<div className={styles.flowLayout}>
-				<div className={cx(styles.graphWrap, ui.card)}>
-					{showSteps ? (
+				{showSteps ? (
+					<div className={cx(styles.graphWrap, ui.card)}>
 						<StepsList
 							view={view}
 							selected={selectedStep}
@@ -519,10 +568,12 @@ export function FlowScreen() {
 								studio.project.setState({ flow: moved });
 							}}
 						/>
-					) : (
+					</div>
+				) : (
+					<GraphFrame selected={selectedStep} steps={flow.steps.length}>
 						<Graph flow={flow} errorSteps={errorSteps} />
-					)}
-				</div>
+					</GraphFrame>
+				)}
 				<aside className={ui.card}>
 					{selected ? (
 						<StepEditor flow={flow} step={selected} />
