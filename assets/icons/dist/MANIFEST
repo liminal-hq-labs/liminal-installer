@@ -1,0 +1,12 @@
+# Inputs of assets/icons/dist, written by scripts/render-icons.sh; --check compares them.
+renderer 2.63.4
+38bbd999c18a53e4a69e47f96e7c238c768391f895de00a5aa739f1faed4cfef  assets/icons/document-small.svg
+16ec5e67553c7d8d296cf2362b3f4e8d80a7c7c6ae22c1d469a0bf0410f9664f  assets/icons/document.svg
+ff142aa80a3ce276cf57d87ca2926b4758035981fcf06063647147dcb126e7b6  assets/icons/installer-small.svg
+f71a1ddd676da0b9db375b5bfba910ceab791f26d60ba2d9b0874126e78cca7b  assets/icons/installer.svg
+e226549dafc8d4a99dd662992ab2009e4d3bb5cb392c807fa84052d0165e7ddc  assets/icons/studio.svg
+2264f1c5075be8921566d630089e28764018fb9b64f3b7fc428113670ec12942  assets/icons/uninstaller-small.svg
+2cbf44251a737c706810d26568bcef84d2f6d6e9435df44549a9953596ff8182  assets/icons/uninstaller.svg
+30bb362be6d703ec51caa890f0f2564adab2ed59419401f403a0e090f4e86684  scripts/icons/build_icons.py
+a8e33a46aa7d6b2f6561b82fae5f01288c37e5b62538242d7d72bc37f7b2637d  scripts/icons/icon_files.py
+519a28d32c5aa181688eea5cfbe2d5d6c908cc4212c858b857356c22b77f22d3  scripts/render-icons.sh

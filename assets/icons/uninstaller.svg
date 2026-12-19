@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+	Liminal Installer uninstall icon: the setup icon's open box with an arrow coming out and its flaps lifted.
+
+	(c) Copyright 2026 Liminal HQ, Scott Morris
+	SPDX-License-Identifier: Apache-2.0 OR MIT
+
+	The large master, drawn for 48 px and up. The 16 px image comes from uninstaller-small.svg.
+	Regenerate the rasters and .ico files with scripts/render-icons.sh; see docs/icons.md.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+	<title>Liminal Installer uninstall</title>
+	<defs>
+		<linearGradient id="front" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#ffc36e"/>
+			<stop offset="0.45" stop-color="#ffaa40"/>
+			<stop offset="1" stop-color="#d9862c"/>
+		</linearGradient>
+		<linearGradient id="flap" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#e89a3c"/>
+			<stop offset="1" stop-color="#b8722a"/>
+		</linearGradient>
+		<linearGradient id="inside" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#2a1a10"/>
+			<stop offset="1" stop-color="#5a2a1c"/>
+		</linearGradient>
+		<linearGradient id="door" x1="0" y1="1" x2="0" y2="0">
+			<stop offset="0" stop-color="#f43f5e"/>
+			<stop offset="1" stop-color="#ffb08a"/>
+		</linearGradient>
+		<linearGradient id="arrow" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#fecdd3"/>
+			<stop offset="0.5" stop-color="#f43f5e"/>
+			<stop offset="1" stop-color="#9e2a3f"/>
+		</linearGradient>
+	</defs>
+	<g stroke="#1a1410" stroke-width="8" stroke-linejoin="round">
+		<!-- the flaps, lifted -->
+		<path d="M68 100 L44 132 L20 92 L52 60 Z" fill="url(#flap)"/>
+		<path d="M188 100 L212 132 L236 92 L204 60 Z" fill="url(#flap)"/>
+		<!-- the opening -->
+		<path d="M68 100 L188 100 L212 132 L44 132 Z" fill="url(#inside)"/>
+		<!-- the arrow, rising out of the opening -->
+		<path d="M128 8 L180 64 L148 64 L148 140 L108 140 L108 64 L76 64 Z" fill="url(#arrow)"/>
+		<!-- the front face -->
+		<path d="M44 132 L212 132 L212 216 Q212 228 200 228 L56 228 Q44 228 44 216 Z" fill="url(#front)"/>
+	</g>
+	<!-- the top edge's light and the doorway -->
+	<path d="M48 140 L208 140" stroke="#ffd8a0" stroke-width="8"/>
+	<path d="M110 224 L110 180 Q110 162 128 162 Q146 162 146 180 L146 224 Z" fill="url(#door)" stroke="#7a2a1c" stroke-width="5" stroke-linejoin="round"/>
+</svg>
