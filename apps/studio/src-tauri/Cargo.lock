@@ -2563,6 +2563,7 @@ dependencies = [
  "li-render-web",
  "li-retro-build",
  "li-runner",
+ "li-stamp",
  "rustix",
  "serde",
  "serde_json",
@@ -2716,6 +2717,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "li-stamp"
+version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "li-studio"
 version = "0.1.0"
 dependencies = [
@@ -2732,6 +2740,7 @@ dependencies = [
  "li-retro",
  "li-retro-build",
  "li-script",
+ "li-stamp",
  "li-template",
  "ratatui",
  "serde",

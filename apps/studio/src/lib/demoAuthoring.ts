@@ -8,6 +8,7 @@
 
 import { StudioError } from './api';
 import type { AuthoringApi } from './authoringApi';
+import { noProduct } from './productApi';
 import type {
 	ComponentData,
 	ComponentLanding,
@@ -612,6 +613,7 @@ export function demoAuthoring(options: DemoAuthoringOptions): DemoAuthoring {
 	});
 
 	const api: AuthoringApi = {
+		...noProduct,
 		targetCatalogue: async (): Promise<TargetKind[]> => [],
 		outputsFor: async (): Promise<OutputSpec[]> => [],
 		listDestPlaceholders: async (target): Promise<Placeholder[]> => {

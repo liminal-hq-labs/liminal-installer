@@ -40,6 +40,9 @@ pub enum DocKey {
 	/// One file of a theme other than `theme.toml` and its layouts: a path relative to `installer/`,
 	/// such as `themes/fizz-win95/side.bmp`. Its document is the file's bytes.
 	Asset(String),
+	/// An `.ico` beside `installer.toml` that a `[product]` icon field names: its file name, such
+	/// as `app.ico`. Its document is the file's bytes (a [`Doc::Asset`]).
+	Icon(String),
 }
 
 /// The text of the files a Tauri import or settings change writes.
@@ -154,6 +157,7 @@ impl DocKey {
 			DocKey::Script(path) => safe_script(path),
 			DocKey::Theme(id) | DocKey::ThemeToml(id) => safe_segment(id),
 			DocKey::Asset(path) => asset_theme(path).is_some(),
+			DocKey::Icon(name) => is_icon_name(name),
 			DocKey::Tauri | DocKey::Media | DocKey::Components | DocKey::Installer => true,
 		};
 		if ok {
@@ -174,10 +178,19 @@ impl DocKey {
 			DocKey::Theme(id) => format!("themes/{id}"),
 			DocKey::ThemeToml(id) => format!("themes/{id}/theme.toml"),
 			DocKey::Asset(path) => path.clone(),
+			DocKey::Icon(name) => name.clone(),
 			DocKey::Tauri | DocKey::Media | DocKey::Installer => "installer.toml".to_owned(),
 			DocKey::Components => "components.toml".to_owned(),
 		}
 	}
+}
+
+/// The name of a product icon: one safe file name ending in `.ico`, in `installer/` itself.
+pub fn is_icon_name(name: &str) -> bool {
+	name.len() > 4
+		&& name.to_ascii_lowercase().ends_with(".ico")
+		&& safe_segment(name)
+		&& !name.starts_with('.')
 }
 
 /// The theme an asset path belongs to: `themes/<id>/<name>` with a safe `id` and a safe `name` that
@@ -343,6 +356,7 @@ impl Project {
 					.map(Doc::ThemeToml)
 			}
 			DocKey::Asset(path) => fs::read(self.root.join(path)).ok().map(Doc::Asset),
+			DocKey::Icon(name) => fs::read(self.root.join(name)).ok().map(Doc::Asset),
 			DocKey::Media => fs::read_to_string(self.root.join("installer.toml"))
 				.ok()
 				.map(Doc::Media),
@@ -383,6 +397,9 @@ impl Project {
 		}
 		if let DocKey::Asset(asset) = key {
 			return self.put_asset(asset, doc);
+		}
+		if let DocKey::Icon(name) = key {
+			return self.put_icon(name, doc);
 		}
 		let path = self.root.join(key.relative_path());
 		match doc {
@@ -442,7 +459,8 @@ impl Project {
 					| DocKey::Installer
 					| DocKey::Theme(_)
 					| DocKey::ThemeToml(_)
-					| DocKey::Asset(_) => None,
+					| DocKey::Asset(_)
+					| DocKey::Icon(_) => None,
 				};
 			}
 		}
@@ -542,6 +560,28 @@ impl Project {
 		fs::write(&path, &text).map_err(|e| StudioError::io(&path, e))?;
 		self.themes.insert(id.to_owned(), theme);
 		Ok(())
+	}
+
+	fn put_icon(&mut self, name: &str, doc: Option<Doc>) -> Result<(), StudioError> {
+		if !is_icon_name(name) {
+			return Err(StudioError::invalid("icon", name));
+		}
+		let path = self.root.join(name);
+		match doc {
+			Some(Doc::Asset(bytes)) => {
+				fs::write(&path, bytes).map_err(|e| StudioError::io(&path, e))
+			}
+			Some(_) => Err(StudioError::invalid(
+				"document",
+				"the document does not match its name",
+			)),
+			None => {
+				if path.is_file() {
+					fs::remove_file(&path).map_err(|e| StudioError::io(&path, e))?;
+				}
+				Ok(())
+			}
+		}
 	}
 
 	fn put_asset(&mut self, asset: &str, doc: Option<Doc>) -> Result<(), StudioError> {

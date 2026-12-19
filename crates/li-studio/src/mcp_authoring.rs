@@ -44,6 +44,10 @@ pub fn tools() -> Vec<Value> {
 		json!({"name": "rename_target", "description": "Rename a target's `os-arch` id, and the components' `targets` lists and the media that name it, as one undoable change. Conditions that name it are listed and not rewritten.", "inputSchema": schema(json!({"target": target, "new_id": id, "label": label}), &["target", "new_id"])}),
 		json!({"name": "remove_target", "description": "Remove a target, and its name from the components' lists and the media that carry it, as one undoable change. A component that named only this target keeps naming it, and the report says so.", "inputSchema": schema(json!({"target": target, "label": label}), &["target"])}),
 		json!({"name": "set_target_components", "description": "Choose which components a target gets by writing their `targets` lists: leaving out a component that applied to every target names the other targets, and naming every target gives it an empty list again. One undoable change; a component that would apply to no target is refused.", "inputSchema": schema(json!({"target": target, "components": {"type": "array", "items": {"type": "string"}}, "label": label}), &["target", "components"])}),
+		json!({"name": "get_product", "description": "The `[product]` fields (name, publisher, description, homepage, support, copyright, licence, licence_id, readme, icon, uninstall_icon), whether each icon is the bundled Liminal one, the checks that name a field, and the targets that build a setup program with an identity. Icon images are left out unless `images` is true.", "inputSchema": schema(json!({"images": {"type": "boolean"}}), &[])}),
+		json!({"name": "set_product_field", "description": "Set one `[product]` text field (`name`, `publisher`, `description`, `homepage`, `support`, `copyright`, `licence`, `licence_id`, `readme`); an empty value takes the key out, except for `name` and `publisher`. A format-keeping edit; one undoable change.", "inputSchema": schema(json!({"field": id, "value": {"type": "string"}, "label": label}), &["field", "value"])}),
+		json!({"name": "set_product_icon", "description": "Choose the setup (`icon`) or uninstall (`uninstall_icon`) icon from an absolute `path` to an `.ico`, copied beside `installer.toml` unless it is already inside the project, or clear the field by leaving `path` out. A file that is not a good icon is accepted and `get_product` shows the checks about it. One undoable change.", "inputSchema": schema(json!({"field": id, "path": {"type": "string"}, "label": label}), &["field"])}),
+		json!({"name": "installer_identity", "description": "What a build of a target will show, from the same code the build stamps with: the Version tab strings, both icon sets (and whether each is the Liminal default), the window titles, the Add or Remove Programs values, the Start menu entries, the output names, which values come from a default, and the warnings and errors. Icon images are left out unless `images` is true.", "inputSchema": schema(json!({"target": target, "images": {"type": "boolean"}}), &["target"])}),
 		json!({"name": "match_sources", "description": "What a rule's `from` matches for a target, with sizes: the files below `installer/` that the plan and the build would copy.", "inputSchema": schema(json!({"from": {"type": "string"}, "target": target}), &["from", "target"])}),
 		json!({"name": "expand_component", "description": "Where each file of a component lands on a target: source, whether it is staged, the destination as the plan writes it and with the target's sample folders, and its size. A rule that matches nothing is one row that is not staged.", "inputSchema": schema(json!({"component": id, "target": target}), &["component", "target"])}),
 		json!({"name": "expand_target", "description": "Where every file of every component a target gets lands, with the bytes per root (`{install}`, `{windows}`) and the media that carry the target.", "inputSchema": schema(json!({"target": target}), &["target"])}),
@@ -89,6 +93,25 @@ fn strings(args: &Value, key: &str) -> Result<Vec<String>, StudioError> {
 			.ok_or_else(|| StudioError::invalid("arguments", format!("`{key}` is required")))?,
 		key,
 	)
+}
+
+/// Takes the pictures (`previews` and `sixteen_colour`, PNG data URLs) out of an answer unless the caller asked for them (`images`).
+fn images(mut v: Value, args: &Value) -> Result<Value, StudioError> {
+	fn strip(v: &mut Value) {
+		match v {
+			Value::Object(map) => {
+				map.remove("previews");
+				map.remove("sixteen_colour");
+				map.values_mut().for_each(strip);
+			}
+			Value::Array(items) => items.iter_mut().for_each(strip),
+			_ => {}
+		}
+	}
+	if !args.get("images").and_then(Value::as_bool).unwrap_or(false) {
+		strip(&mut v);
+	}
+	Ok(v)
 }
 
 /// Runs one of this module's tools, or `None` when `name` is not one of them.
@@ -218,6 +241,34 @@ pub fn call(studio: &Studio, name: &str, args: &Value) -> Option<Result<Value, S
 					Source::Mcp,
 				)?)
 			}
+			"get_product" => images(to_value(&studio.get_product()?)?, args),
+			"set_product_field" => {
+				let field = str_arg(args, "field")?;
+				to_value(&studio.set_product_field(
+					field,
+					str_arg(args, "value")?,
+					&label(format!("Agent: set product `{field}`")),
+					Source::Mcp,
+				)?)
+			}
+			"set_product_icon" => {
+				let field = str_arg(args, "field")?;
+				let path = args
+					.get("path")
+					.and_then(Value::as_str)
+					.filter(|p| !p.is_empty())
+					.map(std::path::Path::new);
+				to_value(&studio.set_product_icon(
+					field,
+					path,
+					&label(format!("Agent: set product `{field}`")),
+					Source::Mcp,
+				)?)
+			}
+			"installer_identity" => images(
+				to_value(&studio.installer_identity(str_arg(args, "target")?)?)?,
+				args,
+			),
 			"match_sources" => {
 				to_value(&studio.match_sources(str_arg(args, "from")?, str_arg(args, "target")?)?)
 			}

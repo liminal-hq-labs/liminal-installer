@@ -296,7 +296,7 @@ fn components_text(project: &Project) -> String {
 	}
 }
 
-fn find<'a>(project: &'a Project, target: &str) -> Result<&'a Target, StudioError> {
+pub(crate) fn find<'a>(project: &'a Project, target: &str) -> Result<&'a Target, StudioError> {
 	let by_full = project
 		.installer
 		.targets

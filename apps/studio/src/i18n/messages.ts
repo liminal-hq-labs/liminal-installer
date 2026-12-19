@@ -2071,6 +2071,94 @@ export const enMessages = {
 	'history.componentUrlSchemes': 'Change the URL schemes of {name}',
 	'history.componentPath': 'Change the PATH entries of {name}',
 	'history.componentStage': 'Stage files for {name}',
+	// ---- Product card and what SETUP.EXE will show (WP-STU-36)
+	'product.title': 'Product',
+	'product.help':
+		'What your setup program, Add or Remove Programs and package metadata say about the product. Each field saves when you leave it and can be undone.',
+	'product.loading': 'Reading the product…',
+	// translator: Label of a text box for the product's name.
+	'product.field.name': 'Name',
+	'product.field.publisher': 'Publisher',
+	'product.field.description': 'Description',
+	'product.field.homepage': 'Home page',
+	'product.field.support': 'Support link',
+	'product.field.copyright': 'Copyright',
+	'product.field.licence': 'Licence file',
+	'product.field.licenceId': 'Licence identifier',
+	'product.field.readme': 'Readme',
+	'product.hint.description': 'One line saying what the product is.',
+	'product.hint.homepage': 'An http or https address.',
+	'product.hint.support': 'An http or https address for help.',
+	'product.hint.licence': 'A file beside installer.toml that the licence page shows.',
+	'product.hint.licenceId': 'An SPDX expression such as Apache-2.0 OR MIT, for package metadata.',
+	'product.hint.readme': 'An installed path such as {install}/README.TXT.',
+	// translator: Placeholder of a text box left empty; {value} is what the build uses instead.
+	'product.placeholder.default': 'Default: {value}',
+	// translator: Small badge: the value comes from no field, a built-in default fills it.
+	'product.default': 'default',
+	// translator: Name of an undo step. {field} is a field name such as "Home page".
+	'product.history.field': 'Change the product’s {field}',
+	// translator: Name of an undo step. {which} is "setup icon" or "uninstall icon".
+	'product.history.icon': 'Choose the {which}',
+	'product.history.iconClear': 'Use the default {which}',
+	'product.icon.setup': 'Setup icon',
+	'product.icon.uninstall': 'Uninstall icon',
+	'product.icon.setupLower': 'setup icon',
+	'product.icon.uninstallLower': 'uninstall icon',
+	'product.icon.choose': 'Choose an .ico…',
+	'product.icon.chooseFor': 'Choose an .ico for the {which}',
+	'product.icon.clear': 'Use the default',
+	'product.icon.clearFor': 'Use the default for the {which}',
+	'product.icon.isDefault': 'The Liminal default',
+	// translator: {path} is the icon file beside installer.toml.
+	'product.icon.isOwn': 'Your own: {path}',
+	'product.icon.unreadable': 'This file could not be read as an icon.',
+	'product.icon.drop': 'Drop an .ico file on an icon to use it.',
+	'product.icon.dropLabel': 'Drop zone for the {which}',
+	// translator: Alt text of a picture of an icon. {name} is "Setup icon"; {size} is a pixel count.
+	'product.icon.alt': '{name} at {size} pixels on a {ground} background',
+	'product.icon.sixteenAlt': '{name} in 16 colours on a {ground} background',
+	'product.icon.sizeLabel': '{size} px',
+	'product.icon.sixteenLabel': '16 colours',
+	'product.ground.light': 'light',
+	'product.ground.dark': 'dark',
+	'product.icon.none': 'No picture to show.',
+	'product.pickIconTitle': 'Choose an icon file',
+	'product.iconFilter': 'Icon files',
+	'product.dropFailed': 'Only an .ico file can be an icon.',
+	'product.identity.title': 'What SETUP.EXE will show',
+	'product.identity.help':
+		'Read from the code the build uses, for the target you pick. A value marked “default” comes from no field.',
+	'product.identity.target': 'Target',
+	'product.identity.none':
+		'No target in this project builds a setup program that carries an identity.',
+	'product.identity.loading': 'Reading what the build will show…',
+	'product.identity.versionUnknown':
+		'The version comes from a git tag, and none was found, so 0.0.0 stands in.',
+	'product.identity.explorer': 'In Explorer',
+	'product.identity.titleBar': 'Title bar',
+	'product.identity.titleInstall': 'Installing',
+	'product.identity.titleUninstall': 'Removing',
+	'product.identity.versionTab': 'Properties, Version tab',
+	// translator: {version} is a four-part number such as 1.2.3.0.
+	'product.identity.fixedVersion': 'File and product version {version}',
+	// translator: {level} is the execution level the manifest asks for, such as RequireAdministrator.
+	'product.identity.level': 'Runs with: {level}',
+	'product.identity.arp': 'Add or Remove Programs',
+	'product.identity.arpIcon': 'The row shows the uninstall icon.',
+	'product.identity.startMenu': 'Start menu folder',
+	'product.identity.startNone': 'The folder has no entries.',
+	'product.identity.outputs': 'Files a build writes',
+	'product.identity.out.setup': 'Setup program',
+	'product.identity.out.zip': 'Zip',
+	'product.identity.out.floppy': 'Floppy image',
+	'product.identity.out.readme': 'Readme',
+	'product.identity.warnings': 'Notes',
+	'product.identity.errors': 'Stops the build',
+	'product.identity.nothing':
+		'This target’s setup program has no icon or Version tab to stamp, so there is nothing to show.',
+	'product.identity.explorerSetup': 'Setup icon',
+	'product.identity.explorerUninstall': 'Uninstall icon',
 	// <end of messages>
 } as const;
 
