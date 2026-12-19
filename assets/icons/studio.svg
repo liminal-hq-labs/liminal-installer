@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+	Liminal Installer Studio app icon: the setup icon's open box on a dark tile, with a pencil drawing into it.
+
+	(c) Copyright 2026 Liminal HQ, Scott Morris
+	SPDX-License-Identifier: Apache-2.0 OR MIT
+
+	Drawn because apps/studio/src-tauri/icons/icon.png is a flat orange placeholder; nothing uses
+	this yet. Regenerate the rasters with scripts/render-icons.sh; see docs/icons.md.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+	<title>Liminal Installer Studio</title>
+	<defs>
+		<linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+			<stop offset="0" stop-color="#1f2230"/>
+			<stop offset="1" stop-color="#0c0e16"/>
+		</linearGradient>
+		<radialGradient id="glow" cx="0.5" cy="1" r="0.75">
+			<stop offset="0" stop-color="#f43f5e" stop-opacity="0.45"/>
+			<stop offset="1" stop-color="#ffaa40" stop-opacity="0"/>
+		</radialGradient>
+		<linearGradient id="front" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#ffc36e"/>
+			<stop offset="0.45" stop-color="#ffaa40"/>
+			<stop offset="1" stop-color="#d9862c"/>
+		</linearGradient>
+		<linearGradient id="inside" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#2a1a10"/>
+			<stop offset="1" stop-color="#5a2a1c"/>
+		</linearGradient>
+		<linearGradient id="door" x1="0" y1="1" x2="0" y2="0">
+			<stop offset="0" stop-color="#f43f5e"/>
+			<stop offset="1" stop-color="#ffb08a"/>
+		</linearGradient>
+	</defs>
+	<rect x="12" y="12" width="232" height="232" rx="48" fill="url(#tile)" stroke="#333847" stroke-width="4"/>
+	<rect x="12" y="12" width="232" height="232" rx="48" fill="url(#glow)"/>
+	<g stroke="#1a1410" stroke-width="8" stroke-linejoin="round">
+		<path d="M84 124 L172 124 L196 148 L60 148 Z" fill="url(#inside)"/>
+		<!-- the pencil, its point in the opening -->
+		<g transform="rotate(35 128 136)">
+			<path d="M112 28 L144 28 L144 104 L128 136 L112 104 Z" fill="#a78bfa"/>
+			<path d="M112 104 L144 104 L128 136 Z" fill="#ffd096"/>
+			<path d="M112 28 L144 28 L144 48 L112 48 Z" fill="#f43f5e"/>
+		</g>
+		<path d="M60 148 L196 148 L196 212 Q196 220 188 220 L68 220 Q60 220 60 212 Z" fill="url(#front)"/>
+	</g>
+	<path d="M64 156 L192 156" stroke="#ffd8a0" stroke-width="8"/>
+	<path d="M114 216 L114 186 Q114 172 128 172 Q142 172 142 186 L142 216 Z" fill="url(#door)" stroke="#7a2a1c" stroke-width="5" stroke-linejoin="round"/>
+</svg>

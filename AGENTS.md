@@ -125,6 +125,7 @@ Use `#` comments for shell, YAML, TOML and Dockerfiles, and an XML comment for S
 - `make win32` — the Win32 runtime: `win32/check.sh` (format, clippy, build, then the Pentium instruction scan, the import allowlist and the PE checks; needs `lld-link` and `llvm-objdump`), the host tests of the Win32 flow, and `win32/tools/wine-e2e.sh` (Lt. Fizz and Planboard installed and removed under Wine on Xvfb, pages compared with `crates/li-retro-build/tests/golden/win32`). `WIN32_REQUIRE_TOOLS=1` turns a missing tool into an error. Never build Rust inside a virtual machine; copy the binaries in
 - `make dos` — the DOS runtime: `dos/tools/fetch-tools.sh`, `dos/check.sh` (format, clippy, build, `SETUP.EXE` under headless DOSBox) and `dos/tools/e2e.sh` (Lt. Fizz installed and removed under DOSBox with typed keys, screens compared with the host goldens). `DOS_VENDOR` and `CARGO_TARGET_DIR` keep the tools and the build output out of the checkout. The DOS crates build with `RUSTC_BOOTSTRAP=1` and `-Zbuild-std` (see `dos/.cargo/config.toml`)
 - `bash scripts/check-banner.sh` — hero banner rules and text fit (needs `xmllint`, `rsvg-convert`, `python3` and Chromium; `--shots DIR` writes frames to look at)
+- `bash scripts/render-icons.sh --check` and `python3 -I -m unittest discover -s scripts/icons -p 'test_*.py'` — the icons in `assets/icons/dist` match their SVG masters, and every `.ico` holds the entries and sizes `docs/icons.md` lists (needs `rsvg-convert` and `python3`; `scripts/render-icons.sh` regenerates them)
 - `docker run --rm -v "$PWD:/workdir" davidanson/markdownlint-cli2:v0.17.2 "**/*.md"` — markdown
 - `docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable scripts/*.sh` — shell scripts
 - `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint` — workflows
@@ -155,7 +156,7 @@ retro/win16/   the Windows 3.1 runtime in Rust for a 16-bit code segment (own Ca
 win32/         the Win32 runtime for Windows 95 and later: `setup` (`SETUP.EXE`), the Pentium target spec, the executable checks and the Wine run; its own Cargo workspace
 dos/           the DOS runtime: Desk's Rust-on-DOS foundation (PROVENANCE.md), `rt`, `setup` (`SETUP.EXE`); its own Cargo workspace
 retro/         the Open Watcom spike and its build container (Windows 3.1, which stays C)
-assets/        hero banner
+assets/        hero banner; icons/ (SVG masters for the default setup, uninstall, document and Studio icons) and icons/dist/ (their PNGs and .ico files, generated, committed); see docs/icons.md
 docs/          decisions and project notes
 scripts/       header check, banner check, bindings generation and drift check, packaging and end-to-end scripts
 .github/       CI workflow, the `installer-action` composite action, issue and pull request templates

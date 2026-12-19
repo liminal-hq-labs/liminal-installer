@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+	Liminal Installer document icon: a page with a folded corner, for a readme or licence entry in a Start menu folder.
+
+	(c) Copyright 2026 Liminal HQ, Scott Morris
+	SPDX-License-Identifier: Apache-2.0 OR MIT
+
+	The large master, drawn for 48 px and up; straight edges sit on the 32 px grid. The 16 px image
+	comes from document-small.svg. Regenerate with scripts/render-icons.sh; see docs/icons.md.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+	<title>Liminal Installer document</title>
+	<defs>
+		<linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#ffffff"/>
+			<stop offset="1" stop-color="#e0e0e8"/>
+		</linearGradient>
+	</defs>
+	<g stroke="#1a1410" stroke-width="8" stroke-linejoin="round">
+		<path d="M44 20 L172 20 L212 60 L212 236 L44 236 Z" fill="url(#page)"/>
+		<path d="M172 20 L172 60 L212 60 Z" fill="#b4bfce"/>
+	</g>
+	<!-- a heading in the Afterglow orange, then lines of text -->
+	<rect x="72" y="80" width="88" height="16" fill="#ffaa40"/>
+	<g fill="#8d97a8">
+		<rect x="72" y="112" width="112" height="16"/>
+		<rect x="72" y="144" width="112" height="16"/>
+		<rect x="72" y="176" width="80" height="16"/>
+		<rect x="72" y="208" width="112" height="16"/>
+	</g>
+</svg>

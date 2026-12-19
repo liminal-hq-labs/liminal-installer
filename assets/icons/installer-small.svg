@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+	Liminal Installer default setup icon at 16 px: an open box with an arrow going in.
+
+	(c) Copyright 2026 Liminal HQ, Scott Morris
+	SPDX-License-Identifier: Apache-2.0 OR MIT
+
+	Hand-placed pixels on a 16 px grid for the 16 px image: one dark outline so it reads on any
+	background, and few flat colours so the 16-colour entries stay close. Edit it as pixels;
+	regenerate with scripts/render-icons.sh; see docs/icons.md.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges">
+	<title>Liminal Installer setup, 16 px</title>
+	<!-- outline -->
+	<path fill="#1a1410" d="M6 0h4v1h-4zM6 1h1v1h-1zM9 1h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM3 3h4v1h-4zM9 3h4v1h-4zM3 4h1v1h-1zM12 4h1v1h-1zM4 5h1v1h-1zM11 5h1v1h-1zM5 6h1v1h-1zM10 6h1v1h-1zM2 7h5v1h-5zM9 7h5v1h-5zM2 8h1v1h-1zM7 8h2v1h-2zM13 8h1v1h-1zM1 9h1v1h-1zM14 9h1v1h-1zM1 10h14v1h-14zM1 11h1v1h-1zM14 11h1v1h-1zM1 12h1v1h-1zM14 12h1v1h-1zM1 13h1v1h-1zM14 13h1v1h-1zM1 14h1v1h-1zM14 14h1v1h-1zM2 15h12v1h-12z"/>
+	<!-- inside the box -->
+	<path fill="#3a1e14" d="M3 8h4v1h-4zM9 8h4v1h-4zM2 9h12v1h-12z"/>
+	<!-- the front's top light -->
+	<path fill="#ffd096" d="M2 11h12v1h-12z"/>
+	<!-- the front -->
+	<path fill="#ffaa40" d="M2 12h5v1h-5zM9 12h4v1h-4zM2 13h5v1h-5zM9 13h4v1h-4z"/>
+	<!-- the front's shade -->
+	<path fill="#c47a26" d="M13 12h1v1h-1zM13 13h1v1h-1zM2 14h5v1h-5zM9 14h5v1h-5z"/>
+	<!-- the doorway -->
+	<path fill="#f43f5e" d="M7 12h2v1h-2zM7 13h1v1h-1z"/>
+	<!-- the doorway's shade -->
+	<path fill="#b82e48" d="M8 13h1v1h-1zM7 14h2v1h-2z"/>
+	<!-- arrow light -->
+	<path fill="#d9f99d" d="M7 1h1v1h-1zM7 2h1v1h-1zM7 3h1v1h-1zM4 4h4v1h-4zM5 5h2v1h-2zM6 6h1v1h-1zM7 7h1v1h-1z"/>
+	<!-- arrow -->
+	<path fill="#a3e635" d="M8 1h1v1h-1zM8 2h1v1h-1zM8 3h1v1h-1zM8 4h3v1h-3zM7 5h3v1h-3zM7 6h2v1h-2z"/>
+	<!-- arrow shade -->
+	<path fill="#4d7c0f" d="M11 4h1v1h-1zM10 5h1v1h-1zM9 6h1v1h-1zM8 7h1v1h-1z"/>
+</svg>

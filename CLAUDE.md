@@ -24,6 +24,7 @@ Liminal Installer is a Liminal HQ Labs experiment: Themeable installers, updater
 - **Templates.** `crates/li-template` (no UI dependency) reads template folders (`template.toml`, `{{param}}` in text files, `# template: when` blocks) and plans then applies them; `templates/` is bundled into it. `liminst init` with no template is `templates/project/neutral`, byte for byte (`docs/templates.md`).
 - **Wire types.** Rust types the UI or MCP clients receive derive `ts_rs::TS`; their TypeScript is generated into `packages/protocol` and committed, never hand-edited. Failures are `{ kind, message }` (`StudioError`).
 - **CI.** One job per check. Test results reach the PR through the pr-results publisher (`publish-test-results.yml`, pinned by SHA) from the `*-test-results` and `event-file` artefacts. Shared images come from `liminal-hq/.github`. Dependabot is off unless the project opts in.
+- **Icons.** Every icon is an SVG master in `assets/icons` (a hand-placed `-small.svg` for 16 px); `scripts/render-icons.sh` writes the PNGs and `.ico` files in `assets/icons/dist`, which are never edited by hand (`docs/icons.md`).
 - **Docs.** Update `SPEC.md` and `docs/decisions.md` in the same change as the behaviour.
 
 ## Commands
@@ -33,6 +34,8 @@ bash scripts/check-headers.sh
 make validate                    # fmt, clippy, nextest, headers, UI checks incl. i18n (needs bun), bindings drift
 cargo nextest run --workspace --locked --profile ci   # as CI runs it
 bash scripts/check-banner.sh     # add --shots /tmp/shots for review frames
+bash scripts/render-icons.sh --check   # icons in assets/icons/dist match the SVG masters; drop --check to regenerate
+python3 -I -m unittest discover -s scripts/icons -p 'test_*.py'   # .ico entries, decoding and size budgets
 bash scripts/e2e-linux.sh        # install, update, repair, uninstall in Debian (docker)
 make dos                         # DOS runtime: fetch tools, fmt, clippy, build, DOSBox install and uninstall
 make win16                       # Windows 3.1 runtime: host tests, packer tests, build, NE check, sizes, Wine install and uninstall
