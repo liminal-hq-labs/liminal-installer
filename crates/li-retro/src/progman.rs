@@ -15,6 +15,9 @@
 //! - `IconPath` is the command itself when that names a program (`.EXE`, `.COM`, `.BAT` or
 //!   `.PIF`); for a document or help file it is left empty and Program Manager shows the icon of
 //!   the program the file is associated with.
+//! - The icon index is the position of an icon group in that program: 0 is the first. `SETUP.EXE`
+//!   carries two, the setup program's (0) and the uninstaller's (1), so the item that runs
+//!   `UNINST.EXE` asks for 1 and every other program for 0.
 
 use alloc::format;
 use alloc::string::String;
@@ -99,16 +102,34 @@ pub fn replace_item(name: &str) -> Result<String, Error> {
 	finish(format!("[ReplaceItem({})]", arg(name)?))
 }
 
-/// `[AddItem(command,name,iconpath,0,-1,-1,workdir)]`, with the icon path left empty for a
-/// document. The position `-1,-1` lets Program Manager place the icon.
+/// The icon an item for `command` shows: 1 (the uninstaller's) for `UNINST.EXE`, else 0.
+pub fn icon_index(command: &str) -> u32 {
+	let program = command.split(' ').next().unwrap_or("");
+	let file = program.rsplit(['\\', '/', ':']).next().unwrap_or("");
+	u32::from(file.eq_ignore_ascii_case("UNINST.EXE"))
+}
+
+/// `[AddItem(command,name,iconpath,iconindex,-1,-1,workdir)]`, with the icon path left empty for a
+/// document. The position `-1,-1` lets Program Manager place the icon; the index is
+/// [`icon_index`].
 pub fn add_item(command: &str, name: &str, work_dir: &str) -> Result<String, Error> {
+	add_item_icon(command, name, work_dir, icon_index(command))
+}
+
+/// [`add_item`] with the icon index named.
+pub fn add_item_icon(
+	command: &str,
+	name: &str,
+	work_dir: &str,
+	icon_index: u32,
+) -> Result<String, Error> {
 	let icon = if is_program(command) {
 		arg(command.split(' ').next().unwrap_or(""))?
 	} else {
 		String::new()
 	};
 	finish(format!(
-		"[AddItem({},{},{icon},0,-1,-1,{})]",
+		"[AddItem({},{},{icon},{icon_index},-1,-1,{})]",
 		arg(command)?,
 		arg(name)?,
 		arg(work_dir)?
@@ -118,13 +139,14 @@ pub fn add_item(command: &str, name: &str, work_dir: &str) -> Result<String, Err
 /// The short form, `[AddItem(command,name,iconpath,0)]`, for a Program Manager that refuses the
 /// long one. It leaves the working folder to Program Manager, which uses the program's own.
 pub fn add_item_short(command: &str, name: &str) -> Result<String, Error> {
+	let icon_index = icon_index(command);
 	let icon = if is_program(command) {
 		arg(command.split(' ').next().unwrap_or(""))?
 	} else {
 		String::new()
 	};
 	finish(format!(
-		"[AddItem({},{},{icon},0)]",
+		"[AddItem({},{},{icon},{icon_index})]",
 		arg(command)?,
 		arg(name)?
 	))
@@ -175,6 +197,16 @@ mod tests {
 	}
 
 	#[test]
+	fn only_the_uninstaller_asks_for_the_second_icon() {
+		assert_eq!(icon_index("C:\\Q\\UNINST.EXE /U C:\\Q"), 1);
+		assert_eq!(icon_index("c:\\q\\uninst.exe"), 1);
+		assert_eq!(icon_index("UNINST.EXE"), 1);
+		assert_eq!(icon_index("C:\\Q\\QUILL.EXE"), 0);
+		assert_eq!(icon_index("C:\\Q\\MYUNINST.EXE"), 0);
+		assert_eq!(icon_index("C:\\Q\\README.TXT /UNINST.EXE"), 0);
+	}
+
+	#[test]
 	fn commands_have_a_fixed_shape() {
 		assert_eq!(
 			create_group("Quill").unwrap(),
@@ -201,7 +233,15 @@ mod tests {
 				"C:\\QUILL"
 			)
 			.unwrap(),
-			"[AddItem(C:\\QUILL\\UNINST.EXE /U C:\\QUILL,Uninstall Quill,C:\\QUILL\\UNINST.EXE,0,-1,-1,C:\\QUILL)]"
+			"[AddItem(C:\\QUILL\\UNINST.EXE /U C:\\QUILL,Uninstall Quill,C:\\QUILL\\UNINST.EXE,1,-1,-1,C:\\QUILL)]"
+		);
+		assert_eq!(
+			add_item_short("C:\\QUILL\\UNINST.EXE /U C:\\QUILL", "Uninstall Quill").unwrap(),
+			"[AddItem(C:\\QUILL\\UNINST.EXE /U C:\\QUILL,Uninstall Quill,C:\\QUILL\\UNINST.EXE,1)]"
+		);
+		assert_eq!(
+			add_item_icon("C:\\QUILL\\QUILL.EXE", "Quill", "C:\\QUILL", 2).unwrap(),
+			"[AddItem(C:\\QUILL\\QUILL.EXE,Quill,C:\\QUILL\\QUILL.EXE,2,-1,-1,C:\\QUILL)]"
 		);
 		assert_eq!(delete_item("Quill").unwrap(), "[DeleteItem(Quill)]");
 		assert_eq!(delete_group("Quill").unwrap(), "[DeleteGroup(Quill)]");

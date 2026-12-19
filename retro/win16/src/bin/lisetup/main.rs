@@ -78,6 +78,10 @@ pub extern "C" fn w16_main(_hinst: u32, _hprev: u32, _show: u32) -> u32 {
 			return 0;
 		}
 	}
+	ui::set_uninstall(matches!(
+		li_retro::app::Mode::from_args(&args),
+		Ok(li_retro::app::Mode::Uninstall(_))
+	));
 	let mut p = plat::Win16Platform::new(log);
 	p.set_kept(kept);
 	p.testing(play.as_deref(), dump, pause);

@@ -1,0 +1,6 @@
+{
+	"icons": [
+		{ "id": 1, "file": "../../../assets/icons/dist/installer-win31.ico" },
+		{ "id": 2, "file": "../../../assets/icons/dist/uninstaller-win31.ico" }
+	]
+}

@@ -44,9 +44,12 @@ mkdir -p "$out"
 elf_dir="$CARGO_TARGET_DIR/win16/release"
 for p in "${progs[@]}"; do
 	IFS=: read -r bin name stack heap <<<"$p"
+	# The runtime's own module description (D208); the spike programs keep their descriptive names.
+	desc="Liminal Win16 $bin (Rust)"
+	[ "$bin" = lisetup ] && desc="Liminal Installer Setup"
 	ARGS=()
 	[ -f "res/$bin.json" ] && ARGS+=(--resources "res/$bin.json")
 	[ -f "res/$bin.segments.json" ] && ARGS+=(--segments "res/$bin.segments.json")
-	python3 tools/ne_pack.py --module "$name" --description "Liminal Win16 $bin (Rust)" --stack "$stack" --heap "$heap" \
+	python3 tools/ne_pack.py --module "$name" --description "$desc" --stack "$stack" --heap "$heap" \
 		--shadow 64 --map "$out/$name.MAP" ${ARGS[@]+"${ARGS[@]}"} "$elf_dir/$bin" "$out/$name.EXE"
 done

@@ -8,6 +8,7 @@
 import os
 import struct
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
@@ -192,6 +193,60 @@ class PackTests(unittest.TestCase):
 		blob = out[item["file_off"] : item["file_off"] + len(res[0][2])]
 		self.assertEqual(blob, res[0][2])
 		self.assertGreaterEqual(item["length"], len(res[0][2]))  # lengths are in alignment units, so rounded up
+
+	def test_icon_resources_from_an_ico(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			ico = os.path.join(tmp, "a.ico")
+			image = bytes(range(40)) + bytes(60)
+			with open(ico, "wb") as f:
+				f.write(struct.pack("<HHH", 0, 1, 2))
+				f.write(struct.pack("<BBBBHHII", 32, 32, 16, 0, 1, 4, len(image), 6 + 32))
+				f.write(struct.pack("<BBBBHHII", 16, 16, 16, 0, 1, 4, len(image), 6 + 32 + len(image)))
+				f.write(image + image)
+			items = ne_pack.icon_resources(7, ico, 5)
+			self.assertEqual([(t, i) for t, i, _b in items], [(ne_pack.RT_GROUP_ICON, 7), (ne_pack.RT_ICON, 5), (ne_pack.RT_ICON, 6)])
+			group = items[0][2]
+			self.assertEqual(struct.unpack_from("<HHH", group, 0), (0, 1, 2))
+			# 14-byte entries: width, height, colours, reserved, planes, bits, size, then the RT_ICON id.
+			self.assertEqual(struct.unpack_from("<BBBBHHIH", group, 6), (32, 32, 16, 0, 1, 4, len(image), 5))
+			self.assertEqual(struct.unpack_from("<BBBBHHIH", group, 20), (16, 16, 16, 0, 1, 4, len(image), 6))
+			self.assertEqual(items[1][2], image)
+
+	def test_icon_resources_refuse_what_windows_3_cannot_read(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			for name, data in {
+				"short.ico": b"\0\0",
+				"kind.ico": struct.pack("<HHH", 0, 2, 1) + bytes(16),
+				"empty.ico": struct.pack("<HHH", 0, 1, 0),
+				"cut.ico": struct.pack("<HHH", 0, 1, 1) + struct.pack("<BBBBHHII", 32, 32, 16, 0, 1, 4, 744, 22),
+				"png.ico": struct.pack("<HHH", 0, 1, 1) + struct.pack("<BBBBHHII", 0, 0, 0, 0, 1, 32, 8, 22) + b"\x89PNG\r\n\x1a\n",
+			}.items():
+				path = os.path.join(tmp, name)
+				with open(path, "wb") as f:
+					f.write(data)
+				with self.assertRaises(ne_pack.PackError, msg=name):
+					ne_pack.icon_resources(1, path, 1)
+
+	def test_the_runtime_carries_both_placeholder_icons(self):
+		# res/lisetup.json: group 1 (setup) with icon 1 and group 2 (uninstall) with icon 2, each one 744-byte 32 by 32 16-colour image,
+		# the shape `li-stamp::ne::stamp_icon_groups` overwrites.
+		res = ne_pack.load_resources(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "res", "lisetup.json"))
+		self.assertEqual([(t, i) for t, i, _b in res], [(ne_pack.RT_ICON, 1), (ne_pack.RT_ICON, 2), (ne_pack.RT_GROUP_ICON, 1), (ne_pack.RT_GROUP_ICON, 2)])
+		for t, i, blob in res:
+			if t == ne_pack.RT_ICON:
+				self.assertEqual(len(blob), 744)
+				self.assertEqual(struct.unpack_from("<IiiHH", blob, 0)[1:], (32, 64, 1, 4))  # width, doubled height, planes, bits
+			else:
+				self.assertEqual(struct.unpack_from("<HHH", blob, 0), (0, 1, 1))
+				self.assertEqual(struct.unpack_from("<BBBBHHIH", blob, 6), (32, 32, 16, 0, 1, 4, 744, i))
+		elf = make_elf(b"\x90" * 8, bytes(16), {"_start": 0})
+		out, _i = ne_pack.pack(elf, module="X", resources=res)
+		info = ne_dump.parse(out)
+		types = {t["type"]: t["items"] for t in info["resources"]["types"]}
+		self.assertEqual(sorted(types), [0x8003, 0x800E])
+		for item in types[0x8003]:
+			blob = [b for t, i, b in res if t == ne_pack.RT_ICON and i == item["id"]][0]
+			self.assertEqual(out[item["file_off"] : item["file_off"] + 744], blob)
 
 	def test_dialog_template_layout(self):
 		t = ne_pack.dialog_template(

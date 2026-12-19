@@ -120,6 +120,8 @@ static mut MSG: Msg = Msg {
 	time: 0,
 	pt: [0; 2],
 };
+// Whether this run removes a product: its window says "Uninstall" and wears the second icon group. Set once, before the first page.
+static mut UNINSTALL: bool = false;
 static mut CLASS: WndClass = WndClass {
 	style: 0,
 	wndproc: 0,
@@ -132,6 +134,23 @@ static mut CLASS: WndClass = WndClass {
 	menu: 0,
 	class_name: 0,
 };
+
+/// Records that this run is an uninstall (`SETUP /U`).
+pub fn set_uninstall(on: bool) {
+	unsafe { UNINSTALL = on };
+}
+
+/// The window's caption, `{name} Setup` to install and `{name} Uninstall` to remove (D207).
+fn window_caption(product: &str) -> String {
+	let mut caption = String::from(product);
+	caption.push(' ');
+	caption.push_str(if unsafe { UNINSTALL } {
+		"Uninstall"
+	} else {
+		"Setup"
+	});
+	caption
+}
 
 extern "C" fn wiz_proc(hwnd: u32, msg: u32, wparam: u32, lparam: u32) -> u32 {
 	unsafe {
@@ -277,6 +296,9 @@ impl Ui {
 			(*c).wndproc = far(code_selector(), WizProc as *const () as usize as u32);
 			(*c).wnd_extra = 30; // DLGWINDOWEXTRA
 			(*c).instance = HINST as u16;
+			// Icon group 1 is the setup program's, 2 the uninstaller's; `li-stamp` swaps in the product's pictures.
+			let icon_group = if UNINSTALL { 2 } else { 1 };
+			(*c).icon = LoadIcon(HINST, int_resource(icon_group)) as u16;
 			(*c).cursor = LoadCursor(0, int_resource(32512)) as u16;
 			(*c).background = COLOR_BTNFACE_BRUSH;
 			(*c).class_name = far(data_selector(), cs!("LiminalSetup"));
@@ -354,11 +376,7 @@ impl Ui {
 			});
 		}
 		let ws = &wsv;
-		let mut caption = page.title.clone();
-		if caption.is_empty() {
-			caption = page.product.into();
-		}
-		let cap = ansi(&caption);
+		let cap = ansi(&window_caption(page.product));
 		// Measure the stack first so the window is the right height.
 		let line = by + 2;
 		let mut heights = 0u32;
