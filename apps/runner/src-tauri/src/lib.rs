@@ -128,18 +128,11 @@ fn present(app: &tauri::AppHandle, width: u32, height: u32) {
 		let _ = window.eval(format!(
 			"document.documentElement.dataset.titlebar = '{mode}'"
 		));
-		// Windows 11: a Mica backdrop behind the page. The page keeps solid surfaces until it hears
-		// the effect took, so Windows 10 and an older build 11 look right too.
-		#[cfg(windows)]
-		if window
-			.set_effects(tauri::utils::config::WindowEffectsConfig {
-				effects: vec![tauri::window::Effect::Mica],
-				..Default::default()
-			})
-			.is_ok()
-		{
-			let _ = window.eval("document.documentElement.dataset.backdrop = 'mica'");
-		}
+		// The page asks the window-effects plugin for the backdrop: Mica, else Acrylic.
+		let backdrop = std::env::var("LI_SPIKE_BACKDROP").unwrap_or_else(|_| "auto".into());
+		let _ = window.eval(format!(
+			"document.documentElement.dataset.backdropRequest = '{backdrop}'"
+		));
 		let _ = window.show();
 		let _ = window.set_focus();
 	}
@@ -224,6 +217,7 @@ pub fn run() -> ExitCode {
 	};
 	let built = tauri::Builder::default()
 		.plugin(tauri_plugin_dialog::init())
+		.plugin(tauri_plugin_window_effects::init())
 		.manage(shell)
 		.invoke_handler(tauri::generate_handler![
 			runner_start,

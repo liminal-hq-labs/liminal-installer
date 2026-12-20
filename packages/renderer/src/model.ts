@@ -167,11 +167,6 @@ export interface RenderOptions {
 	 * surfaces let the host's backdrop (Mica) show. Other looks treat it as `contain`.
 	 */
 	fit?: 'width' | 'contain' | 'native';
-	/**
-	 * With `fit: 'native'`: draw the Windows 11 title bar (icon, title, minimise and close) as the
-	 * top of the page, for a host window that has no frame of its own. The bar is a drag region.
-	 */
-	titlebar?: { onMinimize?: () => void; onClose?: () => void };
 	/** Where a node came from, as its `data-node-path` key, so a click can select it. */
 	pathOf?: (node: LayoutNode) => string | undefined;
 	/** For `win32-classic`: the side picture and step caption the setup program draws. */
