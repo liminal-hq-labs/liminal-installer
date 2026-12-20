@@ -15,6 +15,7 @@
 	--lic-control-bg-hover: light-dark(rgba(0, 0, 0, 0.0373), rgba(255, 255, 255, 0.0605));
 	--lic-border-subtle: light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.1));
 	color-scheme: light dark;
+	font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
 	display: flex;
 	flex-direction: column;
 }
