@@ -42,6 +42,7 @@ tar.workspace = true
 flate2.workspace = true
 
 [dev-dependencies]
+li-retro.workspace = true
 li-stamp.workspace = true
 assert_cmd.workspace = true
 predicates.workspace = true

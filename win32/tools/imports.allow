@@ -61,6 +61,7 @@ kernel32.dll!MultiByteToWideChar
 kernel32.dll!ReadFile
 kernel32.dll!RemoveDirectoryA
 kernel32.dll!SetErrorMode
+kernel32.dll!SetEndOfFile
 kernel32.dll!SetFileAttributesA
 kernel32.dll!SetFilePointer
 kernel32.dll!Sleep

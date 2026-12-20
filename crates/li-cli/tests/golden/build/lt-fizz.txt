@@ -71,7 +71,7 @@ msix: <tmp>/out/AppxManifest.xml (wrote the manifest; package and sign with `mak
 a0bb99f978e1342ba500e74642e2755eac0490b5dc09486e23e1d51d09906756       1272  AppxManifest.xml
 == build windows-x86_64:web (exit 0)
 web: <tmp>/out/web (the web runner bundle, no runner yet; build one with `bun run --cwd apps/runner tauri build --no-bundle` and pass --web-runner PATH)
-setup-exe: `setup-exe` is not available yet; skipped
+setup-exe: `setup-exe` needs the web runner; pass --web-runner PATH or --build-web-runner; skipped
 msix: <tmp>/out/AppxManifest.xml (wrote the manifest; package and sign with `makeappx` and `signtool`)
 -- files
 a0bb99f978e1342ba500e74642e2755eac0490b5dc09486e23e1d51d09906756       1272  AppxManifest.xml

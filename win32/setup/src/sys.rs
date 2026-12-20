@@ -318,6 +318,7 @@ unsafe extern "system" {
 	pub fn CloseHandle(h: Handle) -> i32;
 	pub fn GetFileSize(file: Handle, high: *mut u32) -> u32;
 	pub fn SetFilePointer(file: Handle, distance: i32, high: *mut i32, method: u32) -> u32;
+	pub fn SetEndOfFile(file: Handle) -> i32;
 	pub fn GetFileAttributesA(name: *const u8) -> u32;
 	pub fn SetFileAttributesA(name: *const u8, attributes: u32) -> i32;
 	pub fn DeleteFileA(name: *const u8) -> i32;

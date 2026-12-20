@@ -13,6 +13,7 @@
 //! | [`model`] | The compiled project and its validator |
 //! | [`expr`] | The `when` bytecode and its VM |
 //! | [`ui`] | The cell buffer, the retro renderer for a flattened screen, keyboard handling |
+//! | `chooser` (`shell-extras`) | The first stage of a one-file setup: its trailer and which program runs on which Windows |
 //! | [`gui`] | The seam a native window (Win32) implements to show the pages as real controls |
 //! | [`install`] | Install, uninstall and the `INSTALL.LIR` receipt |
 //! | [`app`] | The flow VM that ties them together (`run`) |
@@ -32,6 +33,8 @@ extern crate std;
 use alloc::string::String;
 
 pub mod app;
+#[cfg(feature = "shell-extras")]
+pub mod chooser;
 pub mod cp437;
 mod decode;
 pub mod expr;

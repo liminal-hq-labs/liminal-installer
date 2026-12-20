@@ -95,15 +95,49 @@ bun run runner:dev                    # the shell against the Vite dev server on
 
 ## One file for Windows
 
-A Windows `web` target built with a runner also writes `<slug>-<version>-setup.exe` beside `web/`:
+A Windows `web` target built with a runner writes `<slug>-<version>-setup.exe` beside `web/` when its outputs name `setup-exe`. It is not the runner: it is the Win32 `SETUP.EXE`, which starts on Windows 95 and later and chooses (D231, D232):
+
+```text
+SETUP.EXE (stamped stub) | SETUP.LPK (the fallback's, when one is named) | stored .LPK (RUN.EXE, PAYLOAD.LIP, MANIFEST.JSO) | LISETUP2 trailer
+```
+
+| Trailer bytes | Is |
+|---|---|
+| 8 | the magic `LISETUP2` |
+| 8 + 8 | the classic pack's offset (from the start of the file) and length, little-endian; zeros with no fallback |
+| 8 + 8 | the modern pack's offset and length |
+| 4 | what the modern program needs: 1 the web runner (WebView2), 2 the WinUI 3 shell (nothing; it carries its own runtime) |
+| 4 | the lowest Windows build the modern program runs on (17763, Windows 10 1809) |
+
+The trailer counts only when the packs follow each other and the last ends where the trailer begins. The stub is everything before the first pack, and it is what the installed `UNINST.EXE` is. Both packs are ordinary `.LPK` files; the modern one has every chunk stored, and its `RUN.EXE` entry's long name is the runner's real file name. The code is `li_retro::chooser` (the trailer and `decide`, host-tested), `win32/setup/src/chooser.rs` (the machine) and `crates/li-build/src/composite.rs` (the writer).
+
+**What the stub does.** `decide` takes the machine and the switches and returns one answer:
+
+| Machine | Answer |
+|---|---|
+| Windows 10 1809 or later, 64-bit (x64 or ARM64), WebView2 installed | the runner |
+| Anything lower (Windows 95 to 8.1, Windows 10 before 1809, 32-bit Windows 10 or 11, no WebView2) with a fallback | the classic setup inside the file |
+| The same with no fallback | a message box that names the first missing thing (Windows, 64-bit, WebView2) |
+| `/CLASSIC` | the classic setup, whatever the machine; a message when the file has none |
+| `/MODERN` | the runner, whatever the machine says |
+
+The runner is unpacked into a `liminal-setup-*` folder in the temporary directory, started with the arguments the stub did not take (`/CLASSIC`, `/MODERN` and `/ELEVATED` are the stub's), waited for, and its exit code is the setup's; the folder goes when it ends. A runner that exits with 4 (its window could not start) is followed by the classic setup, unless `/MODERN` was given. The classic setup gets the same arguments, so runner-only arguments such as `--headless` need `/MODERN`.
+
+**Elevation (D233).** The stub's manifest asks for administrator rights only for a `machine` scope; otherwise the runner relaunches itself with `runas` when it needs to. The classic setup and the `UNINST.EXE` it leaves write to Program Files, so on Windows Vista and later, when the process is not elevated, they start themselves again with `runas` (`/ELEVATED` marks the second run) and return its exit code; declining the prompt gives 1223. Windows 95 to XP need nothing.
+
+**The x64 runner is not stamped (D234).** Only the stub carries the product's icons, Version tab and manifest. The runner sets its icon at run time.
+
+**`setup-exe-raw`** writes `<slug>-<version>-setup-raw.exe`, the runner followed by one stored pack and a 24-byte `LISETUP1` trailer (D151), for a person who asks for a file with no first stage:
 
 ```text
 liminal-runner.exe | stored .LPK (PAYLOAD.LIP, MANIFEST.JSO) | LISETUP1 | offset u64 | length u64
 ```
 
-The runner opens its own file (`std::env::current_exe`), reads the last 24 bytes and, when the magic is there and the offset and length add up to the file's size, reads the pack through a ranged `li-lpk` source into a `liminal-setup-*` folder in the temporary directory. The install runs from that folder, which goes when the run ends (also before an elevated relaunch, which unpacks again for itself). The runner it keeps in `{install}\.liminal\runner` stops at the pack, so later commands carry no payload twice. With no `--install-dir` it installs to `%LOCALAPPDATA%\Programs\<name>` (user scope) or `%ProgramFiles%\<name>` (machine scope). The code is `li_runner::appended`; `liminst build` writes the file in `crates/li-cli/src/web.rs`.
+The runner opens its own file (`std::env::current_exe`), reads the last 24 bytes and, when the magic is there and the offset and length add up to the file's size, reads the pack through a ranged `li-lpk` source into a `liminal-setup-*` folder in the temporary directory. The install runs from that folder, which goes when the run ends (also before an elevated relaunch, which unpacks again for itself). The runner it keeps in `{install}\.liminal\runner` stops at the pack, so later commands carry no payload twice. With no `--install-dir` it installs to `%LOCALAPPDATA%\Programs\<name>` (user scope) or `%ProgramFiles%\<name>` (machine scope). The code is `li_runner::appended`; `liminst build` writes it in `crates/li-build/src/web.rs`.
 
-The file is unsigned. Adding an Authenticode signature would have to cover the appended pack, so it is a step for a release, not for this format.
+The files are unsigned. Adding an Authenticode signature would have to cover the appended packs, so it is a step for a release, not for this format.
+
+The file carries the payload twice, once in the classic setup and once beside the runner (D240); one shared payload is later work.
 
 **Uninstall.** Windows will not delete a running program, so `uninstall` from `.liminal\runner` first copies the runner to a `liminal-uninstall-*` folder in the temporary directory and runs there (`li_runner::rerun_uninstall_from_temp`, called before a window opens). The copy undoes the receipt, then starts a hidden `cmd` that waits about four seconds and removes the stash, `.liminal`, the install folder if empty and its own folder, once both programs have exited.
 

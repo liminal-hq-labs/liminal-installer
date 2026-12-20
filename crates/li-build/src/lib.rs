@@ -22,6 +22,7 @@
 pub mod build;
 pub mod catalogue;
 pub mod check;
+pub mod composite;
 pub mod diag;
 pub mod dos;
 pub mod identity;

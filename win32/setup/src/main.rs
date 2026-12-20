@@ -9,6 +9,9 @@
 //! flow VM, the install engine and the receipt are `li-retro`'s, the same code the DOS runtime runs;
 //! this crate is the machine: files, the registry, the Start menu and the wizard window.
 //!
+//! A one-file setup (`LISETUP2` trailer, D232) is this program with packs appended: `chooser` decides first
+//! whether to run the modern program inside it or the classic flow from the pack it carries.
+//!
 //! `SETUP` installs from `SETUP.LPK` beside it, `SETUP /U [folder]` removes, `SETUP /V` shows the
 //! versions. The testing flags are `/PLAY script`, `/DUMP file`, `/LPK file`; `/X` and `/DAT file`
 //! are what the uninstaller passes to its own copy in the temporary folder.
@@ -21,6 +24,7 @@
 
 extern crate alloc;
 
+mod chooser;
 mod gui;
 mod look;
 mod platform;
@@ -68,6 +72,8 @@ struct Flags {
 	play: Option<String>,
 	dump: Option<String>,
 	lpk: Option<String>,
+	/// The classic pack inside this program's own file, when it is a one-file setup: where it starts and its length.
+	range: Option<(u32, u32)>,
 	shot: Option<String>,
 	/// Which parts of the modern look to use, whatever the project asks for: a testing switch (`/LOOK n`, bits as in
 	/// `look.rs`).
@@ -84,6 +90,7 @@ fn parse(args: &str) -> Flags {
 		play: None,
 		dump: None,
 		lpk: None,
+		range: None,
 		shot: None,
 		look: None,
 		dat: None,
@@ -186,7 +193,18 @@ fn relaunch_from_temp(dir: &str, flags: &Flags) -> bool {
 }
 
 fn real_main() -> i32 {
-	let flags = parse(&command_tail());
+	let mut tail = command_tail();
+	let mut range = None;
+	match chooser::front(&tail) {
+		chooser::Front::Plain(args) => tail = args,
+		chooser::Front::Done(code) => return code,
+		chooser::Front::Classic { base, len, args } => {
+			range = Some((base, len));
+			tail = args;
+		}
+	}
+	let mut flags = parse(&tail);
+	flags.range = range;
 	let mut wizard = Wizard::new();
 	if let Some(path) = &flags.play {
 		wizard.play(&read_text(path).unwrap_or_default());
@@ -233,7 +251,10 @@ fn real_main() -> i32 {
 			}
 		}
 	}
-	let mut p = Win32::open(flags.lpk.as_deref(), wizard);
+	let mut p = match flags.range {
+		Some((base, len)) => Win32::open_range(&exe_path(), base, len, wizard),
+		None => Win32::open(flags.lpk.as_deref(), wizard),
+	};
 	p.kept = flags.dat.clone();
 	let code = app::run(&mut p, &flags.rest);
 	p.wizard.close();

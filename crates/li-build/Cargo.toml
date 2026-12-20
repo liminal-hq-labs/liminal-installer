@@ -19,6 +19,8 @@ li-pack.workspace = true
 li-render-web.workspace = true
 li-runner.workspace = true
 li-package.workspace = true
+li-lpk = { workspace = true, features = ["writer"] }
+li-retro.workspace = true
 li-retro-build.workspace = true
 li-stamp.workspace = true
 serde.workspace = true

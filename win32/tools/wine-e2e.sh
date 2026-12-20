@@ -24,7 +24,7 @@ command -v wine > /dev/null && command -v xvfb-run > /dev/null || { echo "wine-e
 (cd "$ROOT" && cargo build -q -p li-cli)
 LIMINST="${CARGO_TARGET_DIR:-$ROOT/target}/debug/liminst"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/li-win32.XXXXXX")"
-trap 'rm -rf "$WORK"' EXIT
+trap '[ -n "${LI_KEEP:-}" ] || rm -rf "$WORK"' EXIT
 export WINEPREFIX="${WINEPREFIX:-$WORK/prefix}" WINEDEBUG=-all
 unset WINEARCH
 fail() { echo "wine-e2e: FAIL: $*" >&2; exit 1; }
@@ -413,7 +413,74 @@ PY
 	echo "wine-e2e: look $look (accent $accent): the same pages as the classic run; the window took parts $parts for the install and the uninstall"
 }
 
-# LI_WINE_ONLY=helper runs only that part (lt-fizz, planboard, screensaver, helper, side-image, identity or look); the default runs all of them.
+# The one-file setup (D231, D232): Lt. Fizz's web target with a classic fallback, the first stage in front, and stand-ins for the runner (Wine's cmd.exe, which
+# returns the exit code and shows the arguments arrived, and a program that ends with exit code 4). Wine has no WebView2, so the classic setup runs; a stand-in
+# `pv` key makes the modern program run; `/CLASSIC` and `/MODERN` override; exit code 4 falls back. `/ELEVATED` stands in for an elevated run.
+run_composite() {
+	local project=lt-fizz name="Lieutenant Fizz — Episode One"
+	local copy="$WORK/$project-one" cmd="$WINEPREFIX/drive_c/windows/system32/cmd.exe"
+	win "$WORK" cmd /c exit 0 || true
+	[ -f "$cmd" ] || fail "composite: no cmd.exe in the prefix"
+	rm -rf "$copy"
+	cp -r "$ROOT/examples/$project" "$copy"
+	sed -i 's/^renderer = "web"$/renderer = "web"\nfallback = "windows-x86:win32-classic"/' "$copy/installer/installer.toml"
+	grep -q '^fallback' "$copy/installer/installer.toml" || fail "composite: could not add a fallback"
+	python3 -I "$HERE/tools/exit-code-exe.py" 4 "$WORK/exit4.exe"
+	local variant exe out
+	for variant in cmd exit4; do
+		[ "$variant" = cmd ] && exe="$cmd" || exe="$WORK/exit4.exe"
+		out="$WORK/composite-$variant"
+		"$LIMINST" build -C "$copy" -t windows-x86_64:web --version 1.0.0 -o "$out" --web-runner "$exe" --win32-runtime "$HERE/dist/SETUP.EXE" --output web --output setup-exe > /dev/null
+		[ -f "$out/lt-fizz-1.0.0-setup.exe" ] || fail "composite: no setup.exe was built"
+	done
+	local setup="$WORK/composite-cmd/lt-fizz-1.0.0-setup.exe" dir="$WINEPREFIX/drive_c/Program Files (x86)/$name"
+	local stub_len
+	stub_len="$(python3 -I - "$setup" << 'PY'
+import struct, sys
+d = open(sys.argv[1], "rb").read()
+assert d[-48:-40] == b"LISETUP2"
+print(struct.unpack("<Q", d[-40:-32])[0])
+PY
+)"
+	left() { find "$WINEPREFIX/drive_c/users" -name 'liminal-setup-*' | head -1; }
+	# Windows 11 without WebView2 (Wine): the classic setup runs from the pack inside the file.
+	printf 'licence choose licence.accepted yes\n' > "$WORK/composite.play"
+	win "$WORK/composite-cmd" lt-fizz-1.0.0-setup.exe /ELEVATED /PLAY "$WORK/composite.play" /DUMP "$WORK/composite.dump" || fail "composite: the classic setup did not finish ok"
+	[ -d "$dir" ] || dir="$WINEPREFIX/drive_c/Program Files/$name"
+	[ -f "$dir/FIZZ.EXE" ] || fail "composite: nothing was installed by the classic path"
+	[ "$(wc -c < "$dir/UNINST.EXE")" = "$stub_len" ] || fail "composite: UNINST.EXE is $(wc -c < "$dir/UNINST.EXE") bytes, not the stub's $stub_len"
+	echo "wine-e2e: composite: no WebView2, so the classic setup installed from inside the file; UNINST.EXE is the stub alone ($stub_len bytes)"
+	local wdir="C:\\Program Files (x86)\\$name"
+	[ -d "$WINEPREFIX/drive_c/Program Files (x86)/$name" ] || wdir="C:\\Program Files\\$name"
+	printf '' > "$WORK/empty.play"
+	win "$WORK" "$wdir\\UNINST.EXE" /U "$wdir" /PLAY "$WORK/empty.play" /DUMP "$WORK/composite.undump" || true
+	[ ! -d "$dir" ] || fail "composite: the uninstall left the install folder"
+	echo "wine-e2e: composite: the uninstall (started with no /ELEVATED) removed the install"
+	# /CLASSIC with WebView2 present, and a stand-in pv for the modern program.
+	wine reg add "HKCU\\Software\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" /v pv /d 120.0.0.1 /f > /dev/null 2>&1
+	local code=0
+	(cd "$WORK/composite-cmd" && timeout 120 xvfb-run -a wine lt-fizz-1.0.0-setup.exe /ELEVATED /c exit 7 > /dev/null 2>&1) || code=$?
+	[ "$code" = 7 ] || fail "composite: with WebView2 the runner's exit code 7 came back as $code"
+	[ -z "$(left)" ] || fail "composite: the unpacked folder was left: $(left)"
+	echo "wine-e2e: composite: a stand-in pv runs the modern program with the arguments, returns its exit code (7) and removes its folder"
+	code=0
+	(cd "$WORK/composite-exit4" && timeout 120 xvfb-run -a -s "-screen 0 1024x768x24" bash -c 'wine lt-fizz-1.0.0-setup.exe /ELEVATED /PLAY "$1" /DUMP "$2"; rc=$?; wineserver -w; exit $rc' bash "$WORK/composite.play" "$WORK/composite4.dump" > /dev/null 2>&1) || code=$?
+	[ "$code" = 0 ] && [ -f "$dir/FIZZ.EXE" ] || fail "composite: exit code 4 did not fall back to the classic setup (rc $code)"
+	echo "wine-e2e: composite: a modern program that ends with exit code 4 is followed by the classic setup"
+	win "$WORK" "$wdir\\UNINST.EXE" /U "$wdir" /PLAY "$WORK/empty.play" /DUMP "$WORK/composite.undump" || true
+	[ ! -d "$dir" ] || fail "composite: the second uninstall left the install folder"
+	code=0
+	(cd "$WORK/composite-exit4" && timeout 120 xvfb-run -a wine lt-fizz-1.0.0-setup.exe /ELEVATED /MODERN > /dev/null 2>&1) || code=$?
+	[ "$code" = 4 ] || fail "composite: /MODERN with exit code 4 returned $code, not 4"
+	echo "wine-e2e: composite: /MODERN does not fall back"
+	wine reg delete "HKCU\\Software\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" /f > /dev/null 2>&1 || true
+	code=0
+	(cd "$WORK/composite-cmd" && timeout 120 xvfb-run -a wine lt-fizz-1.0.0-setup.exe /ELEVATED /MODERN /c exit 9 > /dev/null 2>&1) || code=$?
+	[ "$code" = 9 ] || fail "composite: /MODERN without WebView2 returned $code, not 9"
+	echo "wine-e2e: composite: /MODERN runs the modern program without WebView2"
+}
+
+# LI_WINE_ONLY=helper runs only that part (lt-fizz, planboard, screensaver, helper, side-image, identity, look or composite); the default runs all of them.
 want() { [ -z "${LI_WINE_ONLY:-}" ] || [ "$LI_WINE_ONLY" = "$1" ]; }
 want lt-fizz && run_project lt-fizz hq.liminal.lt-fizz "Lieutenant Fizz — Episode One" "FIZZ.EXE INSTALL.LIR LEVELS/EP1.LVL LEVELS/EP1.PAL UNINST.DAT UNINST.EXE"
 want planboard && run_project planboard hq.liminal.planboard "Planboard" "INSTALL.LIR UNINST.DAT UNINST.EXE bin/pbcli.exe docs/GETTING-STARTED.md docs/SHORTCUTS.md planboard.exe" planboard hq.liminal.planboard.planboard
@@ -423,4 +490,5 @@ want side-image && run_side_image
 want identity && run_identity
 want look && run_look auto system 15
 want look && run_look modern theme 7
+want composite && run_composite
 echo "wine-e2e: ok"
