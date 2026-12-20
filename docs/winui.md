@@ -51,7 +51,7 @@ RUSTFLAGS="-C target-feature=+crt-static" cargo xwin build -p li-setup-ffi --rel
 winui/tools/publish.ps1 -Dll path\to\li_setup.dll -Out winui\out\shell -Zip winui\out\liminal-winui-shell-win-x64.zip
 ```
 
-The NuGet restore is locked (`winui/packages.lock.json`; regenerate it with `dotnet restore --force-evaluate`). Never build Rust in a Windows VM; C# builds only on a Windows runner or in a VM with the .NET 8 SDK. `dotnet format whitespace winui/LiminalSetup.csproj --verify-no-changes` is the format check, and `scripts/check-headers.sh` covers `.cs`, `.csproj` and `.ps1`.
+The NuGet restore is locked (`winui/packages.lock.json`; regenerate it with `dotnet restore -r win-x64 -p:PublishAot=true --force-evaluate`, which adds the AOT compiler packages the publish needs). Never build Rust in a Windows VM; C# builds only on a Windows runner or in a VM with the .NET 8 SDK. `dotnet format whitespace winui/LiminalSetup.csproj --verify-no-changes` is the format check, and `scripts/check-headers.sh` covers `.cs`, `.csproj` and `.ps1`.
 
 ## Measured
 
