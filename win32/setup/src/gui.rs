@@ -26,6 +26,7 @@ use li_retro::install::Progress;
 use li_retro::model::{Kind, Source, Widget};
 use li_retro::side::Side;
 
+use crate::look;
 use crate::shell;
 use crate::sys::*;
 use crate::text::{ansi, utf8};
@@ -154,6 +155,20 @@ pub struct Wizard {
 	title: String,
 	/// The window removes the product: it has the uninstaller's icon (group 2) and says "Uninstall".
 	pub removing: bool,
+	/// Which parts of the modern look are on (`look::DPI` and the rest); they act only on Windows Vista and later.
+	pub look: u32,
+	/// The window's DPI; 96 unless the look scales the layout.
+	dpi: i32,
+	/// A DPI the window moved to, waiting for the next pass of the message loop to lay the page out again.
+	pending_dpi: Option<i32>,
+	/// The side panel's colour and whether it needs dark text, from the system accent.
+	accent: Option<(u32, bool)>,
+	/// The next layout keeps the window where it is instead of centring it.
+	keep_place: bool,
+	/// The page must be laid out again, at a new DPI.
+	redo: bool,
+	/// Fonts from before a DPI change, deleted after the next layout.
+	retired: Vec<Handle>,
 }
 
 impl Wizard {
@@ -188,6 +203,13 @@ impl Wizard {
 			step: String::new(),
 			title: String::new(),
 			removing: false,
+			look: look::ALL,
+			dpi: 96,
+			pending_dpi: None,
+			accent: None,
+			keep_place: false,
+			redo: false,
+			retired: Vec::new(),
 		}
 	}
 
@@ -277,16 +299,6 @@ impl Wizard {
 				class_name: CLASS.as_ptr(),
 			};
 			RegisterClassA(&class);
-			self.font = GetStockObject(DEFAULT_GUI_FONT);
-			let face = b"MS Sans Serif\0";
-			self.bold = CreateFontA(-11, 0, 0, 0, FW_BOLD, 0, 0, 0, 0, 0, 0, 0, 0, face.as_ptr());
-			self.big = CreateFontA(-19, 0, 0, 0, FW_BOLD, 0, 0, 0, 0, 0, 0, 0, 0, face.as_ptr());
-			if self.bold.is_null() {
-				self.bold = self.font;
-			}
-			if self.big.is_null() {
-				self.big = self.bold;
-			}
 			self.hwnd = CreateWindowExA(
 				WS_EX_CONTROLPARENT,
 				CLASS.as_ptr(),
@@ -303,6 +315,78 @@ impl Wizard {
 			);
 			self.started = GetTickCount();
 		}
+		if self.modern(look::DPI) {
+			self.dpi = look::dpi_of(self.hwnd);
+		}
+		self.make_fonts();
+		if self.modern(look::DWM) {
+			look::polish_window(self.hwnd, look::apps_use_dark());
+		}
+		if self.modern(look::ACCENT) {
+			self.accent = look::accent();
+		}
+	}
+
+	/// True when part `what` of the look is on and the system is new enough for it.
+	fn modern(&self, what: u32) -> bool {
+		self.look & what != 0 && look::vista_plus()
+	}
+
+	/// A length in layout units (pixels at 96 DPI) as pixels at the window's DPI.
+	fn sc(&self, v: i32) -> i32 {
+		(v * self.dpi + 48) / 96
+	}
+
+	/// The other way: pixels at the window's DPI as layout units.
+	fn unsc(&self, v: i32) -> i32 {
+		(v * 96 + self.dpi / 2) / self.dpi
+	}
+
+	/// The page, bold and heading fonts: the system's message font on Windows Vista and later, otherwise
+	/// the stock font and MS Sans Serif, scaled when the window's DPI is not 96.
+	fn make_fonts(&mut self) {
+		// SAFETY: makes fonts the wizard owns; the stock font is not deleted.
+		unsafe {
+			if self.modern(look::FONT)
+				&& let (Some(font), Some(bold), Some(big)) = (
+					look::message_font(self.dpi, 9, FW_NORMAL),
+					look::message_font(self.dpi, 9, FW_BOLD),
+					look::message_font(self.dpi, 14, FW_BOLD),
+				) {
+				self.font = font;
+				self.bold = bold;
+				self.big = big;
+				return;
+			}
+			let face = b"MS Sans Serif\0";
+			self.font = if self.dpi == 96 {
+				GetStockObject(DEFAULT_GUI_FONT)
+			} else {
+				CreateFontA(-self.sc(11), 0, 0, 0, FW_NORMAL, 0, 0, 0, 0, 0, 0, 0, 0, face.as_ptr())
+			};
+			self.bold = CreateFontA(-self.sc(11), 0, 0, 0, FW_BOLD, 0, 0, 0, 0, 0, 0, 0, 0, face.as_ptr());
+			self.big = CreateFontA(-self.sc(19), 0, 0, 0, FW_BOLD, 0, 0, 0, 0, 0, 0, 0, 0, face.as_ptr());
+			if self.font.is_null() {
+				self.font = GetStockObject(DEFAULT_GUI_FONT);
+			}
+			if self.bold.is_null() {
+				self.bold = self.font;
+			}
+			if self.big.is_null() {
+				self.big = self.bold;
+			}
+		}
+	}
+
+	/// The window moved to a monitor with another DPI: new fonts, then the page is laid out again.
+	fn change_dpi(&mut self, dpi: i32) {
+		let old = [self.font, self.bold, self.big];
+		self.dpi = dpi;
+		self.make_fonts();
+		self.keep_place = true;
+		self.redo = true;
+		// The old fonts go once the controls that used them are gone, in `build`.
+		self.retired = old.to_vec();
 	}
 
 	fn make(&mut self, class: &str, text: &str, style: u32, ex: u32, r: (i32, i32, i32, i32)) -> (Handle, i32) {
@@ -316,10 +400,10 @@ impl Wizard {
 				c.as_ptr(),
 				t.as_ptr(),
 				WS_CHILD | WS_VISIBLE | style,
-				r.0,
-				r.1,
-				r.2,
-				r.3,
+				self.sc(r.0),
+				self.sc(r.1),
+				self.sc(r.2),
+				self.sc(r.3),
 				self.hwnd,
 				id as isize as Handle,
 				GetModuleHandleA(null()),
@@ -349,7 +433,7 @@ impl Wizard {
 			return s.height;
 		}
 		// SAFETY: reads the screen's height.
-		if unsafe { GetSystemMetrics(SM_CYSCREEN) } >= 600 {
+		if self.unsc(unsafe { GetSystemMetrics(SM_CYSCREEN) }) >= 600 {
 			CONTENT_H
 		} else {
 			CONTENT_H_SMALL
@@ -395,7 +479,7 @@ impl Wizard {
 		let mut r = Rect {
 			left: 0,
 			top: 0,
-			right: width,
+			right: self.sc(width),
 			bottom: 0,
 		};
 		// SAFETY: measures into a rectangle with a screen DC that is released.
@@ -406,7 +490,7 @@ impl Wizard {
 			SelectObject(dc, old);
 			ReleaseDC(self.hwnd, dc);
 		}
-		r.bottom.max(13)
+		self.unsc(r.bottom).max(13)
 	}
 
 	fn push(&mut self, hwnd: Handle, id: i32, role: Role, widget: usize, shown: &str) {
@@ -609,10 +693,26 @@ impl Wizard {
 			if cut > 0 {
 				// SAFETY: moves controls this page made; the ones below the box rise by what it lost.
 				unsafe {
-					SetWindowPos(hwnd, NULL, x, doc_y, doc_w, doc_h - cut, SWP_NOZORDER);
+					SetWindowPos(
+						hwnd,
+						NULL,
+						self.sc(x),
+						self.sc(doc_y),
+						self.sc(doc_w),
+						self.sc(doc_h - cut),
+						SWP_NOZORDER,
+					);
 					for &(other, ox, oy, ow, oh) in &self.rects[at + 1..] {
 						if oy >= top + doc_h {
-							SetWindowPos(other, NULL, ox, oy - cut, ow, oh, SWP_NOZORDER);
+							SetWindowPos(
+								other,
+								NULL,
+								self.sc(ox),
+								self.sc(oy - cut),
+								self.sc(ow),
+								self.sc(oh),
+								SWP_NOZORDER,
+							);
 						}
 					}
 				}
@@ -672,21 +772,24 @@ impl Wizard {
 			let mut r = Rect {
 				left: 0,
 				top: 0,
-				right: client_w,
-				bottom: self.client_h,
+				right: self.sc(client_w),
+				bottom: self.sc(self.client_h),
 			};
-			AdjustWindowRect(&mut r, WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, 0);
+			let style = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+			if self.dpi == 96 {
+				AdjustWindowRect(&mut r, style, 0);
+			} else {
+				look::adjust_rect(&mut r, style, self.dpi);
+			}
 			let (ww, wh) = (r.right - r.left, r.bottom - r.top);
 			let (sw, sh) = (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
-			SetWindowPos(
-				self.hwnd,
-				NULL,
-				((sw - ww) / 2).max(0),
-				((sh - wh) / 3).max(0),
-				ww,
-				wh,
-				SWP_NOZORDER,
-			);
+			let (mut wx, mut wy) = (((sw - ww) / 2).max(0), ((sh - wh) / 3).max(0));
+			if self.keep_place {
+				let mut here = Rect::default();
+				GetWindowRect(self.hwnd, &mut here);
+				(wx, wy) = (here.left, here.top);
+			}
+			SetWindowPos(self.hwnd, NULL, wx, wy, ww, wh, SWP_NOZORDER);
 			let text = format!("{} {}", page.product, if self.removing { "Uninstall" } else { "Setup" });
 			self.log(&format!("caption: {text}\n"));
 			let caption = ansi(&text);
@@ -719,8 +822,27 @@ impl Wizard {
 			if let Some(f) = focus {
 				SetFocus(f);
 			}
+			for font in self.retired.drain(..) {
+				if font != GetStockObject(DEFAULT_GUI_FONT) {
+					DeleteObject(font);
+				}
+			}
 		}
+		self.keep_place = false;
 		self.quiet = false;
+	}
+
+	/// Lays the page out again when the window has moved to a monitor with another DPI.
+	fn redo_for_dpi(&mut self, page: &mut GuiPage<'_>) {
+		if let Some(dpi) = self.pending_dpi.take()
+			&& dpi != self.dpi
+		{
+			self.change_dpi(dpi);
+		}
+		if self.redo {
+			self.redo = false;
+			self.build(page);
+		}
 	}
 
 	/// Enabled states, meters and the text that follows the values.
@@ -1318,6 +1440,7 @@ impl Gui for Wizard {
 			if !self.pump(true) {
 				return GuiEvent::Action("cancel".to_string());
 			}
+			self.redo_for_dpi(page);
 		}
 	}
 
@@ -1333,6 +1456,7 @@ impl Gui for Wizard {
 		page.values.set_var("progress.file", &progress.file);
 		self.update_states(page);
 		while self.pump(false) {}
+		self.redo_for_dpi(page);
 		if let Some(GuiEvent::Action(a)) = self.event.take()
 			&& a == "cancel"
 		{
@@ -1377,6 +1501,23 @@ unsafe extern "system" fn wnd_proc(hwnd: Handle, msg: u32, wparam: usize, lparam
 			}
 			0
 		}
+		WM_DPICHANGED => {
+			if let Some(w) = wiz {
+				w.pending_dpi = Some((wparam & 0xFFFF) as i32);
+				// The system's suggested rectangle for the window at the new DPI.
+				let r = &*(lparam as *const Rect);
+				SetWindowPos(
+					hwnd,
+					NULL,
+					r.left,
+					r.top,
+					r.right - r.left,
+					r.bottom - r.top,
+					SWP_NOZORDER | SWP_NOACTIVATE,
+				);
+			}
+			0
+		}
 		DM_GETDEFID => {
 			if let Some(w) = wiz
 				&& let Some(n) = w.default_bar()
@@ -1402,36 +1543,40 @@ impl Wizard {
 	fn paint(&self, hwnd: Handle) {
 		let mut ps = core::mem::MaybeUninit::<PaintStruct>::uninit();
 		let page_h = self.client_h - BAR_H;
+		let (banner, ink) = match self.accent {
+			Some((colour, light)) => (colour, if light { 0x0000_0000 } else { 0x00FF_FFFF }),
+			None => (TEAL, 0x00FF_FFFF),
+		};
 		// SAFETY: standard paint sequence; the brush is deleted and the DC given back.
 		unsafe {
 			let dc = BeginPaint(hwnd, ps.as_mut_ptr());
 			let old = SelectObject(dc, self.big);
 			SetBkMode(dc, TRANSPARENT);
-			SetTextColor(dc, 0x00FF_FFFF);
+			SetTextColor(dc, ink);
 			if let Some(side) = self.side_info {
 				self.paint_side(dc, &side, page_h);
 			} else {
-				let brush = CreateSolidBrush(TEAL);
+				let brush = CreateSolidBrush(banner);
 				let r = Rect {
 					left: 0,
 					top: 0,
-					right: BANNER_W,
-					bottom: page_h,
+					right: self.sc(BANNER_W),
+					bottom: self.sc(page_h),
 				};
 				FillRect(dc, &r, brush);
 				DeleteObject(brush);
 				let mut t = Rect {
-					left: 12,
-					top: 18,
-					right: BANNER_W - 10,
-					bottom: page_h - 40,
+					left: self.sc(12),
+					top: self.sc(18),
+					right: self.sc(BANNER_W - 10),
+					bottom: self.sc(page_h - 40),
 				};
 				let name = ansi(&self.banner);
 				DrawTextA(dc, name.as_ptr(), -1, &mut t, DT_WORDBREAK | DT_NOPREFIX | DT_LEFT);
 			}
 			SelectObject(dc, self.bold);
 			let step = ansi(&self.step_caption);
-			TextOutA(dc, 12, page_h - 28, step.as_ptr(), (step.len() - 1) as i32);
+			TextOutA(dc, self.sc(12), self.sc(page_h - 28), step.as_ptr(), (step.len() - 1) as i32);
 			SelectObject(dc, old);
 			EndPaint(hwnd, ps.as_ptr());
 		}
@@ -1447,14 +1592,33 @@ impl Wizard {
 			let brush = CreateSolidBrush(u32::from(r) | (u32::from(g) << 8) | (u32::from(b) << 16));
 			let rest = Rect {
 				left: 0,
-				top: side.height,
-				right: side.width,
-				bottom: page_h,
+				top: self.sc(side.height),
+				right: self.sc(side.width),
+				bottom: self.sc(page_h),
 			};
 			FillRect(dc, &rest, brush);
 			DeleteObject(brush);
 		}
-		// The file's own header and palette are the bitmap's description; its pixels follow at `bits`.
+		// The file's own header and palette are the bitmap's description; its pixels follow at `bits`. At another
+		// DPI it is stretched to the scaled panel.
+		if self.dpi != 96 {
+			StretchDIBits(
+				dc,
+				0,
+				0,
+				self.sc(side.width),
+				self.sc(side.height),
+				0,
+				0,
+				side.width,
+				side.height,
+				self.side.as_ptr().add(side.bits),
+				self.side.as_ptr().add(side.info),
+				DIB_RGB_COLORS,
+				SRCCOPY,
+			);
+			return;
+		}
 		SetDIBitsToDevice(
 			dc,
 			0,

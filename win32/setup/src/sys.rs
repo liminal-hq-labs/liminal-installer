@@ -68,6 +68,9 @@ pub const COLOR_BTNSHADOW: i32 = 16;
 pub const COLOR_BTNHIGHLIGHT: i32 = 20;
 pub const IDC_ARROW: usize = 32512;
 pub const DEFAULT_GUI_FONT: i32 = 17;
+pub const LOGPIXELSX: i32 = 88;
+pub const SPI_GETNONCLIENTMETRICS: u32 = 41;
+pub const WM_DPICHANGED: u32 = 0x02E0;
 pub const SW_SHOW: i32 = 5;
 pub const SM_CXSCREEN: i32 = 0;
 pub const SM_CYSCREEN: i32 = 1;
@@ -264,6 +267,26 @@ pub struct BitmapInfoHeader {
 	pub colours_important: u32,
 }
 
+/// A logical font, ANSI.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct LogFontA {
+	pub height: i32,
+	pub width: i32,
+	pub escapement: i32,
+	pub orientation: i32,
+	pub weight: i32,
+	pub italic: u8,
+	pub underline: u8,
+	pub strike_out: u8,
+	pub char_set: u8,
+	pub out_precision: u8,
+	pub clip_precision: u8,
+	pub quality: u8,
+	pub pitch_and_family: u8,
+	pub face: [u8; 32],
+}
+
 #[repr(C)]
 pub struct Guid {
 	pub d1: u32,
@@ -402,6 +425,7 @@ unsafe extern "system" {
 	pub fn GetFocus() -> Handle;
 	pub fn GetNextDlgTabItem(dialog: Handle, control: Handle, previous: i32) -> Handle;
 	pub fn GetKeyState(key: i32) -> i16;
+	pub fn SystemParametersInfoA(action: u32, param: u32, data: *mut c_void, update: u32) -> i32;
 }
 
 #[link(name = "gdi32", kind = "raw-dylib", import_name_type = "undecorated")]
@@ -426,6 +450,23 @@ unsafe extern "system" {
 		pitch: u32,
 		face: *const u8,
 	) -> Handle;
+	pub fn CreateFontIndirectA(font: *const LogFontA) -> Handle;
+	pub fn GetDeviceCaps(dc: Handle, index: i32) -> i32;
+	pub fn StretchDIBits(
+		dc: Handle,
+		x: i32,
+		y: i32,
+		w: i32,
+		h: i32,
+		sx: i32,
+		sy: i32,
+		sw: i32,
+		sh: i32,
+		bits: *const u8,
+		info: *const u8,
+		usage: u32,
+		rop: u32,
+	) -> i32;
 	pub fn SetBkMode(dc: Handle, mode: i32) -> i32;
 	pub fn SetTextColor(dc: Handle, colour: u32) -> u32;
 	pub fn TextOutA(dc: Handle, x: i32, y: i32, text: *const u8, len: i32) -> i32;
