@@ -2227,3 +2227,465 @@
 .pvCustomWeb {
 	border-style: solid;
 }
+
+/* ---------------- Preview frames ---------------- */
+
+/*
+ * A window frame a preview draws round a page that is only a client area (`frame`, D229). A runner
+ * is the real window and never gets one. The title bar, border and caption buttons are what Windows
+ * (or the shared chrome) draws; they follow the preview's light or dark scheme.
+ */
+.pvFrame {
+	--fr-bar: light-dark(#f3f3f3, #202020);
+	--fr-text: light-dark(#1a1a1a, #ffffff);
+	--fr-line: light-dark(#8b8d8e, #5d5e5f);
+	--fr-hover: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.08));
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	border: var(--frame-border) solid var(--fr-line);
+	background: var(--fr-bar);
+	color: var(--fr-text);
+}
+.pvFrameWin11 {
+	border-radius: 8px;
+}
+.pvFrameWin10 {
+	--fr-bar: light-dark(#ffffff, #1f1f1f);
+	--fr-line: light-dark(#0078d4, #4cc2ff);
+}
+.pvFrameChrome {
+	--fr-bar: light-dark(#e8ecf2, #1c2027);
+	border-radius: 8px;
+}
+.pvFrameClassic {
+	--fr-bar: #c0c0c0;
+	--fr-text: #ffffff;
+	border: 0;
+	padding: var(--frame-border);
+	background: #c0c0c0;
+	box-shadow:
+		inset -1px -1px #0a0a0a,
+		inset 1px 1px #dfdfdf,
+		inset -2px -2px #808080,
+		inset 2px 2px #fff;
+}
+.pvFrameNone {
+	border: 0;
+	background: transparent;
+}
+.pvFrameTitle {
+	flex: 0 0 var(--frame-title);
+	height: var(--frame-title);
+	display: flex;
+	align-items: stretch;
+	justify-content: space-between;
+	font:
+		12px/1 'Segoe UI',
+		'Segoe UI Variable',
+		system-ui,
+		sans-serif;
+	user-select: none;
+}
+.pvFrameName {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding-left: 5px;
+}
+.pvFrameIcon {
+	width: 16px;
+	height: 16px;
+	border-radius: 3px;
+	background: linear-gradient(135deg, #3aa0f0, #0b5fb8);
+}
+.pvFrameCaption {
+	display: flex;
+}
+.pvFrameCaption i {
+	width: 46px;
+	display: grid;
+	place-items: center;
+}
+.pvFrameOff {
+	opacity: 0.4;
+}
+.pvFrameClose:hover {
+	background: #c42b1c;
+	color: #fff;
+}
+.pvFrameWin10 .pvFrameCaption svg,
+.pvFrameWin11 .pvFrameCaption svg {
+	stroke-width: 1;
+}
+.pvFrameWin10 .pvFrameTitle {
+	font-size: 12px;
+}
+.pvFrameChrome .pvFrameTitle {
+	font-weight: 600;
+}
+.pvFrameChrome .pvFrameIcon {
+	border-radius: 50%;
+}
+.pvFrameClassic .pvFrameTitle {
+	flex-basis: calc(var(--frame-title) - 1px);
+	height: calc(var(--frame-title) - 1px);
+	margin-bottom: 1px;
+	background: linear-gradient(90deg, #000080, #1084d0);
+	font:
+		700 11px/1 Tahoma,
+		'MS Sans Serif',
+		sans-serif;
+	padding: 0 2px;
+}
+.pvFrameClassic .pvFrameIcon {
+	display: none;
+}
+.pvFrameClassic .pvFrameCaption {
+	gap: 2px;
+	align-items: center;
+}
+.pvFrameClassic .pvFrameCaption i {
+	width: 16px;
+	height: 14px;
+	background: #c0c0c0;
+	color: #000;
+	box-shadow:
+		inset -1px -1px #0a0a0a,
+		inset 1px 1px #fff,
+		inset -2px -2px #808080,
+		inset 2px 2px #dfdfdf;
+}
+.pvFrameClassic .pvFrameCaption svg {
+	width: 8px;
+	height: 8px;
+}
+.pvFrameClassic .pvFrameClose:hover {
+	background: #c0c0c0;
+	color: #000;
+}
+.pvFrameClient {
+	position: relative;
+	flex: 1 1 auto;
+	min-height: 0;
+}
+/* Says who draws the frame, over the foot of the page, only while the pointer is on the preview. */
+.pvFrameNote {
+	position: absolute;
+	right: 8px;
+	bottom: 6px;
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: rgba(0, 0, 0, 0.7);
+	color: #fff;
+	font:
+		600 11px/1.4 system-ui,
+		sans-serif;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.12s;
+	z-index: 6;
+}
+.pvFrame:hover > .pvFrameNote {
+	opacity: 1;
+}
+
+/* ---------------- Windows, modern look (the Win32 wizard with look = modern) ---------------- */
+
+/*
+ * What `SETUP.EXE` draws with `look = modern` (D228): the classic wizard's geometry (D211) in Segoe UI
+ * at 9 pt, comctl6 controls (rounded white buttons, round radios, rounded check boxes, a green
+ * progress bar), the system accent on the banner, and Windows' own title bar (a `frame`). The page
+ * stays light in the dark scheme, as the real dialog does; only the title bar follows the scheme.
+ * One-line swaps: --w-accent (the banner) and --w-green (progress).
+ */
+.pvW32m {
+	--w-accent: #0067c0;
+	--w-green: #0f7b0f;
+	--w-bg: #f0f0f0;
+	--w-edge: #adadad;
+	background: light-dark(#dde3ea, #2a2f36);
+	color: #000;
+	font:
+		12px 'Segoe UI',
+		system-ui,
+		sans-serif;
+	color-scheme: light dark;
+}
+.pvW32m[data-scheme='light'] {
+	color-scheme: light;
+}
+.pvW32m[data-scheme='dark'] {
+	color-scheme: dark;
+}
+.pvW32m[data-accent='theme'] {
+	--w-accent: #008080;
+}
+@supports (color: AccentColor) {
+	.pvW32m[data-accent='system'] {
+		--w-accent: AccentColor;
+	}
+}
+.pvW32mWindow {
+	position: absolute;
+	inset: 0;
+}
+.pvW32m .pvWzClient {
+	background: var(--w-bg);
+	color: #000;
+}
+.pvW32m .pvWzBanner,
+.pvW32m .pvWzPlain {
+	background: var(--w-accent);
+	color: #fff;
+}
+.pvW32m .pvWzName {
+	left: 12px;
+	top: 19px;
+	font-size: 19px;
+	font-weight: 700;
+	line-height: 1.2;
+}
+.pvW32m .pvWzPicture {
+	image-rendering: auto;
+}
+.pvW32m .pvWzStep {
+	bottom: 14px;
+}
+.pvW32m .pvWzPage {
+	gap: 8px;
+	line-height: 15px;
+}
+.pvW32m .pvWzHeading {
+	min-height: 20px;
+	font-weight: 700;
+}
+.pvW32m .pvWzPage .pvText {
+	line-height: 15px;
+	white-space: pre-wrap;
+}
+.pvW32m .pvWzPage .pvCaption {
+	color: #000;
+}
+.pvW32m .pvWzPage .pvError {
+	color: #c42b1c;
+}
+.pvW32m .pvChoices {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+.pvW32m .pvChoices > .pvCaption {
+	display: block;
+}
+.pvW32m .pvChoiceList {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	padding: 0 0 0 8px;
+}
+.pvW32m .pvChoice {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	height: 18px;
+}
+.pvW32m .pvChoiceBody {
+	display: flex;
+	flex-direction: column;
+}
+.pvW32m .pvDesc,
+.pvW32m .pvBadges {
+	display: none;
+}
+.pvW32m .pvLocked {
+	color: #8a8a8a;
+}
+.pvW32m .pvBox,
+.pvW32m .pvDot {
+	flex: none;
+	width: 13px;
+	height: 13px;
+	border: 1px solid #333;
+	background: #fff;
+	position: relative;
+}
+.pvW32m .pvBox {
+	border-radius: 3px;
+}
+.pvW32m .pvDot {
+	border-radius: 50%;
+}
+.pvW32m .pvBox.on {
+	border-color: var(--w-accent);
+	background: var(--w-accent);
+}
+.pvW32m .pvLocked .pvBox.on {
+	border-color: #a6a6a6;
+	background: #a6a6a6;
+}
+.pvW32m .pvBox.on::after {
+	content: '';
+	position: absolute;
+	left: 3.5px;
+	top: 0.5px;
+	width: 3px;
+	height: 7px;
+	border: solid #fff;
+	border-width: 0 1.5px 1.5px 0;
+	transform: rotate(40deg);
+}
+.pvW32m .pvDot.on {
+	border-color: #333;
+}
+.pvW32m .pvDot.on::after {
+	content: '';
+	position: absolute;
+	inset: 2px;
+	border-radius: 50%;
+	background: var(--w-accent);
+}
+.pvW32m .pvPath {
+	margin-top: 11px;
+	display: grid;
+	grid-template-columns: 1fr auto;
+	align-items: center;
+	gap: 4px 10px;
+}
+.pvW32m .pvPath .pvCaption {
+	grid-column: 1 / -1;
+}
+.pvW32m .pvInput,
+.pvW32m .pvDocument {
+	background: #fff;
+	border: 1px solid #e5e5e5;
+	border-bottom-color: #8a8a8a;
+	border-radius: 3px;
+	padding: 3px 6px;
+	min-height: 23px;
+	line-height: 15px;
+}
+.pvW32m .pvDocument {
+	height: 128px;
+	overflow: hidden;
+	padding: 4px 6px;
+	border-bottom: 2px solid var(--w-accent);
+	font: inherit;
+	white-space: pre-wrap;
+}
+.pvW32m .pvField {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.pvW32m .pvButton {
+	min-width: 76px;
+	height: 23px;
+	padding: 0 8px;
+	border: 1px solid var(--w-edge);
+	border-radius: 4px;
+	background: #fdfdfd;
+	color: #000;
+}
+.pvW32m .pvButton.pvDefault {
+	border-color: #005a9e;
+	box-shadow: 0 0 0 1px #005a9e inset;
+}
+.pvW32m .pvButton:disabled {
+	opacity: 1;
+	border-color: #d6d6d6;
+	background: #f2f2f2;
+	color: #a3a3a3;
+}
+.pvW32m .pvWzBar {
+	box-shadow:
+		inset 0 1px #a0a0a0,
+		inset 0 2px #fff;
+	padding: 14px 20px 0 0;
+}
+.pvW32m .pvWzSlot {
+	width: 76px;
+}
+.pvW32m .pvWzBar .pvButton {
+	width: 76px;
+}
+.pvW32m .pvMeter {
+	display: grid;
+	grid-template-columns: 1fr 36px;
+	gap: 3px 6px;
+	align-items: center;
+}
+.pvW32m .pvMeterLabel {
+	grid-column: 1 / -1;
+}
+.pvW32m .pvMeterCaption {
+	display: none;
+}
+.pvW32m .pvBar {
+	display: block;
+	height: 16px;
+	border: 1px solid #bcbcbc;
+	background: #e6e6e6;
+}
+.pvW32m .pvBarFill {
+	display: block;
+	height: 100%;
+	background: var(--w-green);
+}
+.pvW32m .pvBarFill.pvWarn {
+	background: #c42b1c;
+}
+.pvW32m .pvPct {
+	font-size: 12px;
+}
+
+/* ---------------- WinUI 3, approximated ---------------- */
+
+/*
+ * The Windows 11 native look at WinUI 3's metrics: a 4 px control radius, 88 px buttons, 40 px
+ * navigation items and 14 px body text. WinUI draws its own controls, so this is a likeness, and
+ * the badge, at the foot's left so it never covers the command buttons, says so.
+ */
+.pvWinui3 {
+	font: 14px/20px var(--ui);
+}
+.pvWinui3 .pvButton {
+	min-width: 88px;
+}
+.pvWinui3 .pvKRail .pvStepItem {
+	height: 40px;
+	border-radius: 4px;
+}
+.pvBadgeWinui3 {
+	right: auto;
+	left: 12px;
+	bottom: 14px;
+	background: rgba(32, 32, 32, 0.78);
+	z-index: 7;
+}
+
+/* ---------------- Placeholder option card ---------------- */
+
+.pvPlaceholder {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	margin: 16px;
+	inset: 0;
+	border: 2px dashed currentColor;
+	border-radius: 12px;
+	background: light-dark(#f3f3f3, #202020);
+	color: light-dark(#5f6368, #a0a4a8);
+	font:
+		14px/20px system-ui,
+		sans-serif;
+	color-scheme: light dark;
+}
+.pvPlaceholderTitle {
+	font-weight: 600;
+	font-size: 18px;
+}

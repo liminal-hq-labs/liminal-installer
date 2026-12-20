@@ -137,7 +137,7 @@ describe('lookFor', () => {
 	it('gives every look a stage size', () => {
 		expect(STAGE.win31).toEqual({ w: 800, h: 600 });
 		expect(Object.keys(STAGE).sort()).toEqual(
-			['afterglow', 'dos', 'neutral', 'win11', 'win31', 'win95'].sort(),
+			['afterglow', 'dos', 'neutral', 'win11', 'win31', 'win32-modern', 'win95', 'winui3'].sort(),
 		);
 	});
 });

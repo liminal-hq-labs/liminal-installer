@@ -32,6 +32,20 @@ export const rendererMessages = {
 	'renderer.close': 'Close',
 	// translator: Title bar of the drawn Windows 95 setup window, as the setup program writes it. {product} is the product's name.
 	'renderer.wizardTitle': '{product} Setup',
+	// translator: Accessible name of the minimise button in a drawn window title bar.
+	'renderer.minimise': 'Minimise',
+	// translator: Accessible name of the maximise button in a drawn window title bar.
+	'renderer.maximise': 'Maximise',
+	// translator: Caption shown over a preview's window frame (title bar, border, caption buttons) to say Windows draws it, not the installer.
+	'renderer.frameWindows': 'Drawn by Windows',
+	// translator: Caption shown over a preview's custom title bar to say the shared window chrome draws it, not the page.
+	'renderer.frameChrome': 'Drawn by the window chrome',
+	// translator: Badge on the WinUI 3 preview. WinUI draws its own controls, so the preview only approximates them.
+	'renderer.badgeWinui3': 'Approximate: WinUI draws its own controls',
+	// translator: Title of the card that stands for the Lintel canvas option, which is not built yet.
+	'renderer.lintelTitle': 'Lintel canvas',
+	// translator: Note on the Lintel card: the option is a spike that has no setup program yet.
+	'renderer.lintelNote': 'Spike in progress; not built yet',
 	// <end of renderer messages>
 } as const;
 
