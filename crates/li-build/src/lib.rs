@@ -11,7 +11,7 @@
 //!   adds the partial folder, cancel and the [`BuildReport`].
 //! - [`check`], [`diag`]: the project checks and their findings, with an optional structured
 //!   location ([`DiagnosticAt`]).
-//! - [`dos`], [`web`]: the retro and web outputs.
+//! - [`dos`], [`web`], [`winui`]: the retro, web and WinUI 3 outputs.
 //! - [`runtimes`]: finding a runtime's `SETUP.EXE`.
 //! - [`runtime`]: the runtime options a target can choose, their facts and the per-Windows matrix.
 //! - [`catalogue`]: the target ids and outputs as data.
@@ -34,6 +34,7 @@ pub mod report;
 pub mod runtime;
 pub mod runtimes;
 pub mod web;
+pub mod winui;
 
 pub use build::{BuildError, BuildRequest, Builder, BuiltArtefact, NativeBuilder};
 pub use catalogue::{OutputSpec, TargetKind, ToolNeed, outputs_for, target_catalogue};

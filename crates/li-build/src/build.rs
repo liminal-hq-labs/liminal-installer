@@ -51,6 +51,10 @@ pub struct BuildRequest<'a> {
 	pub web_runner: Option<PathBuf>,
 	/// Build the web runner with Tauri first, when none is named (slow; see `crate::web`).
 	pub build_web_runner: bool,
+	/// The WinUI 3 shell's folder to carry in a `winui3` target's `setup-exe` (`winui/tools/publish.ps1` writes it);
+	/// without it one is looked for as `crate::runtimes::find_winui_shell` says, and `setup-exe` is skipped when
+	/// there is none.
+	pub winui_shell: Option<PathBuf>,
 	/// The `SETUP.EXE` to carry in a `win32-classic` target's outputs (see `crate::dos`).
 	pub win32_runtime: Option<PathBuf>,
 	/// The `SETUP.EXE` to carry in a `win16` target's outputs (see `crate::dos`).
@@ -167,6 +171,29 @@ impl Builder for NativeBuilder {
 					.into_iter()
 					.filter(|o| o != "web" && !setups(o))
 					.collect();
+				if !rest.is_empty() {
+					let again = BuildRequest {
+						outputs: rest,
+						..req.clone()
+					};
+					built.extend(NativeBuilder.build(&again, progress, cancel)?);
+				}
+				return Ok(built);
+			}
+		}
+		if req.target.renderer == "winui3" {
+			let outputs = if !req.outputs.is_empty() {
+				req.outputs.clone()
+			} else if !req.target.outputs.is_empty() {
+				req.target.outputs.clone()
+			} else {
+				vec!["setup-exe".to_owned()]
+			};
+			if outputs.iter().any(|o| o == "setup-exe") {
+				std::fs::create_dir_all(&req.out_dir)
+					.map_err(|e| PackageError::io(&req.out_dir, e))?;
+				let mut built = crate::winui::build(req, &outputs, progress, cancel)?;
+				let rest: Vec<String> = outputs.into_iter().filter(|o| o != "setup-exe").collect();
 				if !rest.is_empty() {
 					let again = BuildRequest {
 						outputs: rest,

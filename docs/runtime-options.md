@@ -84,6 +84,10 @@ A Windows `web` target's `setup-exe` is the Win32 first stage with the classic f
 - The file is about the stub (150 KB), the classic pack, the modern pack and the runner: the project's files are carried twice (D240).
 - The first stage asks for administrator rights only when the modern target installs for the machine, and asks again for the classic path when it needs them (D233).
 
+## One file for a WinUI 3 target
+
+A `winui3` target's `setup-exe` is built the same way, with the WinUI 3 shell's folder where the runner would be (D245). The first stage needs no WebView2 for it, only Windows 10 1809 and 64-bit. The build needs the folder: `--winui-shell DIR`, `LIMINST_WINUI_SHELL`, Preferences > Runtimes or a checkout's `winui/out/shell`; with none it skips `setup-exe` and says so. The pack holds the folder with its subfolders, deflated (68 MB becomes about 26 MB), `payload.lip`, `NOTICE.txt` and the product's icon; the licence page carries Microsoft's clause (D237). See [winui.md](winui.md#in-a-build).
+
 ## Checks
 
 | Code | Severity | Meaning |
@@ -95,7 +99,6 @@ A Windows `web` target's `setup-exe` is the Win32 first stage with the classic f
 | `fallback-placeholder` | Error | The fallback's runtime is not built yet |
 | `window-field-unused` | Warning | A `[target.win32]` or `[target.window]` table, or a `winui3` key, that the renderer does not read |
 | `webview2-no-fallback` | Warning | `webview2 = "fallback"` with no `fallback` named |
-| `runtime-not-built` | Error | A `winui3` target; the build refuses it until its setup program is built |
 | `runtime-placeholder` | Error | A `canvas` target, when `REFUSE_PLACEHOLDER_RUNTIME` is on; off today because the examples and the `tauri-app` template build `canvas` targets (D238) |
 | `runtime-outweighs-product` | Warning | A `winui3` target whose files total under 50 MB |
 

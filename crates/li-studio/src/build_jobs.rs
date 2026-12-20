@@ -211,6 +211,10 @@ pub struct BuildRuntimes {
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	#[ts(optional)]
 	pub engine: Option<String>,
+	/// The folder of the WinUI 3 shell a `winui3` target's `setup.exe` carries.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	#[ts(optional)]
+	pub winui_shell: Option<String>,
 }
 
 /// Which of the files in [`BuildRuntimes`].
@@ -224,15 +228,18 @@ pub enum RuntimeKind {
 	Win16,
 	WebRunner,
 	Engine,
+	/// The WinUI 3 shell's folder (`LiminalSetup.exe`, `li_setup.dll` and the Windows App SDK).
+	WinuiShell,
 }
 
 impl RuntimeKind {
-	pub const ALL: [RuntimeKind; 5] = [
+	pub const ALL: [RuntimeKind; 6] = [
 		RuntimeKind::Dos,
 		RuntimeKind::Win32,
 		RuntimeKind::Win16,
 		RuntimeKind::WebRunner,
 		RuntimeKind::Engine,
+		RuntimeKind::WinuiShell,
 	];
 
 	fn name(self) -> &'static str {
@@ -242,6 +249,7 @@ impl RuntimeKind {
 			RuntimeKind::Win16 => "win16",
 			RuntimeKind::WebRunner => "web-runner",
 			RuntimeKind::Engine => "engine",
+			RuntimeKind::WinuiShell => "winui-shell",
 		}
 	}
 
@@ -252,6 +260,7 @@ impl RuntimeKind {
 			RuntimeKind::Win16 => "Windows 3.1 runtime",
 			RuntimeKind::WebRunner => "Web runner",
 			RuntimeKind::Engine => "liminal-engine",
+			RuntimeKind::WinuiShell => "WinUI 3 shell",
 		}
 	}
 
@@ -264,7 +273,7 @@ impl RuntimeKind {
 		}
 	}
 
-	/// Parses the wire name (`dos`, `win32`, `win16`, `web-runner`, `engine`).
+	/// Parses the wire name (`dos`, `win32`, `win16`, `web-runner`, `engine`, `winui-shell`).
 	pub fn parse(name: &str) -> Result<RuntimeKind, StudioError> {
 		RuntimeKind::ALL
 			.into_iter()
@@ -272,7 +281,9 @@ impl RuntimeKind {
 			.ok_or_else(|| {
 				StudioError::invalid(
 					"runtime",
-					format!("`{name}` is not one of dos, win32, win16, web-runner or engine"),
+					format!(
+						"`{name}` is not one of dos, win32, win16, web-runner, engine or winui-shell"
+					),
 				)
 			})
 	}
@@ -286,6 +297,7 @@ impl BuildRuntimes {
 			RuntimeKind::Win16 => self.win16.as_deref(),
 			RuntimeKind::WebRunner => self.web_runner.as_deref(),
 			RuntimeKind::Engine => self.engine.as_deref(),
+			RuntimeKind::WinuiShell => self.winui_shell.as_deref(),
 		}
 		.filter(|p| !p.is_empty())
 	}
@@ -297,6 +309,7 @@ impl BuildRuntimes {
 			RuntimeKind::Win16 => &mut self.win16,
 			RuntimeKind::WebRunner => &mut self.web_runner,
 			RuntimeKind::Engine => &mut self.engine,
+			RuntimeKind::WinuiShell => &mut self.winui_shell,
 		};
 		*slot = path.filter(|p| !p.is_empty());
 	}
@@ -670,6 +683,15 @@ pub(crate) fn runtime_hints(
 	}
 }
 
+fn source_name(source: li_build::RuntimeSource) -> &'static str {
+	match source {
+		li_build::RuntimeSource::Named => "named",
+		li_build::RuntimeSource::Environment => "environment",
+		li_build::RuntimeSource::Checkout => "checkout",
+		li_build::RuntimeSource::Built => "built",
+	}
+}
+
 /// The status of a runtime of `kind`, found as a build finds it and never built.
 fn runtime_status(
 	kind: RuntimeKind,
@@ -689,6 +711,20 @@ fn runtime_status(
 		build_id: None,
 		message: None,
 	};
+	if kind == RuntimeKind::WinuiShell {
+		// A folder, found as a build finds it: the path named, the environment, a checkout's publish folder.
+		let hints = runtime_hints(kind, runtimes, root);
+		match runtimes::find_winui_shell(&hints) {
+			Ok(found) => {
+				status.found = true;
+				status.path = Some(found.path.display().to_string());
+				status.source = Some(source_name(found.source).to_owned());
+				status.build_id = Some(found.build_id);
+			}
+			Err(e) => status.message = Some(e.to_string()),
+		}
+		return status;
+	}
 	let Some(flavour) = kind.flavour() else {
 		// The web runner and the engine are files a person names; with none, a build carries a
 		// placeholder or a plain `.run`.
@@ -716,15 +752,7 @@ fn runtime_status(
 		Ok(found) => {
 			status.found = true;
 			status.path = Some(found.path.display().to_string());
-			status.source = Some(
-				match found.source {
-					li_build::RuntimeSource::Named => "named",
-					li_build::RuntimeSource::Environment => "environment",
-					li_build::RuntimeSource::Checkout => "checkout",
-					li_build::RuntimeSource::Built => "built",
-				}
-				.to_owned(),
-			);
+			status.source = Some(source_name(found.source).to_owned());
 			status.build_id = Some(found.build_id);
 		}
 		Err(e) => status.message = Some(e.to_string()),
@@ -732,10 +760,21 @@ fn runtime_status(
 	status
 }
 
-/// A `SETUP.EXE` or runner a person names must be a file that exists.
+/// Whether `path` is the WinUI 3 shell's folder, with the reason when it is not (for the settings file's own check).
+pub fn check_winui_shell(path: &str) -> Result<(), String> {
+	runtimes::scan_winui_shell(Path::new(path)).map(|_| ())
+}
+
+/// A `SETUP.EXE` or runner a person names must be a file that exists; the WinUI 3 shell, a folder that holds it.
 fn check_file(kind: RuntimeKind, path: &str) -> Result<(), StudioError> {
 	if path.contains('\0') || path.contains('\n') {
 		return Err(StudioError::invalid(kind.label(), "not a valid path"));
+	}
+	if kind == RuntimeKind::WinuiShell {
+		// A folder: the shell's, with its program and library.
+		return runtimes::scan_winui_shell(Path::new(path))
+			.map(|_| ())
+			.map_err(|e| StudioError::invalid(kind.label(), e));
 	}
 	if Path::new(path).is_file() {
 		Ok(())
@@ -870,6 +909,20 @@ impl Studio {
 		} else if t.renderer == "web" {
 			statuses.push(runtime_status(
 				RuntimeKind::WebRunner,
+				false,
+				&runtimes,
+				&eng.root,
+			));
+		} else if t.renderer == "winui3" {
+			// The one-file setup is the Win32 first stage with the shell's folder inside it (D232).
+			statuses.push(runtime_status(
+				RuntimeKind::Win32,
+				true,
+				&runtimes,
+				&eng.root,
+			));
+			statuses.push(runtime_status(
+				RuntimeKind::WinuiShell,
 				false,
 				&runtimes,
 				&eng.root,
@@ -1319,6 +1372,7 @@ fn build_item(
 		dos_runtime: runtimes.path(RuntimeKind::Dos),
 		web_runner: runtimes.path(RuntimeKind::WebRunner),
 		build_web_runner: false,
+		winui_shell: runtimes.path(RuntimeKind::WinuiShell),
 		win32_runtime: runtimes.path(RuntimeKind::Win32),
 		win16_runtime: runtimes.path(RuntimeKind::Win16),
 		allow_runtime_build: false,
@@ -1513,6 +1567,7 @@ mod tests {
 			dos_runtime: Some(PathBuf::from(&runtime)),
 			web_runner: None,
 			build_web_runner: false,
+			winui_shell: None,
 			win32_runtime: None,
 			win16_runtime: None,
 			allow_runtime_build: true,
@@ -2012,6 +2067,10 @@ mod tests {
 		assert_eq!(kinds("win16-x86"), [(RuntimeKind::Win16, false)]);
 		assert_eq!(kinds("windows-x86"), [(RuntimeKind::Win32, true)]);
 		assert_eq!(kinds("linux-x86_64"), [(RuntimeKind::Engine, false)]);
+		assert_eq!(
+			kinds("windows-x86_64:web"),
+			[(RuntimeKind::WebRunner, false)]
+		);
 		assert!(studio.get_build_plan("amiga").is_err());
 		assert_eq!(
 			studio.get_build_plan("dos-x86").unwrap().outputs,

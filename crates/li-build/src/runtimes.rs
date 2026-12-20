@@ -187,6 +187,145 @@ pub fn find(flavour: Flavour, hints: &RuntimeHints) -> Result<RuntimeFound, Buil
 	)))
 }
 
+/// The environment variable that names the WinUI 3 shell's folder.
+pub const WINUI_SHELL_ENV: &str = "LIMINST_WINUI_SHELL";
+/// The shell program, at the top of its folder.
+pub const WINUI_SHELL_EXE: &str = "LiminalSetup.exe";
+/// The engine library the shell calls, beside it.
+pub const WINUI_SHELL_DLL: &str = "li_setup.dll";
+
+/// The WinUI 3 shell's folder, read: every file below it, by its `/` path.
+#[derive(Debug, Clone)]
+pub struct ShellFolder {
+	/// `(path below the folder with `/` between parts, file on disk)`, in name order.
+	pub files: Vec<(String, PathBuf)>,
+	pub bytes: u64,
+}
+
+/// Reads the shell's folder. The files a setup program brings itself (`payload.lip`, `manifest.json`, an `.ico`
+/// at the top level, which are what a smoke test or a person leaves there) are not part of the shell and are left out.
+pub fn scan_winui_shell(dir: &Path) -> Result<ShellFolder, String> {
+	fn walk(
+		root: &Path,
+		dir: &Path,
+		out: &mut Vec<(String, PathBuf)>,
+		bytes: &mut u64,
+	) -> Result<(), String> {
+		let mut entries: Vec<_> = std::fs::read_dir(dir)
+			.map_err(|e| format!("cannot read {}: {e}", dir.display()))?
+			.collect::<Result<_, _>>()
+			.map_err(|e| format!("cannot read {}: {e}", dir.display()))?;
+		entries.sort_by_key(std::fs::DirEntry::file_name);
+		for entry in entries {
+			let path = entry.path();
+			let kind = entry
+				.file_type()
+				.map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+			if kind.is_dir() {
+				walk(root, &path, out, bytes)?;
+			} else if kind.is_file() {
+				let rel = path
+					.strip_prefix(root)
+					.map_err(|e| e.to_string())?
+					.components()
+					.map(|c| c.as_os_str().to_string_lossy().into_owned())
+					.collect::<Vec<_>>();
+				let top = rel.len() == 1;
+				let name = rel.join("/");
+				let lower = name.to_ascii_lowercase();
+				if top && matches!(lower.as_str(), "payload.lip" | "manifest.json")
+					|| top && lower.ends_with(".ico")
+				{
+					continue;
+				}
+				*bytes += entry
+					.metadata()
+					.map_err(|e| format!("cannot read {}: {e}", path.display()))?
+					.len();
+				out.push((name, path));
+			}
+		}
+		Ok(())
+	}
+	let mut files = Vec::new();
+	let mut bytes = 0u64;
+	walk(dir, dir, &mut files, &mut bytes)?;
+	for needed in [WINUI_SHELL_EXE, WINUI_SHELL_DLL] {
+		if !files.iter().any(|(n, _)| n == needed) {
+			return Err(format!(
+				"{} is not the WinUI 3 shell's folder: it has no {needed} (build one with winui/tools/publish.ps1 or unzip liminal-winui-shell-win-x64.zip)",
+				dir.display()
+			));
+		}
+	}
+	Ok(ShellFolder { files, bytes })
+}
+
+/// A WinUI 3 shell folder found by [`find_winui_shell`].
+#[derive(Debug, Clone)]
+pub struct ShellFound {
+	pub path: PathBuf,
+	pub source: RuntimeSource,
+	/// Names this build of the shell: the SHA-256 of its file names and sizes.
+	pub build_id: String,
+	/// Every file's size added up.
+	pub bytes: u64,
+	pub files: u32,
+}
+
+fn shell_found(
+	path: PathBuf,
+	source: RuntimeSource,
+	named: bool,
+) -> Result<ShellFound, BuildError> {
+	let folder = scan_winui_shell(&path).map_err(|e| {
+		if named {
+			other(format!("the WinUI 3 shell: {e}"))
+		} else {
+			other(e)
+		}
+	})?;
+	let listing: String = folder
+		.files
+		.iter()
+		.map(|(name, file)| {
+			let len = std::fs::metadata(file).map_or(0, |m| m.len());
+			format!("{name}:{len}\n")
+		})
+		.collect();
+	Ok(ShellFound {
+		build_id: sha256_hex(listing.as_bytes()),
+		path,
+		source,
+		bytes: folder.bytes,
+		files: folder.files.len() as u32,
+	})
+}
+
+/// Finds the WinUI 3 shell's folder, in the order of [`find`]: the path named, `LIMINST_WINUI_SHELL`, then this
+/// repository's own publish folder (`winui/out/shell`). Nothing here builds it: the shell is C# and builds on
+/// Windows (`winui/tools/publish.ps1`, or the `liminal-winui-shell-win-x64` artefact of the `WinUI shell` job).
+pub fn find_winui_shell(hints: &RuntimeHints) -> Result<ShellFound, BuildError> {
+	if let Some(p) = hints.named.clone() {
+		return shell_found(p, RuntimeSource::Named, true);
+	}
+	if let Some(p) = std::env::var_os(WINUI_SHELL_ENV).map(PathBuf::from) {
+		return shell_found(p, RuntimeSource::Environment, true);
+	}
+	for start in &hints.search_from {
+		if let Some(dir) = start
+			.ancestors()
+			.map(|d| d.join("winui/out/shell"))
+			.find(|d| d.join(WINUI_SHELL_EXE).is_file())
+		{
+			return shell_found(dir, RuntimeSource::Checkout, false);
+		}
+	}
+	Err(BuildError::RuntimeMissing(format!(
+		"no WinUI 3 shell: pass --winui-shell PATH to its folder, set {WINUI_SHELL_ENV}, or publish one with winui/tools/publish.ps1 (it builds on Windows; the `WinUI shell` CI job's artefact is the same folder, zipped)"
+	)))
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -270,5 +409,85 @@ mod tests {
 		h.allow_build = true;
 		let f = find(Flavour::Dos, &h).unwrap();
 		assert_eq!(f.source, RuntimeSource::Checkout);
+	}
+
+	fn stage_shell(root: &Path) {
+		std::fs::create_dir_all(root.join("Microsoft.UI.Xaml/Assets")).unwrap();
+		std::fs::write(root.join(WINUI_SHELL_EXE), b"MZ-shell").unwrap();
+		std::fs::write(root.join(WINUI_SHELL_DLL), b"MZ-dll").unwrap();
+		std::fs::write(root.join("Microsoft.UI.Xaml/Assets/a.bin"), b"asset").unwrap();
+		// What a smoke test leaves behind is not the shell's.
+		std::fs::write(root.join("payload.lip"), b"lip").unwrap();
+		std::fs::write(root.join("old.ico"), b"ico").unwrap();
+	}
+
+	#[test]
+	fn a_shell_folder_is_read_with_its_subfolders_and_not_what_a_run_left_in_it() {
+		let tmp = tempfile::tempdir().unwrap();
+		stage_shell(tmp.path());
+		let folder = scan_winui_shell(tmp.path()).unwrap();
+		let names: Vec<&str> = folder.files.iter().map(|(n, _)| n.as_str()).collect();
+		assert_eq!(
+			names,
+			[
+				"LiminalSetup.exe",
+				"Microsoft.UI.Xaml/Assets/a.bin",
+				"li_setup.dll"
+			]
+		);
+		assert_eq!(folder.bytes, 5 + 6 + 8);
+	}
+
+	#[test]
+	fn a_folder_without_the_shell_or_its_library_says_what_is_missing() {
+		let tmp = tempfile::tempdir().unwrap();
+		std::fs::write(tmp.path().join(WINUI_SHELL_EXE), b"MZ").unwrap();
+		let e = scan_winui_shell(tmp.path()).unwrap_err();
+		assert!(
+			e.contains("li_setup.dll") && e.contains("publish.ps1"),
+			"{e}"
+		);
+	}
+
+	#[test]
+	fn a_named_shell_is_found_and_measured_and_a_missing_one_names_the_ways() {
+		let tmp = tempfile::tempdir().unwrap();
+		stage_shell(tmp.path());
+		let mut h = hints(&tmp.path().join("elsewhere"));
+		h.named = Some(tmp.path().to_path_buf());
+		let found = find_winui_shell(&h).unwrap();
+		assert_eq!(
+			(found.source, found.files, found.bytes),
+			(RuntimeSource::Named, 3, 19)
+		);
+		assert_eq!(found.build_id.len(), 64);
+		h.named = Some(tmp.path().join("nope"));
+		assert!(
+			find_winui_shell(&h)
+				.unwrap_err()
+				.to_string()
+				.contains("the WinUI 3 shell")
+		);
+		if std::env::var_os(WINUI_SHELL_ENV).is_some() {
+			return;
+		}
+		let e = find_winui_shell(&hints(&tmp.path().join("empty"))).unwrap_err();
+		assert!(matches!(e, BuildError::RuntimeMissing(_)));
+		let text = e.to_string();
+		assert!(
+			text.contains("--winui-shell") && text.contains(WINUI_SHELL_ENV),
+			"{text}"
+		);
+	}
+
+	#[test]
+	fn a_checkout_s_publish_folder_is_found_by_walking_up() {
+		if std::env::var_os(WINUI_SHELL_ENV).is_some() {
+			return;
+		}
+		let tmp = tempfile::tempdir().unwrap();
+		stage_shell(&tmp.path().join("winui/out/shell"));
+		let found = find_winui_shell(&hints(&tmp.path().join("a/b"))).unwrap();
+		assert_eq!(found.source, RuntimeSource::Checkout);
 	}
 }

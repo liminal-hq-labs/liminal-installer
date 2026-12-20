@@ -274,6 +274,7 @@ const RUNTIME_LABEL: Record<RuntimeKind, string> = {
 	win16: 'Windows 3.1 runtime (SETUP.EXE)',
 	'web-runner': 'Web runner',
 	engine: 'liminal-engine',
+	'winui-shell': 'WinUI 3 shell',
 };
 
 /** The runtime a renderer carries. */
@@ -282,6 +283,7 @@ const RUNTIME_OF: Record<string, RuntimeKind | undefined> = {
 	win16: 'win16',
 	'win32-classic': 'win32',
 	web: 'web-runner',
+	winui3: 'winui-shell',
 };
 
 export function demoBuilds(views: () => TargetView[], root: string): BuildApi {
@@ -340,7 +342,7 @@ export function demoBuilds(views: () => TargetView[], root: string): BuildApi {
 			needs_version: version === null,
 			out_dir: `${root}/build/${view?.target.id ?? full}`,
 			outputs: view?.target.outputs ?? [],
-			runtimes: kind ? [runtimeStatus(kind, kind !== 'web-runner')] : [],
+			runtimes: kind ? [runtimeStatus(kind, kind !== 'web-runner' && kind !== 'winui-shell')] : [],
 			blocking: blockingOf(full),
 		};
 	};
@@ -381,7 +383,7 @@ export function demoBuilds(views: () => TargetView[], root: string): BuildApi {
 			};
 		}
 		const kind = RUNTIME_OF[view?.target.renderer ?? ''];
-		if (kind && kind !== 'web-runner' && !found.has(kind)) {
+		if (kind && kind !== 'web-runner' && kind !== 'winui-shell' && !found.has(kind)) {
 			return {
 				state: 'failed',
 				causes: [

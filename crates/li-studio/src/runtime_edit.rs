@@ -14,6 +14,7 @@
 //! `code: message`; [`Studio::check_runtime_field`] answers with the code and message as data.
 
 use std::collections::BTreeSet;
+use std::path::Path;
 
 use li_build::catalogue::{makes_output, outputs_for};
 use li_build::check::check_runtime;
@@ -39,7 +40,7 @@ use crate::targets_edit::{
 };
 
 /// The codes of the runtime checks `liminst check` makes, which a target's runtime answer lists.
-pub const RUNTIME_CODES: [&str; 10] = [
+pub const RUNTIME_CODES: [&str; 9] = [
 	"fallback-missing",
 	"fallback-cycle",
 	"fallback-family",
@@ -47,7 +48,6 @@ pub const RUNTIME_CODES: [&str; 10] = [
 	"fallback-placeholder",
 	"window-field-unused",
 	"runtime-placeholder",
-	"runtime-not-built",
 	"webview2-no-fallback",
 	"runtime-outweighs-product",
 ];
@@ -478,10 +478,18 @@ fn classic_theme(project: &Project) -> Option<String> {
 		.cloned()
 }
 
+/// A runtime found on disk, with its size read.
+struct Measured {
+	id: &'static str,
+	bytes: u64,
+	files: Option<u32>,
+	source: String,
+}
+
 impl Studio {
 	/// The sizes of the runtime files a build would carry, found as a build finds them: DOS,
-	/// Windows 3.1, Win32 and the web runner. WinUI 3 has no file yet and stays an estimate.
-	fn measured_sizes(&self) -> Vec<(&'static str, u64, String)> {
+	/// Windows 3.1, Win32, the web runner and the WinUI 3 shell's folder.
+	fn measured_sizes(&self) -> Vec<Measured> {
 		let Ok(found) = self.get_build_runtimes() else {
 			return Vec::new();
 		};
@@ -492,34 +500,45 @@ impl Studio {
 				RuntimeKind::Win16 => "win16",
 				RuntimeKind::Win32 => "win32-classic",
 				RuntimeKind::WebRunner => "web-native",
+				RuntimeKind::WinuiShell => "winui3",
 				RuntimeKind::Engine => continue,
 			};
 			let Some(path) = status.path.as_deref() else {
 				continue;
 			};
-			if let Ok(meta) = std::fs::metadata(path) {
-				out.push((id, meta.len(), path.to_owned()));
+			if status.kind == RuntimeKind::WinuiShell {
+				// A folder: every file in it added up, as it is unpacked (the zip is not measured).
+				if let Ok(folder) = li_build::runtimes::scan_winui_shell(Path::new(path)) {
+					out.push(Measured {
+						id,
+						bytes: folder.bytes,
+						files: Some(folder.files.len() as u32),
+						source: format!("the shell folder, found at {path}"),
+					});
+				}
+			} else if let Ok(meta) = std::fs::metadata(path) {
+				out.push(Measured {
+					id,
+					bytes: meta.len(),
+					files: None,
+					source: format!("the runtime file, found at {path}"),
+				});
 			}
 		}
 		out
 	}
 
-	fn choices_for(
-		project: &Project,
-		t: &Target,
-		measured: &[(&'static str, u64, String)],
-	) -> Vec<RuntimeChoice> {
+	fn choices_for(project: &Project, t: &Target, measured: &[Measured]) -> Vec<RuntimeChoice> {
 		let selected = option_id_for(t);
 		options_for_target_id(&t.id)
 			.into_iter()
 			.map(|mut option| {
-				if let Some((_, bytes, path)) = measured.iter().find(|(id, _, _)| *id == option.id)
-				{
-					option.size.bytes = Some(*bytes);
-					option.size.files = None;
+				if let Some(m) = measured.iter().find(|m| m.id == option.id) {
+					option.size.bytes = Some(m.bytes);
+					option.size.files = m.files;
 					option.size.compressed_bytes = None;
 					option.size.kind = SizeKind::Measured;
-					option.size.source = format!("the runtime file, found at {path}");
+					option.size.source = m.source.clone();
 				}
 				RuntimeChoice {
 					selected: Some(option.id.as_str()) == selected,
@@ -1133,7 +1152,7 @@ mod tests {
 		assert!(
 			r.problems
 				.iter()
-				.any(|p| p.code.as_deref() == Some("runtime-not-built"))
+				.any(|p| p.code.as_deref() == Some("runtime-outweighs-product"))
 		);
 		assert!(read(&root).contains("[target.window]\nbackdrop = \"acrylic\""));
 		assert_eq!(s.history().entries.len(), entries + 1);
@@ -1228,6 +1247,47 @@ mod tests {
 		assert!(size.source.contains("SETUP.EXE"));
 		// The modern look has no file of its own yet: an estimate, said as such.
 		assert_eq!(classic[1].option.size.kind, SizeKind::Estimate);
+	}
+
+	#[test]
+	fn the_winui_card_turns_from_an_estimate_to_a_measure_when_the_shell_folder_is_named() {
+		let (d, s, _root) = open_example("lt-fizz");
+		let by_id = |s: &Studio| {
+			s.list_runtime_options(WEB)
+				.unwrap()
+				.into_iter()
+				.find(|c| c.option.id == "winui3")
+				.unwrap()
+		};
+		if std::env::var_os("LIMINST_WINUI_SHELL").is_none() {
+			assert_eq!(by_id(&s).option.size.kind, SizeKind::Estimate);
+		}
+		let shell = d.path().join("shell");
+		std::fs::create_dir_all(shell.join("Microsoft.UI")).unwrap();
+		std::fs::write(shell.join("LiminalSetup.exe"), vec![0u8; 1000]).unwrap();
+		std::fs::write(shell.join("li_setup.dll"), vec![0u8; 500]).unwrap();
+		std::fs::write(shell.join("Microsoft.UI/a.dll"), vec![0u8; 250]).unwrap();
+		// A folder that is not the shell is refused, and the card stays an estimate.
+		let bare = d.path().join("bare");
+		std::fs::create_dir_all(&bare).unwrap();
+		assert!(
+			s.set_build_runtime(
+				crate::build_jobs::RuntimeKind::WinuiShell,
+				Some(bare.to_str().unwrap()),
+			)
+			.is_err()
+		);
+		s.set_build_runtime(
+			crate::build_jobs::RuntimeKind::WinuiShell,
+			Some(shell.to_str().unwrap()),
+		)
+		.unwrap();
+		let size = by_id(&s).option.size;
+		assert_eq!(
+			(size.kind, size.bytes, size.files, size.compressed_bytes),
+			(SizeKind::Measured, Some(1750), Some(3), None)
+		);
+		assert!(size.source.contains("shell folder"), "{}", size.source);
 	}
 
 	#[test]

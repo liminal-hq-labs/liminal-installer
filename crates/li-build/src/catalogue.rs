@@ -264,6 +264,15 @@ const WEB_WINDOWS: &[Row] = &[
 	},
 ];
 
+/// The one-file setup a Windows `winui3` target writes (D232, D237).
+const WINUI_WINDOWS: &[Row] = &[Row {
+	names: &["setup-exe"],
+	description: "One setup.exe: the Win32 first stage, the WinUI 3 shell and the payload, with the classic fallback inside",
+	tool: None,
+	built: true,
+	families: &["windows"],
+}];
+
 /// Whether `name` is on `PATH`.
 pub fn tool_present(name: &str) -> bool {
 	std::env::var_os("PATH").is_some_and(|paths| {
@@ -308,6 +317,7 @@ fn tables_for(target: &Target) -> Vec<&'static Row> {
 			)
 			.chain(NATIVE.iter())
 			.collect(),
+		"winui3" => WINUI_WINDOWS.iter().chain(NATIVE.iter()).collect(),
 		_ => NATIVE.iter().collect(),
 	}
 }

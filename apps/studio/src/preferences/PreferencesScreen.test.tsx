@@ -144,7 +144,7 @@ describe('applying changes', () => {
 		await waitFor(() => expect(port.current.projectsFolder).toBe('/work'));
 	});
 
-	it('keeps the four runtime paths a build carries and says the runner is for a themed .run', async () => {
+	it('keeps the runtime paths a build carries and says the runner is for a themed .run', async () => {
 		const { port } = await open(testPort(), testHost());
 		await go('Runtimes');
 		for (const [label, key, value] of [
@@ -152,6 +152,7 @@ describe('applying changes', () => {
 			['Windows 95 runtime', 'win32RuntimePath', '/rt/win32/SETUP.EXE'],
 			['Windows 3.1 runtime', 'win16RuntimePath', '/rt/win16/SETUP.EXE'],
 			['Web runner', 'webRunnerPath', '/rt/web'],
+			['WinUI 3 shell', 'winuiRuntimePath', '/rt/winui/shell'],
 		] as const) {
 			const box = screen.getByRole('textbox', { name: label });
 			fireEvent.change(box, { target: { value } });

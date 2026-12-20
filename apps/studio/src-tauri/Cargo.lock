@@ -2557,10 +2557,12 @@ name = "li-build"
 version = "0.1.0"
 dependencies = [
  "li-engine",
+ "li-lpk",
  "li-model",
  "li-pack",
  "li-package",
  "li-render-web",
+ "li-retro",
  "li-retro-build",
  "li-runner",
  "li-stamp",

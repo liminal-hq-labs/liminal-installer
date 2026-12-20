@@ -376,7 +376,8 @@ function PathRows({
 		| 'dosRuntimePath'
 		| 'win32RuntimePath'
 		| 'win16RuntimePath'
-		| 'webRunnerPath';
+		| 'webRunnerPath'
+		| 'winuiRuntimePath';
 	label: string;
 	description: ReactNode;
 	kind: 'folder' | 'file';
@@ -467,6 +468,14 @@ export function RuntimesPage(p: PageProps) {
 					kind="file"
 					title={t('prefs.webRunner.title')}
 					description={t('prefs.webRunner.desc')}
+				/>
+				<PathRows
+					p={p}
+					name="winuiRuntimePath"
+					label={t('prefs.winuiRuntime.label')}
+					kind="folder"
+					title={t('prefs.winuiRuntime.title')}
+					description={t('prefs.winuiRuntime.desc')}
 				/>
 			</SettingsGroup>
 			<SettingsGroup title={t('prefs.group.tools')}>

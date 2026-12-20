@@ -23,4 +23,8 @@ web_runner?: string,
 /**
  * The `liminal-engine` a themed `.run` carries.
  */
-engine?: string, };
+engine?: string, 
+/**
+ * The folder of the WinUI 3 shell a `winui3` target's `setup.exe` carries.
+ */
+winui_shell?: string, };

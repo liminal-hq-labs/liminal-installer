@@ -432,7 +432,7 @@ fn install(cli: &Cli, a: &InstallArgs, ui: &mut dyn UiProvider) -> RunnerResult<
 		.install_dir
 		.clone()
 		.or_else(|| {
-			staged.as_ref().map(|_| {
+			(staged.is_some() || is_first_stage_copy()).then(|| {
 				appended::default_install_dir(
 					&project.installer.product.name,
 					scope_of(&project) == Scope::Machine,
@@ -741,6 +741,19 @@ fn uninstall(cli: &Cli, ui: &mut dyn UiProvider) -> RunnerResult<()> {
 /// The start of the name of the temporary folder an uninstall runs from.
 const UNINSTALL_COPY: &str = "liminal-uninstall-";
 
+/// The start of the name of the temporary folder the Win32 first stage unpacks a modern program into.
+const FIRST_STAGE_COPY: &str = "liminal-setup-";
+
+/// Whether this program was unpacked by the one-file setup's first stage (D232): its folder is temporary and goes when
+/// the run ends, so what it installs must not default to a place beside it.
+fn is_first_stage_copy() -> bool {
+	std::env::current_exe().is_ok_and(|exe| {
+		exe.parent()
+			.and_then(Path::file_name)
+			.is_some_and(|n| n.to_string_lossy().starts_with(FIRST_STAGE_COPY))
+	})
+}
+
 /// Whether this process is the temporary copy an uninstall runs from.
 fn is_uninstall_copy() -> bool {
 	std::env::current_exe().is_ok_and(|exe| {
@@ -790,14 +803,35 @@ pub fn rerun_uninstall_from_temp(cli: &Cli) -> Option<ExitCode> {
 	})
 }
 
+/// Copies the program to a new temporary folder and returns where its copy is. A program that has `li_setup.dll`
+/// beside it is the WinUI 3 shell, which cannot start from its executable alone: its whole folder is copied.
 fn copy_to_temp(exe: &Path) -> std::io::Result<PathBuf> {
 	let dir = tempfile::Builder::new()
 		.prefix(UNINSTALL_COPY)
 		.tempdir()?
 		.keep();
 	let dest = dir.join(exe.file_name().unwrap_or_else(|| "liminal-runner".as_ref()));
-	std::fs::copy(exe, &dest)?;
+	match exe.parent().filter(|p| p.join("li_setup.dll").is_file()) {
+		Some(shell) => copy_tree(shell, &dir)?,
+		None => {
+			std::fs::copy(exe, &dest)?;
+		}
+	}
 	Ok(dest)
+}
+
+fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+	std::fs::create_dir_all(to)?;
+	for entry in std::fs::read_dir(from)? {
+		let entry = entry?;
+		let target = to.join(entry.file_name());
+		if entry.file_type()?.is_dir() {
+			copy_tree(&entry.path(), &target)?;
+		} else {
+			std::fs::copy(entry.path(), &target)?;
+		}
+	}
+	Ok(())
 }
 
 fn launch(cli: &Cli, a: &LaunchArgs) -> RunnerResult<()> {
@@ -883,6 +917,35 @@ pub fn run(cli: Cli) -> ExitCode {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn the_uninstall_copy_of_a_winui_shell_is_its_whole_folder_and_of_a_runner_only_the_program() {
+		let tmp = tempfile::tempdir().unwrap();
+		let shell = tmp.path().join("shell");
+		std::fs::create_dir_all(shell.join("Microsoft.UI/Assets")).unwrap();
+		std::fs::write(shell.join("LiminalSetup.exe"), b"shell").unwrap();
+		std::fs::write(shell.join("li_setup.dll"), b"dll").unwrap();
+		std::fs::write(shell.join("Microsoft.UI/Assets/a.bin"), b"asset").unwrap();
+		let copy = copy_to_temp(&shell.join("LiminalSetup.exe")).unwrap();
+		let dir = copy.parent().unwrap().to_path_buf();
+		assert_eq!(std::fs::read(&copy).unwrap(), b"shell");
+		assert_eq!(std::fs::read(dir.join("li_setup.dll")).unwrap(), b"dll");
+		assert_eq!(
+			std::fs::read(dir.join("Microsoft.UI/Assets/a.bin")).unwrap(),
+			b"asset"
+		);
+		std::fs::remove_dir_all(&dir).unwrap();
+
+		let runner = tmp.path().join("runner");
+		std::fs::create_dir_all(&runner).unwrap();
+		std::fs::write(runner.join("liminal-runner.exe"), b"runner").unwrap();
+		std::fs::write(runner.join("other.txt"), b"not carried").unwrap();
+		let copy = copy_to_temp(&runner.join("liminal-runner.exe")).unwrap();
+		let dir = copy.parent().unwrap().to_path_buf();
+		assert_eq!(std::fs::read(&copy).unwrap(), b"runner");
+		assert!(!dir.join("other.txt").exists());
+		std::fs::remove_dir_all(&dir).unwrap();
+	}
 
 	#[test]
 	fn answers_are_json_or_text() {
