@@ -86,6 +86,8 @@ export interface Settings {
 	win16RuntimePath: string;
 	/** The web runner a `web` target's bundle carries; empty leaves a placeholder. */
 	webRunnerPath: string;
+	/** The folder of the WinUI 3 shell a `winui3` target's `setup.exe` carries; empty looks for this repository's `winui/out/shell`. */
+	winuiRuntimePath: string;
 }
 
 export type SettingKey = keyof Settings;
@@ -123,6 +125,7 @@ export const defaultSettings: Settings = {
 	win32RuntimePath: '',
 	win16RuntimePath: '',
 	webRunnerPath: '',
+	winuiRuntimePath: '',
 };
 
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
@@ -173,6 +176,7 @@ const CHECKS: { [K in Exclude<SettingKey, 'version'>]: [(v: unknown) => boolean,
 	win32RuntimePath: [text, 'not a valid path'],
 	win16RuntimePath: [text, 'not a valid path'],
 	webRunnerPath: [text, 'not a valid path'],
+	winuiRuntimePath: [text, 'not a valid path'],
 };
 
 /** The reason a patch cannot be applied, or null when it can. An unknown key or a bad value refuses the whole patch. */

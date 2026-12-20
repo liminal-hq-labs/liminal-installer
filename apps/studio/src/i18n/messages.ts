@@ -1813,6 +1813,10 @@ export const enMessages = {
 	'prefs.win16Runtime.title': 'Choose the Windows 3.1 SETUP.EXE',
 	'prefs.webRunner.label': 'Web runner',
 	'prefs.webRunner.title': 'Choose the web runner',
+	'prefs.winuiRuntime.label': 'WinUI 3 shell',
+	'prefs.winuiRuntime.title': 'Choose the WinUI 3 shell’s folder',
+	'prefs.winuiRuntime.desc':
+		'The folder of the WinUI 3 shell a WinUI 3 target’s setup.exe carries: LiminalSetup.exe, li_setup.dll and the Windows App SDK beside them. The WinUI shell CI job makes it as a zip; unzip it. Left empty, the Studio looks in the environment, then in this repository’s winui/out/shell. With none, the build skips setup.exe and says so.',
 	'prefs.runtime.desc':
 		'The SETUP.EXE a build carries. Left empty, the Studio looks in the environment, then in this repository’s own build of it. It never builds one; the Build panel asks for the file when none is found.',
 	'prefs.webRunner.desc':

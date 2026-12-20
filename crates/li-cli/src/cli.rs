@@ -248,6 +248,9 @@ pub struct BuildArgs {
 	/// Build the web runner with Tauri first (`bun run --cwd apps/runner tauri build --no-bundle`; slow, needs the Tauri system libraries)
 	#[arg(long)]
 	pub build_web_runner: bool,
+	/// The WinUI 3 shell's folder (`winui/tools/publish.ps1` writes it, or unzip the `WinUI shell` job's artefact) to carry in a `winui3` target's `setup-exe`
+	#[arg(long, value_name = "DIR")]
+	pub winui_shell: Option<PathBuf>,
 	/// The `SETUP.EXE` Win32 runtime to carry in a `win32-classic` target's outputs; without it one is found or built from `win32/`
 	#[arg(long, value_name = "PATH")]
 	pub win32_runtime: Option<PathBuf>,
@@ -507,6 +510,7 @@ pub fn execute(cli: &Cli) -> CliResult<u8> {
 				dos_runtime: a.dos_runtime.clone(),
 				web_runner: a.web_runner.clone(),
 				build_web_runner: a.build_web_runner,
+				winui_shell: a.winui_shell.clone(),
 				win32_runtime: a.win32_runtime.clone(),
 				win16_runtime: a.win16_runtime.clone(),
 				allow_runtime_build: true,

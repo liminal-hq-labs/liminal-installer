@@ -11,9 +11,7 @@ use li_model::{Target, Webview2Policy};
 use crate::catalogue::family_of;
 use crate::diag::{Diagnostic, DiagnosticAt};
 use crate::project::Project;
-use crate::runtime::{
-	REFUSE_PLACEHOLDER_RUNTIME, RUNTIME_OUTWEIGHS_BYTES, WINUI3_BUILT, reach_rank,
-};
+use crate::runtime::{REFUSE_PLACEHOLDER_RUNTIME, RUNTIME_OUTWEIGHS_BYTES, reach_rank};
 
 const FILE: &str = "installer/installer.toml";
 
@@ -133,7 +131,7 @@ fn check_fallback(project: &Project, t: &Target, d: &mut Vec<Diagnostic>) {
 			t,
 		));
 	}
-	if matches!(other.renderer.as_str(), "canvas") || other.renderer == "winui3" && !WINUI3_BUILT {
+	if other.renderer == "canvas" {
 		d.push(finding(
 			Diagnostic::error(
 				"fallback-placeholder",
@@ -235,31 +233,17 @@ fn check_built_with(
 				t,
 			));
 		}
-		"winui3" => {
-			if !WINUI3_BUILT {
-				d.push(finding(
-					Diagnostic::error(
-						"runtime-not-built",
-						format!(
-							"target `{}` uses `winui3`, whose setup program is not built yet",
-							t.full_id()
-						),
+		"winui3" if payload_bytes(project, t) < RUNTIME_OUTWEIGHS_BYTES => {
+			d.push(finding(
+				Diagnostic::warning(
+					"runtime-outweighs-product",
+					format!(
+						"target `{}`: the WinUI 3 runtime (about 68 MB) is larger than this product's files",
+						t.full_id()
 					),
-					t,
-				));
-			}
-			if payload_bytes(project, t) < RUNTIME_OUTWEIGHS_BYTES {
-				d.push(finding(
-					Diagnostic::warning(
-						"runtime-outweighs-product",
-						format!(
-							"target `{}`: the WinUI 3 runtime (about 68 MB) is larger than this product's files",
-							t.full_id()
-						),
-					),
-					t,
-				));
-			}
+				),
+				t,
+			));
 		}
 		_ => {}
 	}
@@ -459,8 +443,8 @@ mod tests {
 	}
 
 	#[test]
-	fn winui_is_not_built() {
+	fn winui_is_built_and_only_warns_when_its_runtime_outweighs_the_product() {
 		let found = codes(vec![Target::new("windows-x86_64", "winui3")]);
-		assert_eq!(found, ["runtime-not-built", "runtime-outweighs-product"]);
+		assert_eq!(found, ["runtime-outweighs-product"]);
 	}
 }

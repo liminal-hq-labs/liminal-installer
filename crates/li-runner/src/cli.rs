@@ -790,14 +790,35 @@ pub fn rerun_uninstall_from_temp(cli: &Cli) -> Option<ExitCode> {
 	})
 }
 
+/// Copies the program to a new temporary folder and returns where its copy is. A program that has `li_setup.dll`
+/// beside it is the WinUI 3 shell, which cannot start from its executable alone: its whole folder is copied.
 fn copy_to_temp(exe: &Path) -> std::io::Result<PathBuf> {
 	let dir = tempfile::Builder::new()
 		.prefix(UNINSTALL_COPY)
 		.tempdir()?
 		.keep();
 	let dest = dir.join(exe.file_name().unwrap_or_else(|| "liminal-runner".as_ref()));
-	std::fs::copy(exe, &dest)?;
+	match exe.parent().filter(|p| p.join("li_setup.dll").is_file()) {
+		Some(shell) => copy_tree(shell, &dir)?,
+		None => {
+			std::fs::copy(exe, &dest)?;
+		}
+	}
 	Ok(dest)
+}
+
+fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+	std::fs::create_dir_all(to)?;
+	for entry in std::fs::read_dir(from)? {
+		let entry = entry?;
+		let target = to.join(entry.file_name());
+		if entry.file_type()?.is_dir() {
+			copy_tree(&entry.path(), &target)?;
+		} else {
+			std::fs::copy(entry.path(), &target)?;
+		}
+	}
+	Ok(())
 }
 
 fn launch(cli: &Cli, a: &LaunchArgs) -> RunnerResult<()> {
@@ -883,6 +904,35 @@ pub fn run(cli: Cli) -> ExitCode {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn the_uninstall_copy_of_a_winui_shell_is_its_whole_folder_and_of_a_runner_only_the_program() {
+		let tmp = tempfile::tempdir().unwrap();
+		let shell = tmp.path().join("shell");
+		std::fs::create_dir_all(shell.join("Microsoft.UI/Assets")).unwrap();
+		std::fs::write(shell.join("LiminalSetup.exe"), b"shell").unwrap();
+		std::fs::write(shell.join("li_setup.dll"), b"dll").unwrap();
+		std::fs::write(shell.join("Microsoft.UI/Assets/a.bin"), b"asset").unwrap();
+		let copy = copy_to_temp(&shell.join("LiminalSetup.exe")).unwrap();
+		let dir = copy.parent().unwrap().to_path_buf();
+		assert_eq!(std::fs::read(&copy).unwrap(), b"shell");
+		assert_eq!(std::fs::read(dir.join("li_setup.dll")).unwrap(), b"dll");
+		assert_eq!(
+			std::fs::read(dir.join("Microsoft.UI/Assets/a.bin")).unwrap(),
+			b"asset"
+		);
+		std::fs::remove_dir_all(&dir).unwrap();
+
+		let runner = tmp.path().join("runner");
+		std::fs::create_dir_all(&runner).unwrap();
+		std::fs::write(runner.join("liminal-runner.exe"), b"runner").unwrap();
+		std::fs::write(runner.join("other.txt"), b"not carried").unwrap();
+		let copy = copy_to_temp(&runner.join("liminal-runner.exe")).unwrap();
+		let dir = copy.parent().unwrap().to_path_buf();
+		assert_eq!(std::fs::read(&copy).unwrap(), b"runner");
+		assert!(!dir.join("other.txt").exists());
+		std::fs::remove_dir_all(&dir).unwrap();
+	}
 
 	#[test]
 	fn answers_are_json_or_text() {

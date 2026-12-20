@@ -1,6 +1,6 @@
 # The WinUI 3 shell
 
-The `winui3` runtime option draws an installer's pages with WinUI 3, Windows' own toolkit, so the setup program looks like a Microsoft app. It is **experimental**: `liminst build` still refuses a `winui3` target (`WINUI3_BUILT` in `crates/li-build/src/runtime.rs`) until the shell is packed into the one-file setup program (WP-RTO-9). This page is about the two pieces that exist: `li_setup.dll` and the shell. The spike behind them is S3 (D235, D236).
+The `winui3` runtime option draws an installer's pages with WinUI 3, Windows' own toolkit, so the setup program looks like a Microsoft app. It is **experimental**. This page is about the two pieces, `li_setup.dll` and the shell, and how a build packs them into the one-file setup program (WP-RTO-9). The spike behind them is S3 (D235, D236).
 
 ## Parts
 
@@ -53,6 +53,16 @@ winui/tools/publish.ps1 -Dll path\to\li_setup.dll -Out winui\out\shell -Zip winu
 
 The NuGet restore is locked (`winui/packages.lock.json`; regenerate it with `dotnet restore -r win-x64 -p:PublishAot=true --force-evaluate`, which adds the AOT compiler packages the publish needs). Never build Rust in a Windows VM; C# builds only on a Windows runner or in a VM with the .NET 8 SDK. `dotnet format whitespace winui/LiminalSetup.csproj --verify-no-changes` is the format check, and `scripts/check-headers.sh` covers `.cs`, `.csproj` and `.ps1`.
 
+## In a build
+
+`liminst build -t windows-x86_64:winui3 --winui-shell DIR` writes `<slug>-<version>-setup.exe`: the Win32 first stage, the classic fallback if the target names one, and a deflated pack of the shell's folder (`LISETUP2` trailer, runtime code 2; D232, D245). `DIR` is `winui/out/shell` from `publish.ps1` or the `WinUI shell` job's zip, unzipped; it must hold `LiminalSetup.exe` and `li_setup.dll`. The same folder is found from `LIMINST_WINUI_SHELL`, from Preferences > Runtimes (`winuiRuntimePath`), or from a checkout's `winui/out/shell`, in that order of the path named, the environment, the checkout. Without one the build skips `setup-exe` with a note. A file `payload.lip`, `manifest.json` or an `.ico` at the top of that folder is left out (a smoke test leaves them), and the product's own icon goes in as `setup.ico`, which the shell shows in its title bar.
+
+At run time the first stage unpacks the pack to a `liminal-setup-*` folder in the temporary directory, starts `LiminalSetup.exe` with the same arguments, waits, and removes the folder. Exit code 4 (no window) runs the classic setup if there is one. The install keeps a copy of the shell in `.liminal/runner/` (`NOTICE.txt` and the icon with it).
+
+**Licence.** Choosing `winui3` adds Microsoft's distributable-code clause to the licence page's text and puts the same notice in `NOTICE.txt` (D237). The clause is in `crates/li-build/src/winui.rs`; the wording wants a read by the owner or a lawyer before a release.
+
+**Size.** The pack costs the folder's deflated size, the payload and a directory entry per file (about 100 bytes each), nothing else; a test holds a stand-in folder to that. The Runtime screen's WinUI 3 card shows the folder's size and file count as measured once it is found.
+
 ## Measured
 
 On the Windows 11 VM (22621, 4 CPUs, VirtualBox graphics), unpackaged and self-contained, clean of any Windows App Runtime:
@@ -70,8 +80,7 @@ The working set is 2 MB over its budget (the hero picture and the Rust library a
 
 ## Not done
 
-- **Packing and the first stage** (WP-RTO-7 and 9): the shell is not yet inside the one-file setup program, and `runtime-not-built` still refuses the target.
-- **Uninstall from the kept copy.** `li_runner::rerun_uninstall_from_temp` copies only the program to a temporary folder, which cannot start a WinUI shell; uninstalling from `.liminal/runner` needs that copy to take the folder (a `li-runner` change, asked for, not made).
+- **Uninstall from the kept copy.** `li_runner::rerun_uninstall_from_temp` now copies the whole folder when `li_setup.dll` is beside the program (D245), so a WinUI shell can start from the copy. It does not yet take effect: `li_run` in `li-setup-ffi` never calls `rerun_uninstall_from_temp`, so a shell uninstalling from `.liminal/runner` still runs from where it is and cannot delete itself. One call after the arguments are parsed fixes it; that crate is WP-RTO-8's.
 - **`solid_when_unfocused`, `accent = "theme"`**, the product icon in the title bar when no `.ico` is staged, right-to-left, and the shell's own strings in other languages (they are English constants in `Strings.cs`).
 - **The maximise button** is dimmed, not hidden: `IsMaximizable = false` is all WinUI offers short of dropping the minimise button too.
 - Windows 10 1809 to 22H2, 125 and 150 percent and other scales, high contrast, Narrator, a real GPU.

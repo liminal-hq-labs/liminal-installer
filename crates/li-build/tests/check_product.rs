@@ -377,7 +377,7 @@ fn a_fallback_on_lt_fizz_is_checked_against_its_own_targets() {
 }
 
 #[test]
-fn a_winui_target_is_refused_by_the_build_gate_until_it_is_built() {
+fn a_winui_target_is_no_longer_refused_by_the_build_gate() {
 	let dir = fizz();
 	let mut project = load(dir.path()).unwrap();
 	let web = project
@@ -392,10 +392,20 @@ fn a_winui_target_is_refused_by_the_build_gate_until_it_is_built() {
 		&["windows-x86_64:winui3".to_owned()],
 		&[&DefaultChecker],
 	);
-	let refused: Vec<_> = report
-		.diagnostics
-		.iter()
-		.filter(|d| d.severity == Severity::Error && d.code == "runtime-not-built")
-		.collect();
-	assert_eq!(refused.len(), 1, "{:?}", report.diagnostics);
+	assert!(
+		!report
+			.diagnostics
+			.iter()
+			.any(|d| d.code == "runtime-not-built"),
+		"{:?}",
+		report.diagnostics
+	);
+	assert!(
+		report
+			.diagnostics
+			.iter()
+			.any(|d| d.severity == Severity::Warning && d.code == "runtime-outweighs-product"),
+		"{:?}",
+		report.diagnostics
+	);
 }

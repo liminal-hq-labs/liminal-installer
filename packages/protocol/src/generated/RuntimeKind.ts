@@ -3,4 +3,4 @@
 /**
  * Which of the files in [`BuildRuntimes`].
  */
-export type RuntimeKind = "dos" | "win32" | "win16" | "web-runner" | "engine";
+export type RuntimeKind = "dos" | "win32" | "win16" | "web-runner" | "engine" | "winui-shell";

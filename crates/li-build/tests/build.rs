@@ -29,6 +29,7 @@ fn request<'a>(project: &'a Project, target_id: &str, out: &Path) -> BuildReques
 		dos_runtime: None,
 		web_runner: None,
 		build_web_runner: false,
+		winui_shell: None,
 		win32_runtime: None,
 		win16_runtime: None,
 		allow_runtime_build: false,

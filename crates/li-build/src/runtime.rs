@@ -33,10 +33,6 @@ pub const RUNTIME_OUTWEIGHS_BYTES: u64 = 50_000_000;
 /// on Windows, which the build already skips with a note; turning it on refuses them all.
 pub const REFUSE_PLACEHOLDER_RUNTIME: bool = false;
 
-/// Whether `build` refuses a `winui3` target. The shell and its packing arrive later, so until
-/// then the build says `runtime-not-built` (D238).
-pub const WINUI3_BUILT: bool = false;
-
 /// How ready an option is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]

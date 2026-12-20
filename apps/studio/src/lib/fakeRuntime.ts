@@ -389,10 +389,10 @@ export function fakeRuntime(host: FakeRuntimeHost): RuntimeCalls {
 		const problems: TargetRuntime['problems'] = [];
 		if (t.renderer === 'winui3')
 			problems.push({
-				severity: 'error',
+				severity: 'warning',
 				scope: `target:${t.full_id}`,
-				message: `target \`${t.full_id}\` uses \`winui3\`, whose setup program is not built yet`,
-				code: 'runtime-not-built',
+				message: `target \`${t.full_id}\`: the WinUI 3 runtime (about 68 MB) is larger than this product's files`,
+				code: 'runtime-outweighs-product',
 			});
 		return {
 			target: t.full_id,

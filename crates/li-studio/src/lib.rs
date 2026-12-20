@@ -53,6 +53,7 @@ pub use backend::{
 	BackendError, HookInfo, Preview, PreviewStep, Problem, ProblemAt, Screenshot, ScriptReport,
 	Severity, StudioBackend,
 };
+pub use build_jobs::check_winui_shell;
 pub use build_jobs::{
 	BuildCause, BuildKind, BuildPlan, BuildRuntimes, BuildState, BuildStatus, CauseKind,
 	RuntimeKind, RuntimeStatus, TargetBuild,

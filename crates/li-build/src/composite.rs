@@ -4,12 +4,14 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 //! ```text
-//! SETUP.EXE (stamped stub) | SETUP.LPK (classic, when a fallback is set) | stored .LPK { RUN.EXE, payload.lip, manifest.json } | LISETUP2 trailer
+//! SETUP.EXE (stamped stub) | SETUP.LPK (classic, when a fallback is set) | .LPK { RUN.EXE, payload.lip, manifest.json } | LISETUP2 trailer
 //! ```
 //!
 //! The layout and the trailer are `li_retro::chooser`'s, read by the stub (`win32/setup/src/chooser.rs`)
 //! at run time (D232). The classic pack is the fallback target's own `SETUP.LPK`, and the modern pack
-//! holds the web runner with the payload beside it, so the project's files are carried twice (D240).
+//! holds the web runner with the payload beside it (stored, since the payload is compressed already), or
+//! the WinUI 3 shell's folder with its subfolders (deflated, `crate::winui`), so the project's files are
+//! carried twice (D240).
 //! The stub is stamped with the product's icons, Version tab and a manifest whose execution level
 //! follows the modern target's scope (D233), and the x64 runner itself is not stamped (D234).
 
@@ -37,12 +39,54 @@ pub struct Parts<'a> {
 	pub classic: Option<&'a [u8]>,
 	/// The program to start, as its file name and bytes.
 	pub run: (&'a str, &'a [u8]),
-	/// The other files the program reads, by name.
+	/// The other files the program reads, by name; a `/` in a name is a folder.
 	pub files: Vec<(&'a str, &'a [u8])>,
 	pub runtime: Runtime,
+	/// Whether the pack deflates its chunks. The web runner's files are compressed already; the
+	/// WinUI 3 shell's folder is not.
+	pub deflate: bool,
 }
 
-/// The stored pack of the modern program's files: `RUN.EXE` (named by its long name) first.
+/// The pack's short path for a long one: each folder is `D0001`, `D0002`…, and a file is `FILE0000.EXT`, so every
+/// part is a legal 8.3 name whatever the long name is.
+fn short_path(
+	long: &str,
+	index: usize,
+	folders: &mut std::collections::BTreeMap<String, String>,
+) -> String {
+	let (dir, file) = long.rsplit_once('/').unwrap_or(("", long));
+	let ext: String = file
+		.rsplit_once('.')
+		.map_or("", |(_, e)| e)
+		.chars()
+		.filter(char::is_ascii_alphanumeric)
+		.take(3)
+		.collect::<String>()
+		.to_ascii_uppercase();
+	let leaf = if ext.is_empty() {
+		format!("FILE{index:04}")
+	} else {
+		format!("FILE{index:04}.{ext}")
+	};
+	let mut short = String::new();
+	let mut so_far = String::new();
+	for part in dir.split('/').filter(|p| !p.is_empty()) {
+		if !so_far.is_empty() {
+			so_far.push('/');
+		}
+		so_far.push_str(part);
+		let next = folders.len() + 1;
+		let name = folders
+			.entry(so_far.clone())
+			.or_insert_with(|| format!("D{next:04}"))
+			.clone();
+		short.push_str(&name);
+		short.push('/');
+	}
+	short + &leaf
+}
+
+/// The pack of the modern program's files: `RUN.EXE` (named by its long name) first.
 fn modern_pack(parts: &Parts) -> Result<Vec<u8>, String> {
 	use li_lpk::writer::{FileSpec, Options, pack};
 	let mut specs = Vec::new();
@@ -52,22 +96,20 @@ fn modern_pack(parts: &Parts) -> Result<Vec<u8>, String> {
 	);
 	run.long_name = parts.run.0.to_owned();
 	specs.push(run);
+	let mut folders = std::collections::BTreeMap::new();
 	for (i, (name, bytes)) in parts.files.iter().enumerate() {
-		let ext = name.rsplit_once('.').map_or("", |(_, e)| e);
-		let mut f = FileSpec::new(
-			format!(
-				"FILE{i:04}.{}",
-				ext.chars().take(3).collect::<String>().to_ascii_uppercase()
-			),
-			bytes.to_vec(),
-		);
+		let mut f = FileSpec::new(short_path(name, i, &mut folders), bytes.to_vec());
 		f.long_name = (*name).to_owned();
 		specs.push(f);
 	}
-	// Level 0 stores every chunk: the payload is compressed already, and the stub copies it back out.
-	let opts = Options {
-		level: 0,
-		..Options::default()
+	// Level 0 stores every chunk: a payload is compressed already, and the stub copies it back out.
+	let opts = if parts.deflate {
+		Options::default()
+	} else {
+		Options {
+			level: 0,
+			..Options::default()
+		}
 	};
 	let packed = pack(&specs, &opts).map_err(|e| e.to_string())?;
 	match packed.volumes.as_slice() {
@@ -116,6 +158,18 @@ pub fn execution_level(scope: Scope) -> ExecutionLevel {
 	}
 }
 
+/// The program a composite starts, as a build hands it over.
+pub struct Modern<'a> {
+	/// The program to start, as its file name and bytes.
+	pub run: (&'a str, &'a [u8]),
+	/// The files it reads, by name.
+	pub files: Vec<(&'a str, &'a [u8])>,
+	pub runtime: Runtime,
+	pub deflate: bool,
+	/// What the note calls it: "the web runner and the payload".
+	pub label: &'a str,
+}
+
 /// Writes `<slug>-<version>-setup.exe` into the build's output folder from the runner, the payload and the manifest the
 /// `web` bundle was made from.
 pub fn build(
@@ -123,6 +177,26 @@ pub fn build(
 	runner: &Path,
 	lip: &[u8],
 	manifest: &[u8],
+	progress: &dyn Progress,
+	cancel: &Cancel,
+) -> Result<Vec<BuiltArtefact>, BuildError> {
+	let runner_bytes = std::fs::read(runner).map_err(|e| PackageError::io(runner, e))?;
+	let runner_name = crate::web::runner_name(&req.target.id);
+	let modern = Modern {
+		run: (runner_name, &runner_bytes),
+		files: vec![("payload.lip", lip), ("manifest.json", manifest)],
+		runtime: Runtime::Web,
+		deflate: false,
+		label: "the web runner and the payload",
+	};
+	build_with(req, &modern, progress, cancel)
+}
+
+/// Writes the composite for any modern program: the first stage, the classic fallback if the target has one, and
+/// `modern`.
+pub fn build_with(
+	req: &BuildRequest,
+	modern: &Modern,
 	progress: &dyn Progress,
 	cancel: &Cancel,
 ) -> Result<Vec<BuiltArtefact>, BuildError> {
@@ -201,14 +275,13 @@ pub fn build(
 
 	cancel.check()?;
 	progress.phase(Phase::Write, "setup.exe");
-	let runner_bytes = std::fs::read(runner).map_err(|e| PackageError::io(runner, e))?;
-	let runner_name = crate::web::runner_name(&req.target.id);
 	let parts = Parts {
 		stub: &stub,
 		classic: classic.as_deref(),
-		run: (runner_name, &runner_bytes),
-		files: vec![("payload.lip", lip), ("manifest.json", manifest)],
-		runtime: Runtime::Web,
+		run: modern.run,
+		files: modern.files.clone(),
+		runtime: modern.runtime,
+		deflate: modern.deflate,
 	};
 	let file = compose(&parts).map_err(other)?;
 	let out = req
@@ -220,12 +293,13 @@ pub fn build(
 		kind: "setup-exe".to_owned(),
 		path: Some(out),
 		note: Some(format!(
-			"one file: the Win32 first stage ({} bytes), {}the web runner and the payload; {} bytes",
+			"one file: the Win32 first stage ({} bytes), {}{}; {} bytes",
 			stub.len(),
 			classic.as_ref().map_or_else(
 				|| "no classic fallback, ".to_owned(),
 				|c| format!("the classic setup ({} bytes), ", c.len())
 			),
+			modern.label,
 			file.len()
 		)),
 	}];
@@ -250,6 +324,7 @@ mod tests {
 			run: ("liminal-runner.exe", b"MZ-runner"),
 			files: vec![("payload.lip", b"payload"), ("manifest.json", b"{}")],
 			runtime: Runtime::Web,
+			deflate: false,
 		}
 	}
 
@@ -289,6 +364,58 @@ mod tests {
 		);
 		assert_eq!(std::fs::read(out.join("payload.lip")).unwrap(), b"payload");
 		assert_eq!(std::fs::read(out.join("manifest.json")).unwrap(), b"{}");
+	}
+
+	#[test]
+	fn a_folder_tree_is_packed_with_legal_short_names_and_unpacks_to_its_long_ones() {
+		let dir = tempfile::tempdir().unwrap();
+		let exe = dir.path().join("setup.exe");
+		let big = vec![42u8; 100_000];
+		let p = Parts {
+			files: vec![
+				("Microsoft.UI.Xaml/Assets/NoiseAsset256x256.png", &big[..]),
+				("Microsoft.UI.Xaml/Themes/generic.xbf", b"xbf"),
+				("li_setup.dll", b"dll"),
+				("payload.lip", b"lip"),
+			],
+			deflate: true,
+			runtime: Runtime::WinUi,
+			..parts(None)
+		};
+		let file = compose(&p).unwrap();
+		std::fs::write(&exe, &file).unwrap();
+		let t = Trailer::parse(&file[file.len() - TRAILER_LEN..], file.len() as u64).unwrap();
+		assert_eq!(t.runtime, Runtime::WinUi);
+		let m = t.modern.unwrap();
+		// Deflated: 100 KB of one byte is a few hundred.
+		assert!(m.len < 2_000, "{} bytes", m.len);
+		let out = dir.path().join("out");
+		let mut src = FileRange::open(&exe, m.offset, m.len).unwrap();
+		unpack_from(&mut src, Some(&out), false).unwrap();
+		assert_eq!(
+			std::fs::read(out.join("Microsoft.UI.Xaml/Assets/NoiseAsset256x256.png")).unwrap(),
+			big
+		);
+		assert_eq!(
+			std::fs::read(out.join("Microsoft.UI.Xaml/Themes/generic.xbf")).unwrap(),
+			b"xbf"
+		);
+		assert_eq!(std::fs::read(out.join("li_setup.dll")).unwrap(), b"dll");
+	}
+
+	#[test]
+	fn short_paths_are_8_3_per_part_and_a_folder_keeps_one_name() {
+		let mut folders = std::collections::BTreeMap::new();
+		assert_eq!(short_path("payload.lip", 0, &mut folders), "FILE0000.LIP");
+		assert_eq!(
+			short_path("a.b/c d/x.json", 1, &mut folders),
+			"D0001/D0002/FILE0001.JSO"
+		);
+		assert_eq!(short_path("a.b/y", 2, &mut folders), "D0001/FILE0002");
+		assert_eq!(
+			short_path("a.b/c d/z.q-x", 3, &mut folders),
+			"D0001/D0002/FILE0003.QX"
+		);
 	}
 
 	#[test]
