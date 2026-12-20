@@ -1,0 +1,3 @@
+
+# The C# format check wants LF whatever the runner's autocrlf says.
+winui/** text eol=lf
