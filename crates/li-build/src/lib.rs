@@ -13,6 +13,7 @@
 //!   location ([`DiagnosticAt`]).
 //! - [`dos`], [`web`]: the retro and web outputs.
 //! - [`runtimes`]: finding a runtime's `SETUP.EXE`.
+//! - [`runtime`]: the runtime options a target can choose, their facts and the per-Windows matrix.
 //! - [`catalogue`]: the target ids and outputs as data.
 //! - [`jobs`]: [`JobTable`], a worker thread per job with progress and cancel.
 //!
@@ -29,6 +30,7 @@ pub mod proc;
 pub mod progress;
 pub mod project;
 pub mod report;
+pub mod runtime;
 pub mod runtimes;
 pub mod web;
 

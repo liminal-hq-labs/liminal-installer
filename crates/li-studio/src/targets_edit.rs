@@ -92,6 +92,9 @@ fn model_of(data: &TargetData) -> Target {
 		renderer: data.renderer.clone(),
 		theme: data.theme.clone().filter(|t| !t.is_empty()),
 		outputs: data.outputs.clone(),
+		win32: None,
+		window: None,
+		fallback: None,
 	}
 }
 
@@ -435,6 +438,9 @@ impl Studio {
 					renderer,
 					theme: None,
 					outputs: Vec::new(),
+					win32: None,
+					window: None,
+					fallback: None,
 				}
 			}
 		};

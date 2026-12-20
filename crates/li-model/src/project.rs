@@ -150,9 +150,32 @@ pub struct Target {
 	pub theme: Option<String>,
 	#[serde(default)]
 	pub outputs: Vec<String>,
+	/// `[target.win32]`: the Win32 setup program's look. Absent means the classic look.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub win32: Option<crate::runtime::Win32Options>,
+	/// `[target.window]`: the window of a `web` or `winui3` target. Absent means the defaults.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub window: Option<crate::runtime::WindowOptions>,
+	/// Another target of the same project, as `os-arch:renderer`, that runs where this one
+	/// cannot. Its reach goes lower.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub fallback: Option<String>,
 }
 
 impl Target {
+	/// A target with no runtime settings.
+	pub fn new(id: impl Into<String>, renderer: impl Into<String>) -> Self {
+		Target {
+			id: id.into(),
+			renderer: renderer.into(),
+			theme: None,
+			outputs: Vec::new(),
+			win32: None,
+			window: None,
+			fallback: None,
+		}
+	}
+
 	/// The `os-arch:renderer` form used in receipts.
 	pub fn full_id(&self) -> String {
 		format!("{}:{}", self.id, self.renderer)

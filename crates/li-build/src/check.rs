@@ -11,8 +11,10 @@ use crate::diag::{Diagnostic, DiagnosticAt, Report, Severity};
 use crate::project::{Project, ThemeData};
 
 mod product;
+mod runtime;
 
 pub use product::{ICON_MAX_BYTES, IconImage, read_ico_directory};
+pub use runtime::check_runtime;
 
 /// One set of checks over a loaded project. Implementations add their own findings and are run
 /// together by [`check_project`].
@@ -146,6 +148,7 @@ impl ProjectChecker for DefaultChecker {
 		check_flows(project, targets, &mut d);
 		check_themes(project, targets, &mut d);
 		product::check_product(project, targets, &mut d);
+		runtime::check_runtime(project, targets, &mut d);
 		d
 	}
 }

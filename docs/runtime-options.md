@@ -1,0 +1,99 @@
+# Runtime options
+
+A project chooses, per Windows target, how its setup program is built, what it carries and how it looks on new and old Windows. The choice is a **runtime option**: a renderer plus that renderer's look settings (D226). This page is the reference for the model and the rules; `SPEC.md` §3 is the summary and `docs/decisions.md` has the reasons.
+
+## Contents
+
+- [The options](#the-options)
+- [In installer.toml](#in-installertoml)
+- [What an option asks of a machine](#what-an-option-asks-of-a-machine)
+- [What runs where](#what-runs-where)
+- [Checks](#checks)
+- [Where the rules live](#where-the-rules-live)
+
+## The options
+
+| Option id | Plain name | Renderer | Target ids | Status |
+|---|---|---|---|---|
+| `dos-text` | DOS text mode | `tui-retro` | `dos-x86` | Ready |
+| `win16` | Windows 3.1 | `win16` | `win16-x86` | Ready |
+| `win32-classic` | Classic Windows | `win32-classic`, `look = "classic"` | `windows-x86`, `windows-x86_64` | Ready |
+| `win32-modern` | Windows, modern look | `win32-classic`, `look = "auto"` or `"modern"` | `windows-x86`, `windows-x86_64` | Ready |
+| `web-native` | Web window, native fit | `web` | `windows-x86_64` | Ready |
+| `winui3` | WinUI 3 | `winui3` | `windows-x86_64` | Experimental |
+| `lintel` | Lintel canvas | `canvas` | `windows-x86_64`, `linux-x86_64` | Placeholder |
+
+`win32-classic` keeps its renderer id although it can now look modern: renaming it would break projects, receipts and goldens (D227). A target with the `tui` renderer, or on another operating system, has no option.
+
+## In installer.toml
+
+```toml
+[[target]]
+id       = "windows-x86_64"
+renderer = "web"
+theme    = "quill-modern"
+outputs  = ["setup-exe"]
+fallback = "windows-x86:win32-classic"
+
+[target.win32]             # win32-classic only
+look   = "auto"            # auto | classic | modern
+accent = "system"          # system | theme
+
+[target.window]            # web and winui3 only
+titlebar             = "native"    # native | custom
+backdrop             = "mica"      # mica | acrylic | none
+solid_when_unfocused = true
+accent               = "system"    # system | theme
+webview2             = "fallback"  # web only: fallback | bootstrap | require
+```
+
+Every key is optional, and a table that is missing stays missing when the file is written, so a project that has none of them builds exactly as it did before. The defaults are the ones shown first or written here: `look = "classic"` (a target with no `[target.win32]` is classic), `accent = "system"`, `titlebar = "native"`, `backdrop = "mica"`, `solid_when_unfocused = true`. `webview2` is `fallback` when the target names a `fallback` and `bootstrap` when it does not. An unknown key or word is a parse error.
+
+- **`look`.** `classic` is the Windows 95 look on every Windows. `modern` turns on themed controls, the system font, per-monitor DPI and the title bar and corner settings wherever the running Windows has them. `auto` is `modern` from Windows 10 and `classic` below it, decided at run time.
+- **`accent`.** For `win32-classic`, the banner colour when the theme has no side picture. For `web` and `winui3`, the window's accent.
+- **`backdrop`.** Mica falls back to none where Windows has no effect to give; Acrylic maps to Windows' desktop acrylic on `winui3`.
+- **`webview2`.** What the installer's own window does when Microsoft Edge WebView2 is missing, which is not the product's `prereq.webview2`: `fallback` runs the `fallback` target, `bootstrap` runs Microsoft's download bootstrapper first, `require` shows a plain message.
+- **`fallback`.** Another target of the same project and operating system family, as `os-arch:renderer`, whose reach goes lower. It is the cross-runtime version of `look = "auto"`.
+- The theme owns what pages look like and the web window's size. The target owns what ships and how the window behaves.
+
+## What an option asks of a machine
+
+`runtime_options()` in `li-build` returns, for each option, its size, what it needs, the Windows it reaches and what happens below that. A size is `measured` when a build found the runtime file, `estimate` when it is a spike's number, and `unknown` when nobody has measured it; nothing is `measured` yet (D239).
+
+| Option | Setup size (estimate) | Needs | Reaches | Below its reach |
+|---|---|---|---|---|
+| Classic Windows | 218 KB stamped, 82 KB deflated, plus `SETUP.LPK` | Nothing | Windows 95 and later | Not applicable |
+| Windows, modern look | 221 KB stamped | Nothing | Windows 95 and later | Windows 95 to 2000 keep the classic look |
+| Web window, native fit | 14.1 MB runner | Microsoft Edge WebView2 | Windows 10 1809 and later, 64-bit | The fallback target, or a message |
+| WinUI 3 | 68 MB in 240 files, 26 MB zipped | Nothing; it carries its own runtime | Windows 10 1809 and later, 64-bit | The fallback target, or a message |
+| Lintel canvas | Unknown | Unknown | Unknown | Unknown |
+
+DOS and Windows 3.1 have no estimate: the runtime file the build finds is measured at build time.
+
+## What runs where
+
+`runtime_matrix(project, target)` gives one row for each kind of Windows: Windows 95 to Me, NT 4 and 2000, XP, Vista to 8.1, Windows 10 before 1809, Windows 10 1809 and later, Windows 11, 32-bit Windows 10 and 11, and ARM64 Windows 11. A row says what the person sees (`classic-look`, `themed-controls-classic-layout`, `modern-look`, `web-window`, `winui-window`, `runs-fallback`, `message` or `not-built`), which target runs it, and how sure that is: `verified` (run on that Windows), `by-reading` (worked out from the code and documentation) or `not-verified`. Rows nobody has run are shown, not hidden. A DOS, Windows 3.1 or non-Windows target has no rows.
+
+With `look = "auto"`, Windows 95 to 2000 keep the classic look, XP to 8.1 get themed controls with the classic layout and font, and Windows 10 and later get the modern look. With `modern`, everything from XP up is modern and Windows 95 to 2000, which have no themes, stay classic. A `web` or `winui3` target runs its `fallback` on every Windows below its reach, or shows a message when it has none.
+
+## Checks
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `fallback-missing` | Error | `fallback` names a target the project does not declare |
+| `fallback-cycle` | Error | Following `fallback` leads back to the target |
+| `fallback-family` | Error | The fallback is another operating system family |
+| `fallback-not-lower` | Error | The fallback does not reach any lower than the target |
+| `fallback-placeholder` | Error | The fallback's runtime is not built yet |
+| `window-field-unused` | Warning | A `[target.win32]` or `[target.window]` table, or a `winui3` key, that the renderer does not read |
+| `webview2-no-fallback` | Warning | `webview2 = "fallback"` with no `fallback` named |
+| `runtime-not-built` | Error | A `winui3` target; the build refuses it until its setup program is built |
+| `runtime-placeholder` | Error | A `canvas` target, when `REFUSE_PLACEHOLDER_RUNTIME` is on; off today because the examples and the `tauri-app` template build `canvas` targets (D238) |
+| `runtime-outweighs-product` | Warning | A `winui3` target whose files total under 50 MB |
+
+## Where the rules live
+
+- `crates/li-model/src/runtime.rs`: the types and their defaults.
+- `crates/li-build/src/runtime.rs`: `runtime_options()`, `runtime_matrix()`, `option_id_for()` and the constants that switch the placeholder and the not-built refusals.
+- `crates/li-build/src/check/runtime.rs`: the checks.
+- `packages/protocol`: the generated TypeScript of the wire types, never edited by hand.

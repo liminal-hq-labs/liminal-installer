@@ -17,6 +17,10 @@ id       = "windows-x86"
 renderer = "win32-classic"
 outputs  = ["zip"]
 
+# template: when targets has "windows-x86"
+[target.win32]
+look = "auto"
+
 # template: when targets has "win16-x86"
 [[target]]
 id       = "win16-x86"

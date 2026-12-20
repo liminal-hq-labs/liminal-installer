@@ -12,6 +12,7 @@ pub mod node_schema;
 pub mod plan;
 pub mod project;
 pub mod receipt;
+pub mod runtime;
 pub mod tauri;
 pub mod theme;
 
@@ -24,6 +25,7 @@ pub use project::{
 	UninstallSection,
 };
 pub use receipt::Receipt;
+pub use runtime::{Accent, Backdrop, Look, Titlebar, Webview2Policy, Win32Options, WindowOptions};
 pub use tauri::{
 	External, InstallMode, TauriSection, TauriSnapshot, UpdateMode, Updates, Webview2Mode,
 	Webview2Setting,

@@ -25,7 +25,7 @@ looks=(
 	"neutral|neutral|Neutral|A plain look that works with every renderer"
 	"classic-wizard|windows-wizard|Classic wizard|Grey dialogs and a picture down the left side, for Windows 3.1 and Windows 95 and later"
 	"dos-blue|dos|DOS blue|Text mode on a blue backdrop, for DOS"
-	"modern|game|Modern|A Fluent window, light and dark, for the web and canvas renderers"
+	"modern|game|Modern|A Fluent window, light and dark, for the web, canvas and WinUI 3 renderers"
 )
 
 status=0

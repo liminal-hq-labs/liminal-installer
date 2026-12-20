@@ -3,5 +3,5 @@
 [theme]
 id        = "modern"
 name      = "Modern"
-renderers = ["web", "canvas"]
+renderers = ["web", "canvas", "winui3"]
 fallback  = "plain"

@@ -171,6 +171,9 @@ fn the_catalogue_and_the_build_agree_on_every_name() {
 				renderer: renderer.clone(),
 				theme: None,
 				outputs: vec![],
+				win32: None,
+				window: None,
+				fallback: None,
 			};
 			let names: Vec<String> = outputs_for(&target).into_iter().map(|o| o.name).collect();
 			if !matches!(renderer.as_str(), "canvas" | "tui") || kind.family == "dos" {

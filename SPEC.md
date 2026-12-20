@@ -84,7 +84,29 @@ channel  = "stable"
 check_interval_hours = 24
 ```
 
-A `[[target]]` is one `os-arch` id drawn by one renderer; the same id may appear once per renderer, and `os-arch:renderer` names one of them. Its `renderer` is one of `tui-retro`, `tui`, `win16`, `win32-classic`, `canvas` and `web`; its `theme` (the project default when left out) must be a theme of the project; its `outputs` name only what a build of that renderer writes. `liminst check` and `build` read the ids, the renderers each suits and the outputs from one table in `li-build` (`target_catalogue`, `outputs_for`), which the Studio shows, so an editor never offers what a build refuses. A target does not list its components: a component lists its targets (§4). The first target is the one the dry run and the preview start with. The Studio edits targets as text (§13): adding, changing, moving, renaming and removing one is a format-keeping edit and one undo entry, and the components a target gets are written to the components' `targets` lists.
+A `[[target]]` is one `os-arch` id drawn by one renderer; the same id may appear once per renderer, and `os-arch:renderer` names one of them. Its `renderer` is one of `tui-retro`, `tui`, `win16`, `win32-classic`, `canvas`, `web` and `winui3`; its `theme` (the project default when left out) must be a theme of the project; its `outputs` name only what a build of that renderer writes. `liminst check` and `build` read the ids, the renderers each suits and the outputs from one table in `li-build` (`target_catalogue`, `outputs_for`), which the Studio shows, so an editor never offers what a build refuses. A target does not list its components: a component lists its targets (§4). The first target is the one the dry run and the preview start with. The Studio edits targets as text (§13): adding, changing, moving, renaming and removing one is a format-keeping edit and one undo entry, and the components a target gets are written to the components' `targets` lists.
+
+A target also chooses a **runtime option** (D226): a renderer plus its look settings, which decide how its setup program is built, what it carries and how it looks on new and old Windows. The options are `dos-text` (`tui-retro`), `win16`, `win32-classic` and `win32-modern` (both the `win32-classic` renderer, told apart by `look`), `web-native` (`web`), `winui3` (experimental) and `lintel` (`canvas`, a placeholder). `li-build`'s `runtime_options()` is the one table of each option's size (measured when a build found the runtime file, otherwise a labelled estimate or unknown, D239), what it needs, the Windows it reaches and what happens below that, and `runtime_matrix()` says what a person sees on each kind of Windows for one target; `check`, `build`, the Studio and the MCP tools read them, and a screen words their codes and holds no rule. Three optional pieces of a `[[target]]` carry the choice, and a project that has none of them builds exactly as before:
+
+```toml
+[[target]]
+id       = "windows-x86_64"
+renderer = "web"
+fallback = "windows-x86:win32-classic"   # another target of the same OS family whose reach goes lower
+
+[target.win32]             # win32-classic only
+look   = "auto"            # auto | classic | modern; missing means classic (D227)
+accent = "system"          # system | theme: the banner colour when the theme has no side picture
+
+[target.window]            # web and winui3 (D230)
+titlebar             = "native"    # native | custom
+backdrop             = "mica"      # mica | acrylic | none; Mica falls back to none where Windows has no effect
+solid_when_unfocused = true
+accent               = "system"    # system | theme
+webview2             = "fallback"  # web only: fallback | bootstrap | require
+```
+
+`look = "classic"` is today's Windows 95 look on every Windows; `modern` turns on themed controls, the system font, per-monitor DPI and the title bar and corner settings wherever the running Windows has them; `auto` is `modern` from Windows 10 and `classic` below it. `win32-classic` keeps its id and the Studio calls the choices "Classic Windows" and "Windows, modern look". `[target.window]` keys and their defaults are the table above; `webview2` defaults to `fallback` when the target names a `fallback` and `bootstrap` when it does not. The theme owns what pages look like and the size of the web window; the target owns what ships and how the window behaves. `liminst check` reports `fallback-missing`, `fallback-cycle`, `fallback-family`, `fallback-not-lower` and `fallback-placeholder` (errors), `window-field-unused` and `webview2-no-fallback` (warnings), `runtime-outweighs-product` (a warning when a `winui3` target's files total under 50 MB) and `runtime-not-built` (an error: a build refuses a `winui3` target until its setup program is built); `runtime-placeholder` refuses the `canvas` runtime too, and is off so that the examples and the `tauri-app` template keep building (D238). The options, their sizes and the checks are written up in [docs/runtime-options.md](docs/runtime-options.md).
 
 ```toml
 capabilities = ["run"]     # optional: what the project may do beyond copying and registering (before [product])
@@ -205,6 +227,8 @@ side_image = "side.bmp"     # a picture for the left of the wizard, below the th
 ```
 
 `side_image` is an uncompressed, bottom-up Windows bitmap of 8 or 24 bits, at most 320 by 600 pixels and 256 KiB. `liminst build` for a `win32-classic` target checks it and carries it in `SETUP.LPK`; `check` reports `bad-side-image` for a missing or unusable file. The wizard is as tall as the picture (plus the button row) and as wide as the picture plus a 336-pixel page, so a 164 by 328 picture gives a 500 by 380 window, and the picture's own pixels are what the person sees (the product's name is part of the art; the step, `Step N of M`, is drawn over its foot in white, so the foot must stay dark). A page fuller than the window shortens its licence box, which scrolls, and is then laid out again with closer rows, before the window grows; it grows at most once and then keeps that size, and Back, Next and Cancel keep their own places on every page. A theme with no `[win32]` section keeps the teal banner, the 520-pixel window and the page area of 450 pixels (340 on a screen under 600 pixels high). Other renderers ignore the key.
+
+A theme's `renderers` may name `winui3` beside `web` and `canvas`: the bundled `modern` theme template does, so a target that chooses the WinUI 3 option can use it. Which runtime option draws a theme's pages is the target's choice (§3), not the theme's; the theme owns the pages, the side picture and the web window's size, and the target owns the look switch, the window settings and the fallback.
 
 A theme may also carry a **stage**, `themes/<name>/layouts/stage.layout.json`: the screen around every page, with a `slot` node where the page's own layout is drawn. The stage holds what every page of the theme shares (the `backdrop` and its wordmark, the status meters, the taskbar label) and a page's layout is only its `dialog` or `window`. A screen is composed when a step is shown: the stage of the target's theme (or of the nearest theme on its `fallback` chain) with the page in its slot, or appended to the stage's root when it has no slot. A page whose root is a `backdrop` draws itself and the stage does not apply to it, which is how one page gets its own copy of the stage. A stage node with `show_on` or `hide_on`, each a list of step ids or step types (`page`, `action`, `branch`, `commit`, `finish`), is drawn only on the steps it names, or on every step but those. Every renderer, `liminst preview` and the Studio see the composed screen.
 

@@ -328,6 +328,23 @@ fn the_windows_wizard_carries_its_side_picture() {
 }
 
 #[test]
+fn the_windows_wizard_asks_for_the_automatic_look() {
+	let catalog = catalog();
+	let template = catalog.get(Kind::Project, "windows-wizard").unwrap();
+	let dir = tempfile::tempdir().unwrap();
+	make(template, &[], dir.path());
+	let project = project::load(dir.path()).unwrap();
+	let target = project.target("windows-x86").unwrap();
+	assert_eq!(target.win32.map(|w| w.look), Some(li_model::Look::Auto));
+	// The neutral scaffold writes no runtime table at all.
+	let neutral = catalog.get(Kind::Project, "neutral").unwrap();
+	let dir = tempfile::tempdir().unwrap();
+	make(neutral, &[], dir.path());
+	let text = std::fs::read_to_string(dir.path().join("installer/installer.toml")).unwrap();
+	assert!(!text.contains("[target.win") && !text.contains("fallback"));
+}
+
+#[test]
 fn the_game_asks_about_sound_only_on_the_old_runtimes() {
 	let catalog = catalog();
 	let template = catalog.get(Kind::Project, "game").unwrap();
