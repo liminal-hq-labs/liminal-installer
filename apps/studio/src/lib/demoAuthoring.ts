@@ -17,6 +17,7 @@ import type {
 	FileRuleData,
 	JobProgress,
 	LandingRow,
+	FieldCheck,
 	OutputSpec,
 	PickKind,
 	Placeholder,
@@ -36,6 +37,7 @@ import type {
 	TargetInfo,
 	TargetKind,
 	TargetLanding,
+	TargetRuntime,
 	TargetView,
 	UnstagedRow,
 	UnstageResult,
@@ -774,6 +776,36 @@ export function demoAuthoring(options: DemoAuthoringOptions): DemoAuthoring {
 			throw invalid('the demo edits components only');
 		},
 		setTargetComponents: async () => {
+			throw invalid('the demo edits components only');
+		},
+		listRuntimeOptions: async () => [],
+		getTargetRuntime: async (target): Promise<TargetRuntime> => {
+			const info = targetOf(target);
+			return {
+				target: info.full_id,
+				option: null,
+				renderer: info.renderer,
+				theme: info.theme ?? null,
+				fields: [],
+				fallback: null,
+				choices: [],
+				matrix: [],
+				fallback_candidates: [],
+				can_add_classic_fallback: false,
+				problems: [],
+			};
+		},
+		setTargetRuntime: async () => {
+			throw invalid('the demo edits components only');
+		},
+		setTargetRuntimeField: async () => {
+			throw invalid('the demo edits components only');
+		},
+		checkRuntimeField: async (): Promise<FieldCheck> => ({ ok: true, refusal: null, warnings: [] }),
+		setTargetFallback: async () => {
+			throw invalid('the demo edits components only');
+		},
+		addClassicFallback: async () => {
 			throw invalid('the demo edits components only');
 		},
 		matchSources: async (from, target) => matchesOf(from, targetOf(target)),

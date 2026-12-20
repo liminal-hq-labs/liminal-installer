@@ -229,6 +229,11 @@ export type { TargetKind } from '@liminal-hq/installer-protocol/generated/Target
 export type { TargetLanding } from '@liminal-hq/installer-protocol/generated/TargetLanding';
 export type { TargetPatch } from '@liminal-hq/installer-protocol/generated/TargetPatch';
 export type { TargetView } from '@liminal-hq/installer-protocol/generated/TargetView';
+export type { FieldCheck } from '@liminal-hq/installer-protocol/generated/FieldCheck';
+export type { FieldValue } from '@liminal-hq/installer-protocol/generated/FieldValue';
+export type { RuntimeChoice } from '@liminal-hq/installer-protocol/generated/RuntimeChoice';
+export type { RuntimeRefusal } from '@liminal-hq/installer-protocol/generated/RuntimeRefusal';
+export type { TargetRuntime } from '@liminal-hq/installer-protocol/generated/TargetRuntime';
 export type { ToolNeed } from '@liminal-hq/installer-protocol/generated/ToolNeed';
 export type { UnstageResult } from '@liminal-hq/installer-protocol/generated/UnstageResult';
 export type { UnstagedRow } from '@liminal-hq/installer-protocol/generated/UnstagedRow';

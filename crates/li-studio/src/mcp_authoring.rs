@@ -44,6 +44,13 @@ pub fn tools() -> Vec<Value> {
 		json!({"name": "rename_target", "description": "Rename a target's `os-arch` id, and the components' `targets` lists and the media that name it, as one undoable change. Conditions that name it are listed and not rewritten.", "inputSchema": schema(json!({"target": target, "new_id": id, "label": label}), &["target", "new_id"])}),
 		json!({"name": "remove_target", "description": "Remove a target, and its name from the components' lists and the media that carry it, as one undoable change. A component that named only this target keeps naming it, and the report says so.", "inputSchema": schema(json!({"target": target, "label": label}), &["target"])}),
 		json!({"name": "set_target_components", "description": "Choose which components a target gets by writing their `targets` lists: leaving out a component that applied to every target names the other targets, and naming every target gives it an empty list again. One undoable change; a component that would apply to no target is refused.", "inputSchema": schema(json!({"target": target, "components": {"type": "array", "items": {"type": "string"}}, "label": label}), &["target", "components"])}),
+		json!({"name": "list_runtime_options", "description": "The runtime options a target may choose (`dos-text`, `win16`, `win32-classic`, `win32-modern`, `web-native`, `winui3`, `lintel`): each one's status, measured or estimated size (with its source), what it needs, the Windows it reaches, what happens below that, the settings it reads, whether it is the target's choice and why choosing it is refused now.", "inputSchema": schema(json!({"target": target}), &["target"])}),
+		json!({"name": "get_target_runtime", "description": "A target's runtime choice in one answer: the chosen option, its settings as they are in force and whether each is written, the fallback, every option (as `list_runtime_options`), what each kind of Windows shows and which target runs it, the targets a fallback may name, whether a classic fallback can be added, and the runtime checks that point at it (the codes `liminst check` gives).", "inputSchema": schema(json!({"target": target}), &["target"])}),
+		json!({"name": "set_target_runtime", "description": "Choose a runtime option for a target by writing its renderer and look into `installer.toml`, keeping comments. When the renderer changes, `theme` names a theme that lists it and `outputs` the outputs it builds; refused with a code when the option is unknown, a placeholder, not for the target's id, the theme cannot draw it, an output is not built, or another target names this one as its fallback. One undoable change.", "inputSchema": schema(json!({"target": target, "option": id, "theme": id, "outputs": {"type": "array", "items": {"type": "string"}}, "label": label}), &["target", "option"])}),
+		json!({"name": "set_target_runtime_field", "description": "Write one setting of the target's chosen option (`win32.look`, `win32.accent`, `window.titlebar`, `window.backdrop`, `window.solid_when_unfocused`, `window.accent`, `window.webview2`); an empty value takes the key out. A format-keeping edit; one undoable change.", "inputSchema": schema(json!({"target": target, "key": id, "value": {"type": "string"}, "label": label}), &["target", "key", "value"])}),
+		json!({"name": "check_runtime_field", "description": "Whether a value suits a setting of the target's chosen option, without writing it: `ok`, the refusal (`code`, `message`) when not, and the warnings `liminst check` would give.", "inputSchema": schema(json!({"target": target, "key": id, "value": {"type": "string"}}), &["target", "key", "value"])}),
+		json!({"name": "set_target_fallback", "description": "Name the target's fallback as `os-arch:renderer` (the target a setup runs where this one cannot), or take it out with an empty `fallback`. Refused with the `fallback-*` code of `liminst check`. One undoable change.", "inputSchema": schema(json!({"target": target, "fallback": id, "label": label}), &["target"])}),
+		json!({"name": "add_classic_fallback", "description": "Add `windows-x86:win32-classic` with the project's classic theme and a `zip` (unless the project has it) and link it as the target's fallback, as one undoable change.", "inputSchema": schema(json!({"target": target, "label": label}), &["target"])}),
 		json!({"name": "get_product", "description": "The `[product]` fields (name, publisher, description, homepage, support, copyright, licence, licence_id, readme, icon, uninstall_icon), whether each icon is the bundled Liminal one, the checks that name a field, and the targets that build a setup program with an identity. Icon images are left out unless `images` is true.", "inputSchema": schema(json!({"images": {"type": "boolean"}}), &[])}),
 		json!({"name": "set_product_field", "description": "Set one `[product]` text field (`name`, `publisher`, `description`, `homepage`, `support`, `copyright`, `licence`, `licence_id`, `readme`); an empty value takes the key out, except for `name` and `publisher`. A format-keeping edit; one undoable change.", "inputSchema": schema(json!({"field": id, "value": {"type": "string"}, "label": label}), &["field", "value"])}),
 		json!({"name": "set_product_icon", "description": "Choose the setup (`icon`) or uninstall (`uninstall_icon`) icon from an absolute `path` to an `.ico`, copied beside `installer.toml` unless it is already inside the project, or clear the field by leaving `path` out. A file that is not a good icon is accepted and `get_product` shows the checks about it. One undoable change.", "inputSchema": schema(json!({"field": id, "path": {"type": "string"}, "label": label}), &["field"])}),
@@ -238,6 +245,60 @@ pub fn call(studio: &Studio, name: &str, args: &Value) -> Option<Result<Value, S
 					target,
 					&strings(args, "components")?,
 					&label(format!("Agent: choose the components of target `{target}`")),
+					Source::Mcp,
+				)?)
+			}
+			"list_runtime_options" => {
+				to_value(&studio.list_runtime_options(str_arg(args, "target")?)?)
+			}
+			"get_target_runtime" => to_value(&studio.get_target_runtime(str_arg(args, "target")?)?),
+			"set_target_runtime" => {
+				let target = str_arg(args, "target")?;
+				let option = str_arg(args, "option")?;
+				let outputs = match args.get("outputs") {
+					Some(v) if !v.is_null() => Some(strings(args, "outputs")?),
+					_ => None,
+				};
+				to_value(&studio.set_target_runtime(
+					target,
+					option,
+					args.get("theme").and_then(Value::as_str),
+					outputs.as_deref(),
+					&label(format!("Agent: choose `{option}` for target `{target}`")),
+					Source::Mcp,
+				)?)
+			}
+			"set_target_runtime_field" => {
+				let (target, key) = (str_arg(args, "target")?, str_arg(args, "key")?);
+				to_value(&studio.set_target_runtime_field(
+					target,
+					key,
+					str_arg(args, "value")?,
+					&label(format!("Agent: set `{key}` of target `{target}`")),
+					Source::Mcp,
+				)?)
+			}
+			"check_runtime_field" => to_value(&studio.check_runtime_field(
+				str_arg(args, "target")?,
+				str_arg(args, "key")?,
+				str_arg(args, "value")?,
+			)?),
+			"set_target_fallback" => {
+				let target = str_arg(args, "target")?;
+				to_value(&studio.set_target_fallback(
+					target,
+					args.get("fallback").and_then(Value::as_str),
+					&label(format!("Agent: set the fallback of target `{target}`")),
+					Source::Mcp,
+				)?)
+			}
+			"add_classic_fallback" => {
+				let target = str_arg(args, "target")?;
+				to_value(&studio.add_classic_fallback(
+					target,
+					&label(format!(
+						"Agent: add a classic fallback for target `{target}`"
+					)),
 					Source::Mcp,
 				)?)
 			}
