@@ -41,5 +41,8 @@ SPDX-License-Identifier: Apache-2.0 OR MIT
 		<PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="$(WasdkVersion)" />
 		<PackageReference Include="Microsoft.Windows.CsWinRT" Version="2.2.0" />
 		<PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+		<!-- The Native AOT compiler and trimmer, pinned so the lock does not depend on the SDK that made it. -->
+		<PackageReference Include="Microsoft.DotNet.ILCompiler" Version="8.0.34" />
+		<PackageReference Include="Microsoft.NET.ILLink.Tasks" Version="8.0.34" />
 	</ItemGroup>
 </Project>

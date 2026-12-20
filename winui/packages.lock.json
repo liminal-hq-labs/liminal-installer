@@ -4,15 +4,15 @@
     "net8.0-windows10.0.22621": {
       "Microsoft.DotNet.ILCompiler": {
         "type": "Direct",
-        "requested": "[8.0.33, )",
-        "resolved": "8.0.33",
-        "contentHash": "Jw7z+J2FuzfXxC2LkDN9HhkJ7ljy9++aT4CA59kPwkurTF1GDJ0hhcRjA/QagVyQkfe+xh3C/DHKrem1Vzw+hg=="
+        "requested": "[8.0.34, )",
+        "resolved": "8.0.34",
+        "contentHash": "Thsuj6oGDaFJSmPLXtMSDdrYLaaXTGFVMRppVHjw7ZVfq7SHS7FIjL3CmfaAEv5upO1geAZgTqPMTA4GSG2/YQ=="
       },
       "Microsoft.NET.ILLink.Tasks": {
         "type": "Direct",
-        "requested": "[8.0.33, )",
-        "resolved": "8.0.33",
-        "contentHash": "dG9SM/0/zOTIE1UvSrveD1iDyEJjThqPqSnreExgqQWSoGWvze0esDi0faRk3C44IO1kqCeEX6AeCxWmBOppfw=="
+        "requested": "[8.0.34, )",
+        "resolved": "8.0.34",
+        "contentHash": "AoMGwI/388svzARQ2NYC25vFOQGcf13FgQWv61TwPAdPUMOejXpQxBQHrQpXfqM7vqxxj1E3SAkX/OkE2cuChw=="
       },
       "Microsoft.Windows.CsWinRT": {
         "type": "Direct",
@@ -78,11 +78,11 @@
     "net8.0-windows10.0.22621/win-x64": {
       "Microsoft.DotNet.ILCompiler": {
         "type": "Direct",
-        "requested": "[8.0.33, )",
-        "resolved": "8.0.33",
-        "contentHash": "Jw7z+J2FuzfXxC2LkDN9HhkJ7ljy9++aT4CA59kPwkurTF1GDJ0hhcRjA/QagVyQkfe+xh3C/DHKrem1Vzw+hg==",
+        "requested": "[8.0.34, )",
+        "resolved": "8.0.34",
+        "contentHash": "Thsuj6oGDaFJSmPLXtMSDdrYLaaXTGFVMRppVHjw7ZVfq7SHS7FIjL3CmfaAEv5upO1geAZgTqPMTA4GSG2/YQ==",
         "dependencies": {
-          "runtime.win-x64.Microsoft.DotNet.ILCompiler": "8.0.33"
+          "runtime.win-x64.Microsoft.DotNet.ILCompiler": "8.0.34"
         }
       },
       "Microsoft.Web.WebView2": {
@@ -101,8 +101,8 @@
       },
       "runtime.win-x64.Microsoft.DotNet.ILCompiler": {
         "type": "Transitive",
-        "resolved": "8.0.33",
-        "contentHash": "ppYESlmLFadzjLyYLt0+7rgIe7sRZ1qBXJWRBgy3x2qjVUEd5bFfwaosFgaFaI/t3R+TDNFW2iUByiC3Hb2l/Q=="
+        "resolved": "8.0.34",
+        "contentHash": "dWVSjjnX9ZA3gX1dUL9Evp5VO4m35RL6zqtx3BXBg6WD6Ta/0o+4f8LZCxFQuCNX9NUJXhj7qNlYzINLK3RIUA=="
       }
     }
   }
