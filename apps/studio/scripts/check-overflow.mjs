@@ -40,6 +40,7 @@ const SCREENS = [
 	'Tauri',
 	'Media',
 	'Themes',
+	'Runtime',
 	'Components',
 ];
 

@@ -10,6 +10,7 @@ import { useBuild, useProject, useStudio, useTargets } from '../../app/StudioCon
 import { t } from '../../i18n/messages';
 import { targetStatus } from '../../lib/format';
 import { formatBytes } from '../../lib/media';
+import { runtimeName } from '../../lib/runtimeWording';
 import type { BuildStatus, TargetLanding, TargetView } from '../../lib/types';
 import { cx } from '../../ui/cx';
 import text from '../../ui/text.module.css';
@@ -47,6 +48,7 @@ export function TargetsEditor() {
 	const catalogue = useTargets((s) => s.catalogue);
 	const outputs = useTargets((s) => s.outputs);
 	const landing = useTargets((s) => s.landing);
+	const runtimes = useTargets((s) => s.runtimes);
 	const loadError = useTargets((s) => s.error);
 	const recent = useBuild((s) => s.recent);
 	const building = useBuild((s) => s.planning || s.status?.state === 'running');
@@ -144,6 +146,7 @@ export function TargetsEditor() {
 									[
 										'project.col.target',
 										'project.col.renderer',
+										'runtime.col.runtime',
 										'project.col.theme',
 										'project.col.outputs',
 										'project.col.components',
@@ -171,6 +174,7 @@ export function TargetsEditor() {
 									components={summary.components}
 									outputSpecs={outputs[view.full_id] ?? []}
 									landing={landing[view.full_id]}
+									runtime={runtimes[view.full_id]}
 									status={targetStatus(problems, view.full_id)}
 									failure={lastFailure(recent, view.full_id)}
 									choosing={choosing === view.full_id}
@@ -231,6 +235,8 @@ interface RowProps {
 		tools: { name: string; present: boolean }[];
 	}[];
 	landing: TargetLanding | undefined;
+	/** The option the target has chosen; null for a renderer with none, undefined while unread. */
+	runtime: string | null | undefined;
 	status: 'ok' | 'warning' | 'error';
 	failure: ReturnType<typeof lastFailure>;
 	choosing: boolean;
@@ -333,6 +339,24 @@ function TargetRow(p: RowProps) {
 							</option>
 						))}
 					</select>
+				</td>
+				<td>
+					{p.runtime === undefined ? null : (
+						<button
+							type="button"
+							className={ui.linklike}
+							aria-label={t('runtime.link.label', {
+								target: id,
+								name: runtimeName(p.runtime, target.renderer),
+							})}
+							onClick={() => {
+								studio.runtime.show(id);
+								studio.go('runtime');
+							}}
+						>
+							{runtimeName(p.runtime, target.renderer)}
+						</button>
+					)}
 				</td>
 				<td>
 					<select
@@ -468,7 +492,7 @@ function TargetRow(p: RowProps) {
 			</tr>
 			{p.choosing ? (
 				<tr className={styles.listRow} id={`${targetRowId(id)}-components`}>
-					<td colSpan={7}>
+					<td colSpan={8}>
 						<ul
 							className={styles.checklist}
 							aria-label={t('targets.components.list', { target: id })}

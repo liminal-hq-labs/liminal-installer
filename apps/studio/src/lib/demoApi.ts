@@ -3,6 +3,7 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+import { fakeRuntime } from './fakeRuntime';
 import { lex } from '../editor/luaLex';
 import { resolveForRenderer } from './layoutEdit';
 import { composeScreen } from '@liminal-hq/installer-renderer';
@@ -628,6 +629,15 @@ export function demoApi(options: { fresh?: boolean } = {}): Api {
 		// Editing targets is Rust's too: the demo keeps the rows in memory. Components and staging come from the components demo.
 		...noAuthoring,
 		...componentsCalls(),
+		// Choosing a runtime is Rust's too: the demo keeps the choice and its settings in memory, over the same targets.
+		...fakeRuntime({
+			targets,
+			themes: () => themesDemo.infos(),
+			defaultTheme: () => themesDemo.defaultTheme(),
+			outputsFor: (id, renderer) => authoring.outputsFor(id, renderer),
+			addTarget: (target, label) => authoring.addTarget(target, label),
+			updateTarget: (target, patch, label) => authoring.updateTarget(target, patch, label),
+		}),
 		...authoring,
 		...productCalls,
 		// The compiled look and the real render are made by Rust and the real runtimes; the demo has samples.

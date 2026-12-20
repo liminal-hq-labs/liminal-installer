@@ -16,6 +16,7 @@ import type { ScriptState } from '../stores/script';
 import type { Studio } from '../stores/studio';
 import type { TauriState } from '../stores/tauri';
 import type { TargetsState } from '../stores/targets';
+import type { RuntimeState } from '../stores/runtime';
 import type { ThemesState } from '../stores/themes';
 import type { ToastState } from '../stores/toasts';
 
@@ -51,6 +52,10 @@ export function useMedia<T>(select: (state: MediaState) => T): T {
 
 export function useInstallTree<T>(select: (state: InstallTreeState) => T): T {
 	return useStore(useStudio().installTree.store, select);
+}
+
+export function useRuntime<T>(select: (state: RuntimeState) => T): T {
+	return useStore(useStudio().runtime.store, select);
 }
 
 export function useThemes<T>(select: (state: ThemesState) => T): T {

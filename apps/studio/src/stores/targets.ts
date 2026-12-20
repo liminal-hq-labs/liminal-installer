@@ -25,6 +25,8 @@ export interface TargetsState {
 	outputs: Record<string, OutputSpec[]>;
 	/** Where each target's files land in total, by full id; absent when it could not be read. */
 	landing: Record<string, TargetLanding>;
+	/** The runtime option each target has chosen, by full id (null for a renderer with none); absent when it could not be read. */
+	runtimes: Record<string, string | null>;
 	error: string | null;
 }
 
@@ -34,6 +36,7 @@ export const initialTargetsState: TargetsState = {
 	catalogue: [],
 	outputs: {},
 	landing: {},
+	runtimes: {},
 	error: null,
 };
 
@@ -64,18 +67,21 @@ export function createTargets(api: Api): Targets {
 			const [views, catalogue] = await Promise.all([api.getTargets(), api.targetCatalogue()]);
 			const outputs: Record<string, OutputSpec[]> = {};
 			const landing: Record<string, TargetLanding> = {};
+			const runtimes: Record<string, string | null> = {};
 			await Promise.all(
 				views.map(async (view) => {
-					const [out, land] = await Promise.allSettled([
+					const [out, land, runtime] = await Promise.allSettled([
 						api.outputsFor(view.target.id, view.target.renderer),
 						api.expandTarget(view.full_id),
+						api.getTargetRuntime(view.full_id),
 					]);
 					if (out.status === 'fulfilled') outputs[view.full_id] = out.value;
 					if (land.status === 'fulfilled') landing[view.full_id] = land.value;
+					if (runtime.status === 'fulfilled') runtimes[view.full_id] = runtime.value.option;
 				}),
 			);
 			if (mine === generation) {
-				store.setState({ loaded: true, views, catalogue, outputs, landing, error: null });
+				store.setState({ loaded: true, views, catalogue, outputs, landing, runtimes, error: null });
 			}
 		} catch (e) {
 			if (mine === generation) store.setState({ loaded: true, error: errorMessage(e) });
