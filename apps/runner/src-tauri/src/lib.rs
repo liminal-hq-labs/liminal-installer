@@ -21,7 +21,7 @@ use std::sync::Mutex;
 
 use li_render_web::cli::{RunnerCli, parse_args, run_headless_main};
 use li_render_web::{
-	PageAnswer, PageUpdate, RunEvent, RunWindow, Session, ShellError, ShellErrorKind, TitleBar,
+	PageAnswer, PageUpdate, RunEvent, RunWindow, Session, ShellError, ShellErrorKind, Titlebar,
 };
 use serde_json::{Map, Value};
 use tauri::{Emitter, LogicalSize, Manager, State, WindowEvent};
@@ -106,7 +106,7 @@ fn present(app: &tauri::AppHandle, window: &RunWindow) -> tauri::Result<()> {
 		.ok_or(tauri::Error::WindowNotFound)?;
 	main.set_resizable(false)?;
 	main.set_maximizable(false)?;
-	let custom = window.titlebar == TitleBar::Custom;
+	let custom = window.titlebar == Titlebar::Custom;
 	if custom {
 		main.set_decorations(false)?;
 	}
