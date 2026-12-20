@@ -78,7 +78,7 @@ fn a_named_runner_is_carried_in_the_bundle() {
 		"lt-fizz",
 		"windows-x86_64:web",
 		&out,
-		&["--web-runner", runner.to_str().unwrap()],
+		&["--web-runner", runner.to_str().unwrap(), "--output", "web"],
 	);
 	assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
 	let dir = out.join("web");
