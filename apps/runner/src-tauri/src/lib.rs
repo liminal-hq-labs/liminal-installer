@@ -91,6 +91,20 @@ fn present(app: &tauri::AppHandle, width: u32, height: u32) {
 	if let Some(window) = app.get_webview_window("main") {
 		let _ = window.set_size(LogicalSize::new(f64::from(width), f64::from(height)));
 		let _ = window.center();
+		// Windows 11: a Mica backdrop behind the page. The page keeps solid surfaces until it hears
+		// the effect took, so Windows 10 and an older build 11 look right too.
+		#[cfg(windows)]
+		if window
+			.set_effects(tauri::utils::config::WindowEffectsConfig {
+				effects: vec![tauri::window::Effect::Mica],
+				state: None,
+				radius: None,
+				color: None,
+			})
+			.is_ok()
+		{
+			let _ = window.eval("document.documentElement.dataset.backdrop = 'mica'");
+		}
 		let _ = window.show();
 		let _ = window.set_focus();
 	}

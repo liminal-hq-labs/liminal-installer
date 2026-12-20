@@ -131,7 +131,7 @@ export function App({ runner }: { runner: Runner }) {
 						state: s.values,
 						components: info.components,
 						live,
-						fit: 'contain',
+						fit: 'native',
 						scheme: 'system',
 						badge: false,
 						interact: {

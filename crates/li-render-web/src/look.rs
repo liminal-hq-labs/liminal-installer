@@ -44,7 +44,8 @@ pub fn window_size(look: &str) -> (u32, u32) {
 	match look {
 		"dos" => (960, 600),
 		"win95" => (1024, 768),
-		"win11" => (1100, 720),
+		// The runner's own window is the Windows 11 window, so only the client area is sized.
+		"win11" => (680, 480),
 		_ => (1024, 720),
 	}
 }
@@ -67,8 +68,8 @@ mod tests {
 	fn every_look_has_a_window() {
 		for look in LOOKS {
 			let (w, h) = window_size(look);
-			assert!(w >= 800 && h >= 500, "{look}");
+			assert!(w >= 640 && h >= 480, "{look}");
 		}
-		assert_eq!(window_size("win11"), (1100, 720));
+		assert_eq!(window_size("win11"), (680, 480));
 	}
 }

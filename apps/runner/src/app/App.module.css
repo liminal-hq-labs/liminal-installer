@@ -12,6 +12,10 @@
 	color: #eee;
 }
 
+:global(html[data-backdrop]) .root {
+	background: transparent;
+}
+
 .stage {
 	position: relative;
 	flex: 1 1 auto;
