@@ -432,7 +432,7 @@ fn install(cli: &Cli, a: &InstallArgs, ui: &mut dyn UiProvider) -> RunnerResult<
 		.install_dir
 		.clone()
 		.or_else(|| {
-			staged.as_ref().map(|_| {
+			(staged.is_some() || is_first_stage_copy()).then(|| {
 				appended::default_install_dir(
 					&project.installer.product.name,
 					scope_of(&project) == Scope::Machine,
@@ -740,6 +740,19 @@ fn uninstall(cli: &Cli, ui: &mut dyn UiProvider) -> RunnerResult<()> {
 
 /// The start of the name of the temporary folder an uninstall runs from.
 const UNINSTALL_COPY: &str = "liminal-uninstall-";
+
+/// The start of the name of the temporary folder the Win32 first stage unpacks a modern program into.
+const FIRST_STAGE_COPY: &str = "liminal-setup-";
+
+/// Whether this program was unpacked by the one-file setup's first stage (D232): its folder is temporary and goes when
+/// the run ends, so what it installs must not default to a place beside it.
+fn is_first_stage_copy() -> bool {
+	std::env::current_exe().is_ok_and(|exe| {
+		exe.parent()
+			.and_then(Path::file_name)
+			.is_some_and(|n| n.to_string_lossy().starts_with(FIRST_STAGE_COPY))
+	})
+}
 
 /// Whether this process is the temporary copy an uninstall runs from.
 fn is_uninstall_copy() -> bool {
