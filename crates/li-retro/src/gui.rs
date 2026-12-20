@@ -60,6 +60,10 @@ pub struct GuiPage<'a> {
 	pub total: usize,
 	/// The bytes of the side image bitmap, or nothing (`Project::side`).
 	pub side: &'a [u8],
+	/// The look the project asks for (`auto`, `modern`, or empty for classic) and where the banner
+	/// colour comes from (`system`, `theme`, or empty): the metadata keys 4 and 5 of format 8.
+	pub look: &'a str,
+	pub accent: &'a str,
 	/// True the first time a page is shown (create the controls); false when the values have
 	/// been refreshed after a change (update the text and enabled states in place).
 	pub fresh: bool,

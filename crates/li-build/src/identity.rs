@@ -24,8 +24,8 @@
 
 use std::path::{Path, PathBuf};
 
-use li_model::Target;
 use li_model::project::Product;
+use li_model::{Look, Target};
 use li_stamp::{ExeIdentity, ExecutionLevel, FixedVersion, IconImage, IconSet, Stamp};
 use serde::Serialize;
 
@@ -53,6 +53,17 @@ pub const COMMENTS: &str = "Made with Liminal Installer";
 /// The execution level the Win32 setup program asks for (D203; owner decision 6 of the metadata plan): the one place
 /// to change it, or `None` to ship no manifest.
 pub const EXECUTION_LEVEL: Option<ExecutionLevel> = Some(ExecutionLevel::RequireAdministrator);
+
+/// What the manifest asks of Windows for a look: nothing for `classic` (D203's manifest, byte for
+/// byte), themed controls and per-monitor DPI for `auto` and `modern` (D228). The runtime decides at
+/// run time whether to use them; Windows 95 to Me and 2000 ignore both.
+pub fn manifest_look(look: Look) -> li_stamp::Look {
+	let modern = look != Look::Classic;
+	li_stamp::Look {
+		visual_styles: modern,
+		dpi_aware: modern,
+	}
+}
 
 /// Which kind of setup program a target gets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -121,6 +132,9 @@ pub struct VersionTab {
 	pub fixed_version: String,
 	/// The manifest's execution level, or `None` for no manifest.
 	pub execution_level: Option<String>,
+	/// The Win32 look the target asks for (`[target.win32] look`): `auto` and `modern` add common
+	/// controls 6 and per-monitor DPI awareness to the manifest; `classic` adds nothing.
+	pub look: Look,
 }
 
 /// A value Add or Remove Programs shows, known at build time.
@@ -216,6 +230,10 @@ impl InstallerIdentity {
 			setup_icon: self.setup_icon.as_ref().map(|i| i.set.clone()),
 			uninstall_icon: self.uninstall_icon.as_ref().map(|i| i.set.clone()),
 			manifest: EXECUTION_LEVEL,
+			look: self
+				.version_tab
+				.as_ref()
+				.map_or_else(Default::default, |t| manifest_look(t.look)),
 		})
 	}
 
@@ -279,6 +297,13 @@ impl InstallerIdentity {
 				"  Manifest: {}",
 				tab.execution_level.as_deref().unwrap_or("none")
 			);
+			if tab.look != Look::Classic {
+				let _ = writeln!(
+					w,
+					"  Look: {} (common controls 6 and per-monitor DPI in the manifest; the setup program decides at run time)",
+					tab.look.name()
+				);
+			}
 		}
 		for (label, icon) in [
 			("Setup icon (group 1)", &self.setup_icon),
@@ -558,6 +583,7 @@ pub fn for_target(project: &Project, target: &Target, version: &str) -> Installe
 			],
 			fixed_version: fixed.to_string(),
 			execution_level: EXECUTION_LEVEL.map(|l| format!("{l:?}")),
+			look: target.win32.map_or(Look::Classic, |w| w.look),
 		});
 	}
 

@@ -33,6 +33,7 @@
 //!     setup_icon: Some(IconSet::parse(setup_ico)?),
 //!     uninstall_icon: Some(IconSet::parse(uninstall_ico)?.only_sizes(&[16, 32])),
 //!     manifest: Some(ExecutionLevel::RequireAdministrator),
+//!     look: Default::default(),
 //! };
 //! let stamped = pe::stamp(exe, &stamp)?;
 //! assert!(stamped.rsrc_len <= li_stamp::DEFAULT_RSRC_BUDGET);
@@ -51,6 +52,6 @@ pub mod version;
 
 pub use error::{Error, Result};
 pub use ico::{IconImage, IconSet, ImageFormat};
-pub use manifest::ExecutionLevel;
+pub use manifest::{ExecutionLevel, Look, manifest_with_look};
 pub use rsrc::{DEFAULT_RSRC_BUDGET, GROUP_SETUP, GROUP_UNINSTALL, ResourceSet, Stamp};
 pub use version::{ExeIdentity, FixedVersion};

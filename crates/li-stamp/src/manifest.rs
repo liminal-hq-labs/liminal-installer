@@ -32,6 +32,16 @@ impl ExecutionLevel {
 	}
 }
 
+/// How the setup program asks Windows to draw it on Windows XP and later.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct Look {
+	/// Depend on common controls 6, so buttons, boxes and progress bars take the system's visual style.
+	pub visual_styles: bool,
+	/// Declare the program per-monitor DPI aware (version 2, falling back to per-monitor and system), so
+	/// Windows stops stretching its pixels and the program scales its own layout.
+	pub dpi_aware: bool,
+}
+
 /// The `supportedOS` ids, Vista to 10 (10 covers 11).
 pub const SUPPORTED_OS: [(&str, &str); 5] = [
 	("Windows Vista", "{e2011457-1546-43c5-a5fe-008deee3d3f0}"),
@@ -43,6 +53,12 @@ pub const SUPPORTED_OS: [(&str, &str); 5] = [
 
 /// The `RT_MANIFEST` resource: UTF-8 without a byte order mark, CRLF line ends.
 pub fn manifest(level: ExecutionLevel) -> Vec<u8> {
+	manifest_with_look(level, Look::default())
+}
+
+/// The `RT_MANIFEST` resource with a [`Look`]: the same text, plus the common controls 6 dependency and
+/// the DPI awareness when asked. Windows 95 to Me and 2000 ignore both.
+pub fn manifest_with_look(level: ExecutionLevel, look: Look) -> Vec<u8> {
 	let mut lines = vec![
 		"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>".to_string(),
 		"<assembly xmlns=\"urn:schemas-microsoft-com:asm.v1\" manifestVersion=\"1.0\">".into(),
@@ -65,6 +81,23 @@ pub fn manifest(level: ExecutionLevel) -> Vec<u8> {
 	}
 	lines.push("\t\t</application>".into());
 	lines.push("\t</compatibility>".into());
+	if look.visual_styles {
+		lines.push("\t<dependency>".into());
+		lines.push("\t\t<dependentAssembly>".into());
+		lines.push(
+			"\t\t\t<assemblyIdentity type=\"win32\" name=\"Microsoft.Windows.Common-Controls\" version=\"6.0.0.0\" processorArchitecture=\"*\" publicKeyToken=\"6595b64144ccf1df\" language=\"*\"/>".into(),
+		);
+		lines.push("\t\t</dependentAssembly>".into());
+		lines.push("\t</dependency>".into());
+	}
+	if look.dpi_aware {
+		lines.push("\t<application xmlns=\"urn:schemas-microsoft-com:asm.v3\">".into());
+		lines.push("\t\t<windowsSettings>".into());
+		lines.push("\t\t\t<dpiAware xmlns=\"http://schemas.microsoft.com/SMI/2005/WindowsSettings\">true/pm</dpiAware>".into());
+		lines.push("\t\t\t<dpiAwareness xmlns=\"http://schemas.microsoft.com/SMI/2016/WindowsSettings\">PerMonitorV2,PerMonitor</dpiAwareness>".into());
+		lines.push("\t\t</windowsSettings>".into());
+		lines.push("\t</application>".into());
+	}
 	lines.push("</assembly>".into());
 	let mut text = lines.join("\r\n");
 	text.push_str("\r\n");
@@ -74,6 +107,22 @@ pub fn manifest(level: ExecutionLevel) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn a_look_adds_the_dependency_and_the_dpi_awareness() {
+		let plain = manifest_with_look(ExecutionLevel::AsInvoker, Look::default());
+		assert_eq!(plain, manifest(ExecutionLevel::AsInvoker));
+		let m = String::from_utf8(manifest_with_look(
+			ExecutionLevel::AsInvoker,
+			Look {
+				visual_styles: true,
+				dpi_aware: true,
+			},
+		))
+		.unwrap();
+		assert!(m.contains("Microsoft.Windows.Common-Controls"));
+		assert!(m.contains("PerMonitorV2"));
+	}
 
 	#[test]
 	fn the_level_is_the_one_choice() {

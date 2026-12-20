@@ -15,15 +15,18 @@ gdi32.dll!BitBlt
 gdi32.dll!CreateCompatibleBitmap
 gdi32.dll!CreateCompatibleDC
 gdi32.dll!CreateFontA
+gdi32.dll!CreateFontIndirectA
 gdi32.dll!CreateSolidBrush
 gdi32.dll!DeleteDC
 gdi32.dll!DeleteObject
 gdi32.dll!GetDIBits
+gdi32.dll!GetDeviceCaps
 gdi32.dll!GetStockObject
 gdi32.dll!SelectObject
 gdi32.dll!SetBkMode
 gdi32.dll!SetDIBitsToDevice
 gdi32.dll!SetTextColor
+gdi32.dll!StretchDIBits
 gdi32.dll!TextOutA
 kernel32.dll!CloseHandle
 kernel32.dll!CopyFileA
@@ -52,6 +55,7 @@ kernel32.dll!GetVersion
 kernel32.dll!GetWindowsDirectoryA
 kernel32.dll!HeapAlloc
 kernel32.dll!HeapFree
+kernel32.dll!LoadLibraryA
 kernel32.dll!MoveFileExA
 kernel32.dll!MultiByteToWideChar
 kernel32.dll!ReadFile
@@ -110,5 +114,6 @@ user32.dll!SetWindowLongA
 user32.dll!SetWindowPos
 user32.dll!SetWindowTextA
 user32.dll!ShowWindow
+user32.dll!SystemParametersInfoA
 user32.dll!TranslateMessage
 user32.dll!UpdateWindow

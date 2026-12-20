@@ -654,6 +654,8 @@ impl<P: Platform> Session<'_, P> {
 					number,
 					total,
 					side: &project.side,
+					look: look_of(project),
+					accent: accent_of(project),
 					fresh,
 				};
 				g.page(&mut gp)
@@ -781,6 +783,8 @@ impl Live<'_> {
 				number: 0,
 				total: 0,
 				side: &self.project.side,
+				look: look_of(self.project),
+				accent: accent_of(self.project),
 				fresh,
 			};
 			let cont = p.gui().is_some_and(|g| g.working(&mut gp, pr));
@@ -799,6 +803,29 @@ impl Live<'_> {
 }
 
 /// The 1-based place of a step among `flow`'s steps that show a page.
+/// The look a project asks for (`auto` or `modern`), or empty for the classic look; only the Windows 95
+/// compiler writes the key, so the other runtimes always get empty.
+#[cfg(feature = "shell-extras")]
+fn look_of(project: &Project) -> &str {
+	project.meta(crate::model::META_LOOK).unwrap_or("")
+}
+
+/// Where the modern look's banner colour comes from, or empty for the system accent.
+#[cfg(feature = "shell-extras")]
+fn accent_of(project: &Project) -> &str {
+	project.meta(crate::model::META_ACCENT).unwrap_or("")
+}
+
+#[cfg(not(feature = "shell-extras"))]
+fn look_of(_: &Project) -> &str {
+	""
+}
+
+#[cfg(not(feature = "shell-extras"))]
+fn accent_of(_: &Project) -> &str {
+	""
+}
+
 fn position_in(flow: &Flow, step: &Step) -> usize {
 	flow.steps
 		.iter()

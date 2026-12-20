@@ -52,6 +52,7 @@ fn main() -> ExitCode {
 			setup_icon: Some(IconSet::parse(&std::fs::read(setup)?)?),
 			uninstall_icon: Some(IconSet::parse(&std::fs::read(uninstall)?)?.only_sizes(&[16, 32])),
 			manifest: Some(ExecutionLevel::RequireAdministrator),
+			look: Default::default(),
 		};
 		let out = pe::stamp(&exe, &stamp)?;
 		let mut times: Vec<f64> = (0..200)

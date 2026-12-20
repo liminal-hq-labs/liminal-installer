@@ -29,7 +29,7 @@ export WINEPREFIX="${WINEPREFIX:-$WORK/prefix}" WINEDEBUG=-all
 unset WINEARCH
 fail() { echo "wine-e2e: FAIL: $*" >&2; exit 1; }
 # The host's pages and the controls' pages differ only in the machine's own numbers.
-norm() { sed -e 's/Program Files (x86)/Program Files/g' -e 's/^text: Space available: .*/text: Space available: N/' -e 's/Free: [0-9.]* [KMG]B/Free: N/' -e '/^file:/d' -e '/^report:/d' -e '/^geometry:/d' -e '/^caption:/d' -e 's/\r$//' "$1"; }
+norm() { sed -e 's/Program Files (x86)/Program Files/g' -e 's/^text: Space available: .*/text: Space available: N/' -e 's/Free: [0-9.]* [KMG]B/Free: N/' -e '/^file:/d' -e '/^report:/d' -e '/^geometry:/d' -e '/^look:/d' -e '/^caption:/d' -e 's/\r$//' "$1"; }
 # A 32-bit program on 64-bit Windows (or Wine) writes below Wow6432Node, which /reg:32 reads.
 reg() { wine reg query "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\$1" /reg:32 "${@:2}" 2>&1 | tr -d '\r' | grep REG_ || true; }
 # The default value of a HKEY_CLASSES_ROOT key, read in both registry views (a 32-bit program's classes are redirected on 64-bit Windows).
@@ -85,6 +85,8 @@ run_project() {
 	diff <(norm "$WORK/$project.dump") <(norm "$ROOT/crates/li-retro-build/tests/golden/win32/$project.pages.txt" | grep -v '^$') \
 		> "$WORK/$project.diff" || { cat "$WORK/$project.diff"; fail "$project: the pages the controls show differ from the host's"; }
 	echo "wine-e2e: $project: every page the controls show equals the host's golden"
+	# A target with no `[target.win32]` is the classic look: no part of the modern one is on.
+	grep -q '^look: 0' "$WORK/$project.dump" || fail "$project: the classic look has parts of the modern one on: $(grep '^look:' "$WORK/$project.dump")"
 	# The window keeps one rectangle from the first page to the last, and no page needs more than it has.
 	[ "$(grep -c '^geometry:' "$WORK/$project.dump")" -ge 5 ] || fail "$project: the run logged no window geometry"
 	[ "$(grep '^geometry:' "$WORK/$project.dump" | sed 's/ need .*//' | sort -u | wc -l)" = 1 ] \
@@ -378,7 +380,40 @@ PY
 	echo "wine-e2e: identity: the window says Planboard Setup and Planboard Uninstall; the uninstall removed the shortcuts, the folder and the entry"
 }
 
-# LI_WINE_ONLY=helper runs only that part (lt-fizz, planboard, screensaver, helper, side-image or identity); the default runs all of them.
+# The modern look: Lt. Fizz in a copy whose Windows 95 target says `[target.win32]`. Wine reports Windows 10, so `auto` and `modern` turn every part on (15),
+# `accent = "theme"` leaves out the banner colour (7), and the pages the controls show are the same words as the classic run's.
+run_look() {
+	local look="$1" accent="$2" parts="$3"
+	local project=lt-fizz name="Lieutenant Fizz — Episode One"
+	local copy="$WORK/$project-$look" out="$WORK/$project-$look-out" play="$WORK/$project-$look.play"
+	rm -rf "$copy"
+	cp -r "$ROOT/examples/$project" "$copy"
+	python3 -I - "$copy/installer/installer.toml" "$look" "$accent" << 'PY'
+import sys
+path, look, accent = sys.argv[1:]
+text = open(path).read()
+marker = 'outputs  = ["floppy-1440", "zip"]\n\n[[target]]\nid       = "windows-x86_64"'
+assert marker in text
+table = 'outputs  = ["floppy-1440", "zip"]\n\n[target.win32]\nlook   = "%s"\naccent = "%s"\n\n[[target]]\nid       = "windows-x86_64"' % (look, accent)
+open(path, "w").write(text.replace(marker, table, 1))
+PY
+	"$LIMINST" build -C "$copy" -t windows-x86 --version 1.0.0 -o "$out" --win32-runtime "$HERE/dist/SETUP.EXE" > /dev/null
+	printf 'licence choose licence.accepted yes\n' > "$play"
+	win "$out/win32" SETUP.EXE /PLAY "$play" /DUMP "$WORK/look-$look.dump" || fail "look $look: SETUP.EXE did not finish ok"
+	diff <(norm "$WORK/look-$look.dump") <(norm "$ROOT/crates/li-retro-build/tests/golden/win32/$project.pages.txt" | grep -v '^$') > "$WORK/look-$look.diff" || { cat "$WORK/look-$look.diff"; fail "look $look: the pages differ from the golden"; }
+	[ "$(grep -c "^look: $parts\$" <(tr -d '\r' < "$WORK/look-$look.dump"))" = 1 ] || fail "look $look: the window did not take parts $parts: $(grep '^look:' "$WORK/look-$look.dump")"
+	local dir="$WINEPREFIX/drive_c/Program Files (x86)/$name"
+	local wdir="C:\\Program Files (x86)\\$name"
+	[ -d "$dir" ] || { dir="$WINEPREFIX/drive_c/Program Files/$name"; wdir="C:\\Program Files\\$name"; }
+	[ -f "$dir/FIZZ.EXE" ] || fail "look $look: nothing was installed in $dir"
+	printf '' > "$WORK/empty.play"
+	win "$WORK" "$wdir\\UNINST.EXE" /U "$wdir" /PLAY "$WORK/empty.play" /DUMP "$WORK/look-$look.undump" || true
+	[ ! -d "$dir" ] || fail "look $look: the uninstall left the install folder"
+	[ "$(grep -c "^look: $parts\$" <(tr -d '\r' < "$WORK/look-$look.undump"))" = 1 ] || fail "look $look: the uninstaller did not take parts $parts: $(grep '^look:' "$WORK/look-$look.undump")"
+	echo "wine-e2e: look $look (accent $accent): the same pages as the classic run; the window took parts $parts for the install and the uninstall"
+}
+
+# LI_WINE_ONLY=helper runs only that part (lt-fizz, planboard, screensaver, helper, side-image, identity or look); the default runs all of them.
 want() { [ -z "${LI_WINE_ONLY:-}" ] || [ "$LI_WINE_ONLY" = "$1" ]; }
 want lt-fizz && run_project lt-fizz hq.liminal.lt-fizz "Lieutenant Fizz — Episode One" "FIZZ.EXE INSTALL.LIR LEVELS/EP1.LVL LEVELS/EP1.PAL UNINST.DAT UNINST.EXE"
 want planboard && run_project planboard hq.liminal.planboard "Planboard" "INSTALL.LIR UNINST.DAT UNINST.EXE bin/pbcli.exe docs/GETTING-STARTED.md docs/SHORTCUTS.md planboard.exe" planboard hq.liminal.planboard.planboard
@@ -386,4 +421,6 @@ want screensaver && run_screensaver
 want helper && run_helper
 want side-image && run_side_image
 want identity && run_identity
+want look && run_look auto system 15
+want look && run_look modern theme 7
 echo "wine-e2e: ok"

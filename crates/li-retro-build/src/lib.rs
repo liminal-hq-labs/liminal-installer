@@ -376,6 +376,15 @@ pub fn compile_for(
 				list.push((key, value));
 			}
 		}
+		// The look is written only when it is not classic, so a project that never asked for one compiles to
+		// the bytes it always did.
+		if let Some(win32) = target
+			.win32
+			.filter(|w| w.look != li_model::runtime::Look::Classic)
+		{
+			list.push((model::META_LOOK, win32.look.name().to_owned()));
+			list.push((model::META_ACCENT, win32.accent.name().to_owned()));
+		}
 		list
 	} else {
 		Vec::new()

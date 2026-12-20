@@ -39,7 +39,7 @@ pub const FORMAT_SIDE: u16 = 7;
 /// compiler writes 7 only for a project that carries one, and a project older than 7 has none. Version 8
 /// is what the Windows 95 compiler writes: the side image is always written, empty or not, and a
 /// metadata list of `(key, text)` pairs follows it ([`META_HOMEPAGE`], [`META_SUPPORT`],
-/// [`META_README`]); a runtime ignores a key it does not know.
+/// [`META_README`], [`META_LOOK`], [`META_ACCENT`]); a runtime ignores a key it does not know.
 pub const FORMAT_MIN: u16 = 2;
 /// The metadata key of the product's web page (format 8).
 pub const META_HOMEPAGE: u8 = 1;
@@ -47,6 +47,12 @@ pub const META_HOMEPAGE: u8 = 1;
 pub const META_SUPPORT: u8 = 2;
 /// The metadata key of the readme's path below the install folder (format 8).
 pub const META_README: u8 = 3;
+/// The metadata key of the Win32 setup program's look, `auto` or `modern`; absent means `classic`
+/// (format 8, `[target.win32] look`).
+pub const META_LOOK: u8 = 4;
+/// The metadata key of where the modern look's banner colour comes from, `system` or `theme`; absent
+/// means `system` (format 8, `[target.win32] accent`).
+pub const META_ACCENT: u8 = 5;
 /// The start of a destination in the machine's Windows folder: `%WINDIR%\NAME` (format 5).
 pub const WINDOWS_TOKEN: &str = "%WINDIR%";
 /// The start of a destination in the machine's system folder: `%SYSDIR%\NAME` (format 5).
@@ -449,7 +455,7 @@ pub struct Project {
 	)]
 	pub side: Vec<u8>,
 	/// What the Windows 95 shell shows of the product, as `(key, text)` pairs: [`META_HOMEPAGE`],
-	/// [`META_SUPPORT`] and [`META_README`] (format 8). A key this runtime does not know stays in the
+	/// [`META_SUPPORT`], [`META_README`], [`META_LOOK`] and [`META_ACCENT`] (format 8). A key this runtime does not know stays in the
 	/// list and is never read.
 	#[cfg(feature = "shell-extras")]
 	#[cfg_attr(

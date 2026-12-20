@@ -11,7 +11,7 @@ use std::path::PathBuf;
 
 use common::*;
 use li_stamp::rsrc::{LANG_EN_US, RT_VERSION};
-use li_stamp::{ExecutionLevel, manifest, ne, pe, read};
+use li_stamp::{ExecutionLevel, Look, manifest, ne, pe, read};
 
 fn golden(name: &str) -> PathBuf {
 	PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -53,6 +53,20 @@ fn the_manifest_is_golden() {
 	check(
 		"manifest.xml.golden",
 		&manifest::manifest(ExecutionLevel::RequireAdministrator),
+	);
+}
+
+#[test]
+fn the_modern_manifest_is_golden() {
+	check(
+		"manifest-modern.xml.golden",
+		&manifest::manifest_with_look(
+			ExecutionLevel::RequireAdministrator,
+			Look {
+				visual_styles: true,
+				dpi_aware: true,
+			},
+		),
 	);
 }
 

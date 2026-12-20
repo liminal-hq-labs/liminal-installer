@@ -22,6 +22,7 @@
 extern crate alloc;
 
 mod gui;
+mod look;
 mod platform;
 mod rt;
 mod shell;
@@ -68,6 +69,9 @@ struct Flags {
 	dump: Option<String>,
 	lpk: Option<String>,
 	shot: Option<String>,
+	/// Which parts of the modern look to use, whatever the project asks for: a testing switch (`/LOOK n`, bits as in
+	/// `look.rs`).
+	look: Option<u32>,
 	dat: Option<String>,
 	relaunched: bool,
 	/// The rest, for the runner.
@@ -81,6 +85,7 @@ fn parse(args: &str) -> Flags {
 		dump: None,
 		lpk: None,
 		shot: None,
+		look: None,
 		dat: None,
 		relaunched: false,
 		rest: String::new(),
@@ -93,6 +98,7 @@ fn parse(args: &str) -> Flags {
 			"/DUMP" => f.dump = it.next(),
 			"/LPK" => f.lpk = it.next(),
 			"/SHOT" => f.shot = it.next(),
+			"/LOOK" => f.look = it.next().and_then(|v| v.parse().ok()),
 			"/DAT" => f.dat = it.next(),
 			"/X" => f.relaunched = true,
 			_ => rest.push(quote(&w)),
@@ -147,6 +153,9 @@ fn relaunch_from_temp(dir: &str, flags: &Flags) -> bool {
 		if let Some(d) = &flags.dump {
 			cmd.push_str(&format!(" /DUMP \"{d}\""));
 		}
+		if let Some(l) = flags.look {
+			cmd.push_str(&format!(" /LOOK {l}"));
+		}
 		let mut cmd = ansi(&cmd);
 		let si = core::mem::zeroed::<StartupInfoA>();
 		let si = StartupInfoA {
@@ -183,6 +192,7 @@ fn real_main() -> i32 {
 		wizard.play(&read_text(path).unwrap_or_default());
 	}
 	wizard.shots = flags.shot.clone();
+	wizard.look_forced = flags.look;
 	if let Some(path) = &flags.dump {
 		let p = ansi(path);
 		// SAFETY: creates the dump file, which stays open for the run.
