@@ -770,6 +770,12 @@ fn is_uninstall_copy() -> bool {
 /// and its own folder once both processes have gone. Anything else returns `None` and the caller
 /// carries on. `LIMINAL_UNINSTALL_FROM_TEMP=1` does the same on other systems, which tests use.
 pub fn rerun_uninstall_from_temp(cli: &Cli) -> Option<ExitCode> {
+	rerun_uninstall_status(cli).map(|code| ExitCode::from(u8::try_from(code).unwrap_or(1)))
+}
+
+/// [`rerun_uninstall_from_temp`] with the exit code as a number, for a caller that is a library
+/// and returns a code to its host (the WinUI shell's `li_run`).
+pub fn rerun_uninstall_status(cli: &Cli) -> Option<i32> {
 	if !matches!(cli.command, Command::Uninstall)
 		|| !(cfg!(windows) || std::env::var_os("LIMINAL_UNINSTALL_FROM_TEMP").is_some())
 	{
@@ -781,7 +787,7 @@ pub fn rerun_uninstall_from_temp(cli: &Cli) -> Option<ExitCode> {
 		Ok(c) => c,
 		Err(e) => {
 			eprintln!("liminal-engine: cannot copy the uninstaller to a temporary folder: {e}");
-			return Some(ExitCode::from(1));
+			return Some(1);
 		}
 	};
 	let mut args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
@@ -795,10 +801,10 @@ pub fn rerun_uninstall_from_temp(cli: &Cli) -> Option<ExitCode> {
 		let _ = std::fs::remove_dir_all(copy.parent().unwrap_or(&copy));
 	}
 	Some(match status {
-		Ok(s) => ExitCode::from(u8::try_from(s.code().unwrap_or(1)).unwrap_or(1)),
+		Ok(s) => s.code().unwrap_or(1),
 		Err(e) => {
 			eprintln!("liminal-engine: cannot start the uninstaller from a temporary folder: {e}");
-			ExitCode::from(1)
+			1
 		}
 	})
 }

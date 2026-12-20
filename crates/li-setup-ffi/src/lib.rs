@@ -179,6 +179,10 @@ pub unsafe extern "C" fn li_run(args_json: *const c_char, callbacks: *const LiCa
 			return EXIT_BAD_ARGUMENTS;
 		}
 	};
+	// An uninstall from the kept copy runs again from a temporary folder, so the kept shell can be deleted.
+	if let Some(code) = li_runner::rerun_uninstall_status(&cli.runner) {
+		return code;
+	}
 	if cli.runner.headless {
 		return headless(cli, callbacks);
 	}
@@ -297,7 +301,9 @@ pub fn keep_shell(shell: &Path, install_dir: &Path) -> bool {
 	if !shell.join("li_setup.dll").is_file() || same(shell, &stash) {
 		return false;
 	}
-	copy_folder(shell, &stash, true).is_ok()
+	// An install folder inside the shell's folder is left out, or the copy would go into itself without end.
+	let skip = std::fs::canonicalize(install_dir).ok();
+	copy_folder(shell, &stash, true, skip.as_deref()).is_ok()
 }
 
 fn same(a: &Path, b: &Path) -> bool {
@@ -308,8 +314,8 @@ fn same(a: &Path, b: &Path) -> bool {
 }
 
 /// Copies `from` into `to`, leaving out what [`NOT_KEPT`] names at the top of the shell folder and
-/// any file that is already there.
-fn copy_folder(from: &Path, to: &Path, top: bool) -> std::io::Result<()> {
+/// any file that is already there and the `skip` folder (the install).
+fn copy_folder(from: &Path, to: &Path, top: bool, skip: Option<&Path>) -> std::io::Result<()> {
 	std::fs::create_dir_all(to)?;
 	for entry in std::fs::read_dir(from)? {
 		let entry = entry?;
@@ -318,8 +324,11 @@ fn copy_folder(from: &Path, to: &Path, top: bool) -> std::io::Result<()> {
 			continue;
 		}
 		let target: PathBuf = to.join(&name);
+		if skip.is_some_and(|skip| std::fs::canonicalize(entry.path()).is_ok_and(|p| p == skip)) {
+			continue;
+		}
 		if entry.file_type()?.is_dir() {
-			copy_folder(&entry.path(), &target, false)?;
+			copy_folder(&entry.path(), &target, false, skip)?;
 		} else if !target.exists() {
 			std::fs::copy(entry.path(), &target)?;
 		}
@@ -360,6 +369,23 @@ mod tests {
 		std::fs::create_dir_all(&stash).unwrap();
 		std::fs::write(stash.join("li_setup.dll"), b"dll").unwrap();
 		assert!(!keep_shell(&stash, &scratch.path().join("app")));
+	}
+
+	#[test]
+	fn an_install_folder_inside_the_shell_folder_is_not_copied_into_itself() {
+		let scratch = tempfile::tempdir().unwrap();
+		let shell = scratch.path().join("shell");
+		std::fs::create_dir_all(&shell).unwrap();
+		std::fs::write(shell.join("Setup.exe"), b"exe").unwrap();
+		std::fs::write(shell.join("li_setup.dll"), b"dll").unwrap();
+		let install = shell.join("app");
+		std::fs::create_dir_all(install.join(".liminal")).unwrap();
+		std::fs::write(install.join("PRODUCT.EXE"), b"product").unwrap();
+		assert!(keep_shell(&shell, &install));
+		let stash = install.join(".liminal").join("runner");
+		assert!(stash.join("li_setup.dll").is_file());
+		assert!(!stash.join("app").exists());
+		assert!(!stash.join("Setup.exe").is_dir());
 	}
 
 	#[test]

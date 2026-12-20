@@ -80,7 +80,7 @@ The working set is 2 MB over its budget (the hero picture and the Rust library a
 
 ## Not done
 
-- **Uninstall from the kept copy.** `li_runner::rerun_uninstall_from_temp` now copies the whole folder when `li_setup.dll` is beside the program (D245), so a WinUI shell can start from the copy. It does not yet take effect: `li_run` in `li-setup-ffi` never calls `rerun_uninstall_from_temp`, so a shell uninstalling from `.liminal/runner` still runs from where it is and cannot delete itself. One call after the arguments are parsed fixes it; that crate is WP-RTO-8's.
+- **Uninstall from the kept copy.** `li_run` calls `li_runner::rerun_uninstall_status` (D246), so a shell uninstalling from `.liminal/runner` runs again from a copy of its whole folder and removes the kept shell. Checked on the host with a copy of a test program standing in for the shell; not yet checked with the real shell on Windows 11. `keep_shell` skips the install folder, so an install inside the shell's folder no longer recurses.
 - **`solid_when_unfocused`, `accent = "theme"`**, the product icon in the title bar when no `.ico` is staged, right-to-left, and the shell's own strings in other languages (they are English constants in `Strings.cs`).
 - **The maximise button** is dimmed, not hidden: `IsMaximizable = false` is all WinUI offers short of dropping the minimise button too.
 - Windows 10 1809 to 22H2, 125 and 150 percent and other scales, high contrast, Narrator, a real GPU.
