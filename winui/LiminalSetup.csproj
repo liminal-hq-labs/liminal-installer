@@ -1,0 +1,48 @@
+<!--
+The WinUI 3 setup shell: an unpackaged, self-contained, Native AOT window over li_setup.dll.
+
+(c) Copyright 2026 Liminal HQ, Scott Morris
+SPDX-License-Identifier: Apache-2.0 OR MIT
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>WinExe</OutputType>
+		<TargetFramework>net8.0-windows10.0.22621.0</TargetFramework>
+		<TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+		<RootNamespace>LiminalSetup</RootNamespace>
+		<AssemblyName>LiminalSetup</AssemblyName>
+		<Platforms>x64</Platforms>
+		<Platform>x64</Platform>
+		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
+		<UseWinUI>true</UseWinUI>
+		<EnableMsixTooling>true</EnableMsixTooling>
+		<WindowsPackageType>None</WindowsPackageType>
+		<WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+		<SelfContained>true</SelfContained>
+		<PublishAot>true</PublishAot>
+		<DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+		<ApplicationManifest>app.manifest</ApplicationManifest>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<EnableWindowsTargeting>true</EnableWindowsTargeting>
+		<WindowsSdkPackageVersion>10.0.22621.57</WindowsSdkPackageVersion>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+		<CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled>
+		<JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+		<InvariantGlobalization>true</InvariantGlobalization>
+		<RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+		<WasdkVersion>2.7.2</WasdkVersion>
+		<!-- Native AOT pulls the ILCompiler package the SDK names; its advisory is for a compiler that does not ship. -->
+		<NoWarn>$(NoWarn);NU1903</NoWarn>
+	</PropertyGroup>
+	<ItemGroup>
+		<!-- The lean package: WinUI and what it needs. The 2.x metapackage also brings AI, ML, Search and Widgets and doubles the payload. -->
+		<PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="$(WasdkVersion)" />
+		<PackageReference Include="Microsoft.Windows.CsWinRT" Version="2.2.0" />
+		<PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+		<!-- The Native AOT compiler and trimmer, pinned so the lock does not depend on the SDK that made it. -->
+		<PackageReference Include="Microsoft.DotNet.ILCompiler" Version="8.0.34" />
+		<PackageReference Include="Microsoft.NET.ILLink.Tasks" Version="8.0.34" />
+	</ItemGroup>
+</Project>

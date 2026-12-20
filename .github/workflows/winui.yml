@@ -1,0 +1,128 @@
+# Builds the WinUI 3 setup shell and li_setup.dll, gates their size and starts the shell once.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+name: WinUI shell
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'winui/**'
+      - 'crates/li-setup-ffi/**'
+      - '.github/workflows/winui.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'winui/**'
+      - 'crates/li-setup-ffi/**'
+      - '.github/workflows/winui.yml'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: winui-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  ffi:
+    name: li-setup-ffi
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned Rust toolchain
+        shell: bash
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Cache Rust build output
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@nextest
+
+      - name: Test the C ABI with fake callbacks
+        shell: bash
+        run: cargo nextest run --locked --profile ci -p li-setup-ffi
+
+      - name: Lint
+        shell: bash
+        run: cargo clippy --locked -p li-setup-ffi --all-targets -- -D warnings
+
+      # liminst does not build on Windows (li-studio is Unix only), so Linux stages the bundle the smoke test runs.
+      - name: Stage Lt. Fizz for the smoke test
+        shell: bash
+        run: cargo run --locked -q -p li-cli -- build -C examples/lt-fizz -t windows-x86_64:web --version 1.0.0 -o bundle
+
+      - name: Upload the bundle
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: winui-smoke-bundle
+          path: bundle/web
+          if-no-files-found: error
+
+  shell:
+    name: WinUI shell
+    needs: ffi
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Check the C# is formatted
+        run: dotnet format whitespace winui/LiminalSetup.csproj --verify-no-changes
+
+      - name: Install the pinned Rust toolchain
+        shell: bash
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Cache Rust build output
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: liminal-installer-winui
+
+      # The static C runtime keeps VCRUNTIME140.dll off the list of what a clean machine needs.
+      - name: Build li_setup.dll
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo build --locked --release -p li-setup-ffi
+
+      - name: Publish the shell, prune it and gate its size
+        run: ./winui/tools/publish.ps1 -Dll target/release/li_setup.dll -Out winui/out/shell -Zip winui/out/liminal-winui-shell-win-x64.zip
+
+      - name: Download the Lt. Fizz bundle
+        uses: actions/download-artifact@v5
+        with:
+          name: winui-smoke-bundle
+          path: winui/out/bundle/web
+
+      - name: Start the shell and cancel it
+        run: ./winui/tools/smoke.ps1 -Shell winui/out/shell -Bundle winui/out/bundle/web
+
+      - name: Upload the shell
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: liminal-winui-shell-win-x64
+          path: winui/out/liminal-winui-shell-win-x64.zip

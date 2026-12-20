@@ -662,6 +662,10 @@ Table 10. Runner commands.
 - **Bundle.** `liminst build` for a `web` target writes `web/` with the runner, `payload.lip`, `project/installer/…` and `manifest.json`.
 - **Window.** Afterglow and Neutral open at 1024 by 720. Windows 11 is the host's own window: the page fills the client area (680 by 480 unless the theme's stage says otherwise), the title bar is the system's or, with `titlebar = custom`, the shared chrome, and the backdrop is Mica, Acrylic or none where the system has it, over a transparent page that is solid where it does not (`docs/web-runner.md`, D229). The runner never draws window chrome. Exit code 4 means the window could not start. Enter, Ctrl+Enter, Esc and Alt+Left press the default, Cancel and Back buttons; every control has an accessible name and a live region announces pages and progress.
 
+### The WinUI 3 shell
+
+The `winui3` runtime option (experimental, D235) draws the same pages in a WinUI 3 window. `crates/li-setup-ffi` builds `li_setup.dll`, a C ABI over the web runner's session: `li_run(args, callbacks)` runs one lifecycle command (the commands, options, files and exit codes of `liminal-engine`) and calls back with the web runner's JSON (`RunInfo`, `PageView`, `ProgressView`), a page callback returning the `PageAnswer`; `li_update` and `li_cancel` are called from the window's thread. `winui/` is the shell, a C# Native AOT program with no installer logic that draws every layout node kind except `custom` with WinUI controls and exits with 4 when its window cannot start. It is unpackaged and self-contained, pinned and size-gated (D236). `[target.window]`'s `titlebar` and `backdrop` apply to it. A build still refuses a `winui3` target until the shell is packed into the setup program; see [docs/winui.md](docs/winui.md).
+
 ## 15 · Tauri apps
 
 Design and reasons: [docs/tauri-apps.md](docs/tauri-apps.md); Windows facts: [docs/tauri-windows-spike.md](docs/tauri-windows-spike.md); decisions D52 to D55.

@@ -251,9 +251,14 @@ jobs:
           path: packages/${{ matrix.platform }}
           if-no-files-found: warn
 
+  # The WinUI 3 shell folder, built and size-gated by its own workflow.
+  winui-shell:
+    name: Build the WinUI 3 shell
+    uses: ./.github/workflows/winui.yml
+
   publish:
     name: Publish release
-    needs: [build, runner-windows, freebsd, package]
+    needs: [build, runner-windows, winui-shell, freebsd, package]
     # Run even when the best-effort FreeBSD build or the package jobs were skipped or failed, but never after a failed build.
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
@@ -269,12 +274,12 @@ jobs:
       - name: Collect release files and checksums
         run: |
           mkdir release
-          find artefacts -type f \( -name '*.tar.gz' -o -name '*.run' -o -name '*.deb' -o -name '*.rpm' -o -name '*.msi' -o -name '*.msix' -o -name '*.pkg' -o -name '*.dmg' -o -name '*.zip' -o -name 'liminal-runner-*.exe' \) -print0 |
+          find artefacts -type f \( -name '*.tar.gz' -o -name '*.run' -o -name '*.deb' -o -name '*.rpm' -o -name '*.msi' -o -name '*.msix' -o -name '*.pkg' -o -name '*.dmg' -o -name '*.zip' -o -name 'liminal-runner-*.exe' -o -name 'liminal-winui-shell-*.zip' \) -print0 |
             while IFS= read -r -d '' f; do
               # Example outputs share names across platforms, so prefix them with their artefact folder.
               dir="$(cut -d/ -f2 <<<"$f")"
               case "$f" in
-                */binaries-*|*/runner-*) cp "$f" release/ ;;
+                */binaries-*|*/runner-*|*/liminal-winui-shell-*) cp "$f" release/ ;;
                 *) cp "$f" "release/${dir}-$(basename "$f")" ;;
               esac
             done
