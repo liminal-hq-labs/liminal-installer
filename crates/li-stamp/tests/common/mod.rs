@@ -123,6 +123,7 @@ pub fn small_stamp() -> Stamp {
 		setup_icon: Some(IconSet::parse(&fixture("installer-win31.ico")).unwrap()),
 		uninstall_icon: Some(IconSet::parse(&fixture("uninstaller-win31.ico")).unwrap()),
 		manifest: Some(ExecutionLevel::RequireAdministrator),
+		look: Default::default(),
 	}
 }
 
@@ -138,6 +139,7 @@ pub fn default_stamp() -> Stamp {
 				.only_sizes(&[16, 32]),
 		),
 		manifest: Some(ExecutionLevel::RequireAdministrator),
+		look: Default::default(),
 	}
 }
 

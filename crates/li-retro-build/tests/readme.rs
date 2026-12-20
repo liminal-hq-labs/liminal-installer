@@ -144,3 +144,37 @@ fn a_windows_shortcut_to_a_program_named_without_its_extension_gets_the_extensio
 	});
 	assert_eq!(target, Some("planboard.exe"));
 }
+
+fn with_look(look: Option<li_model::Look>, accent: li_model::Accent) -> model::Project {
+	let mut project = fizz(None);
+	let target = project
+		.installer
+		.targets
+		.iter_mut()
+		.find(|t| t.id == "windows-x86")
+		.unwrap();
+	target.win32 = look.map(|look| li_model::Win32Options { look, accent });
+	li_retro_build::compile_win32(&project, "windows-x86", "1.0.0")
+		.unwrap()
+		.project
+}
+
+#[test]
+fn the_look_is_in_the_metadata_only_when_it_is_not_classic() {
+	use li_model::{Accent, Look};
+	// No table, or `classic`: the bytes are what they always were.
+	let plain = with_look(None, Accent::System);
+	assert_eq!(plain.meta(model::META_LOOK), None);
+	assert_eq!(plain.meta(model::META_ACCENT), None);
+	let classic = with_look(Some(Look::Classic), Accent::Theme);
+	assert_eq!(classic.encode().unwrap(), plain.encode().unwrap());
+	// `auto` and `modern` write keys 4 and 5, and they round-trip.
+	let auto = with_look(Some(Look::Auto), Accent::System);
+	assert_eq!(auto.meta(model::META_LOOK), Some("auto"));
+	assert_eq!(auto.meta(model::META_ACCENT), Some("system"));
+	let modern = with_look(Some(Look::Modern), Accent::Theme);
+	assert_eq!(modern.meta(model::META_LOOK), Some("modern"));
+	assert_eq!(modern.meta(model::META_ACCENT), Some("theme"));
+	let bytes = modern.encode().unwrap();
+	assert_eq!(model::Project::decode(&bytes).unwrap(), modern);
+}

@@ -33,6 +33,7 @@
 //!     setup_icon: Some(IconSet::parse(setup_ico)?),
 //!     uninstall_icon: Some(IconSet::parse(uninstall_ico)?.only_sizes(&[16, 32])),
 //!     manifest: Some(ExecutionLevel::RequireAdministrator),
+//!     look: Default::default(),
 //! };
 //! let stamped = pe::stamp(exe, &stamp)?;
 //! assert!(stamped.rsrc_len <= li_stamp::DEFAULT_RSRC_BUDGET);

@@ -69,7 +69,8 @@ struct Flags {
 	dump: Option<String>,
 	lpk: Option<String>,
 	shot: Option<String>,
-	/// Which parts of the modern look to use (`look::ALL` when absent): a testing flag.
+	/// Which parts of the modern look to use, whatever the project asks for: a testing switch (`/LOOK n`, bits as in
+	/// `look.rs`).
 	look: Option<u32>,
 	dat: Option<String>,
 	relaunched: bool,
@@ -191,9 +192,7 @@ fn real_main() -> i32 {
 		wizard.play(&read_text(path).unwrap_or_default());
 	}
 	wizard.shots = flags.shot.clone();
-	if let Some(l) = flags.look {
-		wizard.look = l;
-	}
+	wizard.look_forced = flags.look;
 	if let Some(path) = &flags.dump {
 		let p = ansi(path);
 		// SAFETY: creates the dump file, which stays open for the run.

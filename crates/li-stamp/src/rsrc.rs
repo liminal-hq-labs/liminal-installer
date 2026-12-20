@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 
 use crate::error::{Error, Result};
 use crate::ico::{IconImage, IconSet};
-use crate::manifest::{ExecutionLevel, manifest};
+use crate::manifest::{ExecutionLevel, Look, manifest_with_look};
 use crate::version::{ExeIdentity, version_resource};
 
 /// `RT_ICON`: one image of an icon.
@@ -279,6 +279,9 @@ pub struct Stamp {
 	pub uninstall_icon: Option<IconSet>,
 	/// The manifest's execution level; `None` writes no manifest.
 	pub manifest: Option<ExecutionLevel>,
+	/// What the manifest asks of Windows for the look (common controls 6 and DPI awareness); the
+	/// default asks for neither.
+	pub look: Look,
 }
 
 impl Stamp {
@@ -297,7 +300,12 @@ impl Stamp {
 			set.insert(RT_VERSION, 1, LANG_EN_US, version_resource(id)?);
 		}
 		if let Some(level) = self.manifest {
-			set.insert(RT_MANIFEST, 1, LANG_EN_US, manifest(level));
+			set.insert(
+				RT_MANIFEST,
+				1,
+				LANG_EN_US,
+				manifest_with_look(level, self.look),
+			);
 		}
 		Ok(set)
 	}
@@ -329,6 +337,7 @@ mod tests {
 			setup_icon: Some(set(&[(32, 4), (16, 4)])),
 			uninstall_icon: Some(set(&[(32, 4)])),
 			manifest: Some(ExecutionLevel::default()),
+			look: Look::default(),
 			identity: Some(ExeIdentity::default()),
 		};
 		let r = stamp.resources().unwrap();

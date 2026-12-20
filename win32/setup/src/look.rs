@@ -22,6 +22,50 @@ pub const DWM: u32 = 4;
 pub const ACCENT: u32 = 8;
 pub const ALL: u32 = DPI | FONT | DWM | ACCENT;
 
+/// The first Windows major version where `look = "auto"` turns modern: Windows 10 (owner decision 2). One
+/// number to change.
+pub const MODERN_FROM: u32 = 10;
+
+/// The parts of the look the project asks for, from its metadata keys 4 (`look`) and 5 (`accent`).
+///
+/// `classic` or no key is no part at all, so the window is what it always was. `modern` is every part on
+/// Windows Vista and later (each part still checks for itself, so it only takes what the system has). `auto`
+/// is the same from [`MODERN_FROM`] and nothing below it. `accent` of `theme` leaves the banner in the
+/// theme's colour.
+pub fn parts_for(look: &str, accent: &str) -> u32 {
+	let on = match look {
+		"modern" => true,
+		"auto" => windows_major().is_some_and(|major| major >= MODERN_FROM),
+		_ => false,
+	};
+	match (on, accent) {
+		(false, _) => 0,
+		(true, "theme") => ALL & !ACCENT,
+		(true, _) => ALL,
+	}
+}
+
+/// The running Windows' major version from `RtlGetVersion`, which does not lie about the version the way
+/// `GetVersion` does for a program the system thinks is old. `None` before Windows Vista, where the
+/// function is never looked for (Windows 95 to Me have no `ntdll`).
+pub fn windows_major() -> Option<u32> {
+	if !vista_plus() {
+		return None;
+	}
+	// SAFETY: `RtlGetVersion` fills an `OSVERSIONINFOW`; its size is the first DWORD and the major version
+	// the second.
+	unsafe {
+		let p = find(b"ntdll.dll\0", b"RtlGetVersion\0", false)?;
+		let f: unsafe extern "system" fn(*mut u8) -> i32 = core::mem::transmute(p);
+		let mut info = [0u8; 276];
+		info[..4].copy_from_slice(&276u32.to_le_bytes());
+		if f(info.as_mut_ptr()) != 0 {
+			return None;
+		}
+		Some(u32::from_le_bytes([info[4], info[5], info[6], info[7]]))
+	}
+}
+
 /// True on Windows Vista and later (NT 6): the only systems the modern look touches.
 pub fn vista_plus() -> bool {
 	// SAFETY: plain query of the version word.

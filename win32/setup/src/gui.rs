@@ -157,6 +157,8 @@ pub struct Wizard {
 	pub removing: bool,
 	/// Which parts of the modern look are on (`look::DPI` and the rest); they act only on Windows Vista and later.
 	pub look: u32,
+	/// The `/LOOK` testing switch, which overrides the project's look.
+	pub look_forced: Option<u32>,
 	/// The window's DPI; 96 unless the look scales the layout.
 	dpi: i32,
 	/// A DPI the window moved to, waiting for the next pass of the message loop to lay the page out again.
@@ -203,7 +205,8 @@ impl Wizard {
 			step: String::new(),
 			title: String::new(),
 			removing: false,
-			look: look::ALL,
+			look: 0,
+			look_forced: None,
 			dpi: 96,
 			pending_dpi: None,
 			accent: None,
@@ -275,10 +278,13 @@ impl Wizard {
 		unsafe { WriteFile(self.dump, text.as_ptr(), text.len() as u32, &mut n, null_mut()) };
 	}
 
-	fn ensure_window(&mut self) {
+	fn ensure_window(&mut self, look: &str, accent: &str) {
 		if !self.hwnd.is_null() {
 			return;
 		}
+		// The look is fixed when the window is made: the project's keys, or the testing switch.
+		self.look = self.look_forced.unwrap_or_else(|| look::parts_for(look, accent));
+		self.log(&format!("look: {}\n", self.look));
 		WIZARD.store(self as *mut Wizard, Ordering::Relaxed);
 		// SAFETY: standard window class and window creation with NUL-ended names.
 		unsafe {
@@ -1419,7 +1425,7 @@ fn window_text_of_heading(w: &Wizard) -> String {
 
 impl Gui for Wizard {
 	fn page(&mut self, page: &mut GuiPage<'_>) -> GuiEvent {
-		self.ensure_window();
+		self.ensure_window(page.look, page.accent);
 		if page.fresh {
 			self.build(page);
 			let d = self.describe(page);
@@ -1445,7 +1451,7 @@ impl Gui for Wizard {
 	}
 
 	fn working(&mut self, page: &mut GuiPage<'_>, progress: &Progress) -> bool {
-		self.ensure_window();
+		self.ensure_window(page.look, page.accent);
 		if page.fresh {
 			self.build(page);
 			let d = self.describe(page);

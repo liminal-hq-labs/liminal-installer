@@ -263,3 +263,50 @@ fn the_win32_stamp_is_the_identity() {
 	let dos = project.target("dos-x86").unwrap();
 	assert!(for_target(&project, dos, "1.0.0").win32_stamp().is_none());
 }
+
+#[test]
+fn the_manifest_follows_the_look() {
+	use li_build::identity::manifest_look;
+	use li_model::{Look, Win32Options};
+	let dir = fizz();
+	let mut project = load(dir.path()).unwrap();
+	let level = li_build::identity::EXECUTION_LEVEL.unwrap();
+	let manifest_of = |project: &li_build::project::Project| {
+		let target = project.target("windows-x86").unwrap();
+		let id = for_target(project, target, "1.0.0");
+		assert_eq!(
+			id.version_tab.as_ref().unwrap().look,
+			target.win32.map_or(Look::Classic, |w| w.look)
+		);
+		li_stamp::manifest::manifest_with_look(level, manifest_look(id.version_tab.unwrap().look))
+	};
+	// A target with no table gets today's manifest, byte for byte.
+	let classic = manifest_of(&project);
+	assert_eq!(classic, li_stamp::manifest::manifest(level));
+	for look in [Look::Auto, Look::Modern] {
+		let target = project
+			.installer
+			.targets
+			.iter_mut()
+			.find(|t| t.id == "windows-x86")
+			.unwrap();
+		target.win32 = Some(Win32Options {
+			look,
+			..Win32Options::default()
+		});
+		let text = String::from_utf8(manifest_of(&project)).unwrap();
+		assert!(text.contains("Microsoft.Windows.Common-Controls"));
+		assert!(text.contains("PerMonitorV2"));
+	}
+	let target = project
+		.installer
+		.targets
+		.iter_mut()
+		.find(|t| t.id == "windows-x86")
+		.unwrap();
+	target.win32 = Some(Win32Options {
+		look: Look::Classic,
+		..Win32Options::default()
+	});
+	assert_eq!(manifest_of(&project), classic);
+}

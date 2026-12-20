@@ -13,9 +13,7 @@
 use std::process::ExitCode;
 use std::time::Instant;
 
-use li_stamp::{
-	ExeIdentity, ExecutionLevel, FixedVersion, IconSet, Look, Stamp, manifest_with_look, pe,
-};
+use li_stamp::{ExeIdentity, ExecutionLevel, FixedVersion, IconSet, Stamp, pe};
 
 fn fixed(version: &str) -> FixedVersion {
 	let mut parts = [0u16; 4];
@@ -31,17 +29,8 @@ fn fixed(version: &str) -> FixedVersion {
 
 fn main() -> ExitCode {
 	let args: Vec<String> = std::env::args().skip(1).collect();
-	let (args, look) = match args.as_slice() {
-		[rest @ .., look] if look.starts_with("--look=") => (
-			rest.to_vec(),
-			look.trim_start_matches("--look=").to_string(),
-		),
-		all => (all.to_vec(), String::new()),
-	};
 	let [input, output, setup, uninstall, name, publisher, version] = args.as_slice() else {
-		eprintln!(
-			"usage: stamp IN.EXE OUT.EXE SETUP.ICO UNINST.ICO NAME PUBLISHER VERSION [--look=styles,dpi]"
-		);
+		eprintln!("usage: stamp IN.EXE OUT.EXE SETUP.ICO UNINST.ICO NAME PUBLISHER VERSION");
 		return ExitCode::from(2);
 	};
 	let run = || -> Result<(), Box<dyn std::error::Error>> {
@@ -63,21 +52,9 @@ fn main() -> ExitCode {
 			setup_icon: Some(IconSet::parse(&std::fs::read(setup)?)?),
 			uninstall_icon: Some(IconSet::parse(&std::fs::read(uninstall)?)?.only_sizes(&[16, 32])),
 			manifest: Some(ExecutionLevel::RequireAdministrator),
+			look: Default::default(),
 		};
-		let mut stamp = stamp;
-		let look = Look {
-			visual_styles: look.contains("styles"),
-			dpi_aware: look.contains("dpi"),
-		};
-		let mut resources = stamp.resources()?;
-		resources.insert(
-			li_stamp::rsrc::RT_MANIFEST,
-			1,
-			li_stamp::rsrc::LANG_EN_US,
-			manifest_with_look(ExecutionLevel::AsInvoker, look),
-		);
-		stamp.manifest = None;
-		let out = pe::stamp_resources(&exe, &resources)?;
+		let out = pe::stamp(&exe, &stamp)?;
 		let mut times: Vec<f64> = (0..200)
 			.map(|_| {
 				let t = Instant::now();
