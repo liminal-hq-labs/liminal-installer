@@ -105,6 +105,19 @@ A page keeps all of its layout's text: each paragraph, with the values it names 
 
 Every page has the same window: the page area is 450 pixels tall (340 on a screen under 600 pixels high; with a side image, the picture's height), so the sidebar, the page and the button row stay where they are from Welcome to Done. A page fuller than that shortens its licence box (which scrolls) down to 72 pixels first, then is laid out again with its rows closer (a check box or radio button every 18 pixels, not 21, and 4-pixel gaps), and only a page that still needs more grows the window, once: the window never gets shorter, so every later page has the same size. Back, Next and Cancel keep their own places on every page, so a page without Back leaves a gap where it would be (D131). Tab and Shift+Tab move the focus, Space presses the focused button, check box or radio button, and Return presses the default button. `wine-e2e.sh` reads the `geometry:` lines the `/DUMP` log carries and fails when the window's rectangle changes.
 
+### The modern look
+
+`[target.win32] look` (D227, D228) reaches the runtime as format 8 metadata key 4 (`auto` or `modern`; `classic` writes nothing) and `accent` as key 5 (`system` or `theme`). `look.rs` turns the keys into parts when the window is made, and each part still checks for itself, so a system only takes what it has:
+
+| Part | What it does | Where it runs |
+|---|---|---|
+| DPI | Scales the layout, the side picture and the fonts with `GetDpiForWindow` (else the screen's DPI) and re-lays the window on `WM_DPICHANGED` | Windows Vista and later; at 96 DPI it is the identity |
+| Font | Segoe UI 9 pt from the system's message font, a bold heading and a 14 pt banner | Windows Vista and later |
+| Window | Dark title bar when the apps theme is dark, rounded corners and the Mica backdrop (`DwmSetWindowAttribute`) | whatever DWM knows |
+| Accent | The side panel takes the system accent (`DwmGetColorizationColor`), with white or black text by luminance; `accent = theme` keeps the theme's colour | Windows Vista and later |
+
+`modern` turns every part on; `auto` does so only from `look::MODERN_FROM` (Windows 10, owner decision 2) and is otherwise classic. The manifest (identity, `docs/stamp.md`) adds common controls 6 and per-monitor-v2 DPI for `auto` and `modern`, so on Windows XP to 8.1 the controls take the system's style while the layout and font stay classic (owner decision 3); Windows 95 to 2000 ignore it. Only `LoadLibraryA`, `GetDeviceCaps`, `CreateFontIndirectA`, `StretchDIBits` and `SystemParametersInfoA` are imported by name, all in Windows 95 and on `imports.allow`; every newer function and `RtlGetVersion` is found with `GetProcAddress` after the platform check, so the Windows 95 code path is the old one. The page body stays light in dark mode (comctl6 controls do not follow the theme). `/LOOK n` (bits 1 DPI, 2 font, 4 window, 8 accent) overrides the project, for tests and screenshots.
+
 ## Shortcuts, Add/Remove Programs and the uninstaller
 
 - **Shortcuts** are `.lnk` files written through `IShellLink` and `IPersistFile` (COM from `ole32`, which Windows 95 has) into `Programs\<product name>\<shortcut name>.lnk` of the current user's Start menu (D65). The calls go through hand-written vtables. Program Manager DDE was rejected because later shells half support it, and writing the `.lnk` format by hand because it has to be right for every shell version.
@@ -159,7 +172,7 @@ The compiled project is `li-retro`'s `Project`, format version 5 (4, 3 and 2 are
 - **"Launch after setup"** on the last page is a check box that does nothing yet.
 - **No disk spanning**, as for DOS: the runtime reads volume 1 of `SETUP.LPK`.
 - **ANSI only.** Names are converted with the machine's ANSI code page, so a name the code page lacks becomes `?`. Windows 2000 and later with a non-Latin system locale will show those characters wrong; the Unicode file APIs are not in Windows 95.
-- **No visual styles or high-DPI manifest**, and the banner is a fixed teal.
+- **The classic look is the default**: no visual styles, fixed-pixel layout and a teal banner, unless the target asks for `look = "auto"` or `"modern"` (see below).
 - **No uninstaller on a read-only or removed install folder**: Add/Remove Programs shows the entry, and running it reports the missing file.
 
 ## Verification
@@ -177,6 +190,5 @@ The compiled project is `li-retro`'s `Project`, format version 5 (4, 3 and 2 are
 
 - Run it on the Windows Me machine, on Windows 95 and 98 if a machine or image is available, and on 64-bit Windows 11.
 - The launch-after-setup box, a repair command and `launch`, URL schemes and the shell verbs beyond `open`, and a per-machine install with an administrator prompt.
-- A `.res` with an icon and version information, and an optional manifest for visual styles that keeps the 95 look off.
 - A Unicode path for Windows NT: `...W` imports behind a runtime check, so a name outside the ANSI code page survives.
 - Draw the theme's art in the banner from the compiled layout.

@@ -41,7 +41,7 @@ The crate takes plain data and knows nothing of a project; `li-build` derives th
 | `IconSet::only_sizes`, `classic_16_colour`, `to_ico`; `IconImage::to_ico` | Pick images for a group; the image Windows 3.1 shows; write a set or one image back as an `.ico` (for a preview's data URL) |
 | `ExeIdentity` | The eight version strings, `Comments`, and the fixed file and product versions (`FixedVersion([u16; 4])`) |
 | `ExecutionLevel` | `AsInvoker`, `HighestAvailable` or `RequireAdministrator` (the default) |
-| `Stamp { identity, setup_icon, uninstall_icon, manifest }` | What a setup program is stamped with; every part optional, a missing part is left out |
+| `Stamp { identity, setup_icon, uninstall_icon, manifest, look }` | What a setup program is stamped with; every part optional, a missing part is left out |
 | `Stamp::resources() -> ResourceSet` | The resources: icons numbered from 1 for group 1 and on for group 2, groups 1 and 2, version 1, manifest 1, all US English |
 | `ResourceSet` | Resources by (type, id, language); `insert`, `add_icon_group`, `write(rva)` |
 | `pe::stamp(exe, &Stamp)`, `pe::stamp_resources(exe, &ResourceSet)` | The stamped file as a new `Vec<u8>`, with the section's length, RVA and whether it replaced one (`Stamped`) |
@@ -127,7 +127,7 @@ An empty string is left out of the table. A string with a NUL or over 1024 UTF-1
 
 ## The manifest
 
-`RT_MANIFEST` 1 (D203) is fixed text with one choice, the execution level (default `requireAdministrator`): `trustInfo` in the `asm.v2` namespace, `compatibility` with the Vista, 7, 8, 8.1 and 10 `supportedOS` ids, UTF-8 without a byte order mark and CRLF line ends. There is no common controls 6 dependency, so the setup program keeps the Windows 95 look on every system, and no `dpiAware`, because its layout is in fixed pixels and Windows should scale it. Windows 95 to Me and 2000 ignore the resource. `crates/li-stamp/tests/golden/manifest.xml.golden` is the exact text (named so that the header check, which wants a licence comment in every `.xml` file, leaves the resource bytes alone). To ship without a manifest, set `Stamp::manifest` to `None`.
+`RT_MANIFEST` 1 (D203, D228) is fixed text with two choices, the execution level (default `requireAdministrator`) and a `Look`: `trustInfo` in the `asm.v2` namespace, `compatibility` with the Vista, 7, 8, 8.1 and 10 `supportedOS` ids, UTF-8 without a byte order mark and CRLF line ends. The default `Look` adds no common controls 6 dependency, so the setup program keeps the Windows 95 look on every system, and no `dpiAware`, so Windows scales its fixed-pixel layout. `manifest_with_look` adds the `Microsoft.Windows.Common-Controls` 6.0 dependency (`visual_styles`) and per-monitor-v2 DPI awareness (`dpi_aware`, `PerMonitorV2,PerMonitor`), which the runtime then uses only when its project asks for a modern look; `li_build::identity::manifest_look` maps `[target.win32] look` to it (`classic` gets neither, `auto` and `modern` both). Windows 95 to Me and 2000 ignore the resource. `crates/li-stamp/tests/golden/manifest.xml.golden` is the exact classic text and `manifest-modern.xml.golden` the one with both looks (named so that the header check, which wants a licence comment in every `.xml` file, leaves the resource bytes alone). To ship without a manifest, set `Stamp::manifest` to `None`.
 
 ## NE: Windows 3.1 icons
 
