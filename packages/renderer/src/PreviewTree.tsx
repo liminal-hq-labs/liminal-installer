@@ -993,7 +993,7 @@ function ModernFrame({ cx, pt }: { cx: Ctx; pt: Parts }): ReactNode {
 }
 
 /** Windows 11: a Mica window with caption buttons, a step rail, a status band and a command footer. */
-function Win11Frame({ cx, pt }: { cx: Ctx; pt: Parts }): ReactNode {
+function Win11Frame({ cx, pt, native }: { cx: Ctx; pt: Parts; native: boolean }): ReactNode {
 	const bd = pt.backdrop ? props(pt.backdrop) : {};
 	const fp = props(pt.frame);
 	const footerKids = pt.footer.flatMap((f) => f.children ?? []);
@@ -1008,36 +1008,38 @@ function Win11Frame({ cx, pt }: { cx: Ctx; pt: Parts }): ReactNode {
 	};
 	return (
 		<div className={pv('pv-stage')} {...at(cx, pt.backdrop)}>
-			<div className={pv('pv-k-wall')} aria-hidden="true" />
+			{native ? null : <div className={pv('pv-k-wall')} aria-hidden="true" />}
 			<div
 				className={pv('pv-m-window', 'pv-k-window')}
 				{...at(cx, pt.frame)}
 				role="dialog"
 				aria-label={text(cx, String(fp.label ?? fp.title ?? ''))}
 			>
-				<div className={pv('pv-m-title', 'pv-k-title')}>
-					<span className={pv('pv-m-name')}>
-						{fp.icon ? <ArtSvg art={fp.icon} /> : null}
-						<span>{text(cx, String(fp.title ?? ''))}</span>
-					</span>
-					<span className={pv('pv-k-caption')} aria-hidden="true">
-						<i>
-							<svg {...glyph}>
-								<path d="M0 5h10" />
-							</svg>
-						</i>
-						<i>
-							<svg {...glyph}>
-								<rect x="0.5" y="0.5" width="9" height="9" rx="1.5" />
-							</svg>
-						</i>
-						<i>
-							<svg {...glyph}>
-								<path d="M0 0l10 10M10 0L0 10" />
-							</svg>
-						</i>
-					</span>
-				</div>
+				{native ? null : (
+					<div className={pv('pv-m-title', 'pv-k-title')}>
+						<span className={pv('pv-m-name')}>
+							{fp.icon ? <ArtSvg art={fp.icon} /> : null}
+							<span>{text(cx, String(fp.title ?? ''))}</span>
+						</span>
+						<span className={pv('pv-k-caption')} aria-hidden="true">
+							<i>
+								<svg {...glyph}>
+									<path d="M0 5h10" />
+								</svg>
+							</i>
+							<i>
+								<svg {...glyph}>
+									<rect x="0.5" y="0.5" width="9" height="9" rx="1.5" />
+								</svg>
+							</i>
+							<i>
+								<svg {...glyph}>
+									<path d="M0 0l10 10M10 0L0 10" />
+								</svg>
+							</i>
+						</span>
+					</div>
+				)}
 				<div className={pv('pv-m-main', 'pv-k-main')}>
 					{pt.side.length ? (
 						<div className={pv('pv-m-side', 'pv-k-rail')}>
@@ -1062,10 +1064,17 @@ function Win11Frame({ cx, pt }: { cx: Ctx; pt: Parts }): ReactNode {
 					</span>
 				</div>
 			</div>
-			<div className={pv('pv-k-mark')}>
-				{text(cx, [bd.title, bd.subtitle].filter((x) => typeof x === 'string' && x).join(' · '))}
-			</div>
-			<div className={pv('pv-k-credit')}>{text(cx, String(bd.credit ?? ''))}</div>
+			{native ? null : (
+				<>
+					<div className={pv('pv-k-mark')}>
+						{text(
+							cx,
+							[bd.title, bd.subtitle].filter((x) => typeof x === 'string' && x).join(' · '),
+						)}
+					</div>
+					<div className={pv('pv-k-credit')}>{text(cx, String(bd.credit ?? ''))}</div>
+				</>
+			)}
 		</div>
 	);
 }
@@ -1092,6 +1101,7 @@ export function PreviewTree({ root, options: o }: { root: LayoutNode; options: R
 	};
 	const pt = split(root);
 	const { w, h } = STAGE[look];
+	const native = o.fit === 'native' && look === 'win11';
 	const editing = o.interact?.mode === 'edit';
 	const hover = useRef<HTMLElement | null>(null);
 	const setHover = (el: HTMLElement | null) => {
@@ -1101,7 +1111,13 @@ export function PreviewTree({ root, options: o }: { root: LayoutNode; options: R
 		hover.current = el;
 	};
 	return (
-		<StageBox look={look} w={w} h={h} contain={o.fit === 'contain'}>
+		<StageBox
+			look={look}
+			w={w}
+			h={h}
+			contain={o.fit === 'contain' || o.fit === 'native'}
+			native={native}
+		>
 			<div
 				className={pv(
 					'pv',
@@ -1111,9 +1127,12 @@ export function PreviewTree({ root, options: o }: { root: LayoutNode; options: R
 					isClassicWindows(look) && 'pv-win95',
 					o.renderer === 'tui' && 'pv-tui',
 					editing && 'pv-editing',
+					native && 'pv-native',
 				)}
 				data-renderer={o.renderer}
 				data-look={look}
+				data-native={native ? 'true' : undefined}
+				data-accent={native ? (o.accent ?? 'system') : undefined}
 				data-scheme={o.scheme ?? 'system'}
 				data-mode={o.interact?.mode}
 				{...(editing ? o.interact?.edit?.rootProps : undefined)}
@@ -1137,7 +1156,7 @@ export function PreviewTree({ root, options: o }: { root: LayoutNode; options: R
 				) : look === 'win95' ? (
 					<WizardFrame cx={cx} pt={pt} wizard={o.wizard} />
 				) : look === 'win11' ? (
-					<Win11Frame cx={cx} pt={pt} />
+					<Win11Frame cx={cx} pt={pt} native={native} />
 				) : (
 					<ModernFrame cx={cx} pt={pt} />
 				)}
@@ -1204,18 +1223,20 @@ function StageBox({
 	w,
 	h,
 	contain = false,
+	native = false,
 	children,
 }: {
 	look: Look;
 	w: number;
 	h: number;
 	contain?: boolean;
+	native?: boolean;
 	children: ReactNode;
 }) {
 	const box = useRef<HTMLDivElement>(null);
 	useLayoutEffect(() => {
 		const el = box.current;
-		if (!el) return;
+		if (!el || native) return;
 		const fit = () => {
 			const stage = el.firstElementChild as HTMLElement | null;
 			if (contain) {
@@ -1234,9 +1255,14 @@ function StageBox({
 		const observer = new ResizeObserver(fit);
 		observer.observe(el);
 		return () => observer.disconnect();
-	}, [w, h, look, contain]);
+	}, [w, h, look, contain, native]);
 	return (
-		<div ref={box} className={pv('pv-fit', contain && 'pv-contain')} data-w={w} data-h={h}>
+		<div
+			ref={box}
+			className={pv('pv-fit', contain && 'pv-contain', native && 'pv-native-fit')}
+			data-w={w}
+			data-h={h}
+		>
 			{children}
 		</div>
 	);

@@ -31,7 +31,7 @@ use li_engine::bundle::PROJECT_DIR;
 use li_pack::{Lip, sha256_hex};
 use li_package::PackageError;
 use li_package::PackageInfo;
-use li_render_web::look::{look_of, window_size};
+use li_render_web::look::{look_of, window_of};
 use li_runner::appended;
 use serde_json::{Value, json};
 
@@ -194,7 +194,7 @@ pub fn build(
 	progress.phase(Phase::Write, "manifest.json");
 	let p = &req.project.installer.product;
 	let look = look_of(req.project, req.target);
-	let (width, height) = window_size(look);
+	let (width, height) = window_of(req.project, req.target);
 	let manifest: Value = json!({
 		"format": 1,
 		"product": {

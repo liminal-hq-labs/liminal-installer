@@ -39,7 +39,27 @@ A project with no flow for a mode gets the renderer's own screens, drawn inside 
 
 ## Window and look
 
-A target whose renderer is `web` has a look picked by its theme and its stage's `style`: `fizz-modern` or `style = "win11"` is Windows 11, the `neutral` theme is Neutral, anything else is Afterglow. The window opens at the look's stage size (Afterglow and Neutral 1024 by 720, Windows 11 1100 by 720), and the stage scales to the window as it is resized. The table is in `li_render_web::look` and the renderer's `STAGE`, and the two are kept the same.
+A target whose renderer is `web` has a look picked by its theme and its stage's `style`: `fizz-modern` or `style = "win11"` is Windows 11, the `neutral` theme is Neutral, anything else is Afterglow. Afterglow and Neutral open at 1024 by 720 and scale their stage to the window as it is resized (the table is in `li_render_web::look` and the renderer's `STAGE`, kept the same).
+
+**Windows 11 is the host's own window.** The runner never draws window chrome inside its real window: no drawn title bar or caption buttons, no border or shadow, no wallpaper. The renderer is asked for `fit: 'native'`, which draws only the client area: Fluent tokens with `light-dark()`, the system's accent through the CSS `AccentColor` keyword, and no wall, title or credit line. The window itself is Windows': created transparent, not resizable and not maximisable, centred, and sized to the area the page fills.
+
+`RunInfo.window` (`RunWindow`) carries everything the shell and the page need. `titlebar`, `backdrop`, `solid_when_unfocused` and `accent` come from the target's `[target.window]` (`docs/runtime-options.md`), the size from the theme or the look, and every field has a default:
+
+| Field | Values | Default | Does |
+|---|---|---|---|
+| `width`, `height` | CSS pixels | 680 by 480 for Windows 11 | The area the page fills. A theme sets both with `width` and `height` on its stage's root, within 480 by 320 and 1600 by 1200 |
+| `titlebar` | `native`, `custom` | `native` | `native` is the system's title bar. `custom` removes the frame and the page draws the shared window chrome (`@liminal-hq/studio-chrome`, minimise and close only, double-click off, drag by the bar) in its Windows 11 style, 32 px taller |
+| `backdrop` | `mica`, `acrylic`, `none` | `mica` | The material behind the transparent page, asked of the vendored window-effects plugin. Where the plugin reports the system cannot draw it, the page is solid (`#f3f3f3` or `#202020`) |
+| `solid_when_unfocused` | boolean | `true` | The page turns solid while the window is not the active one. Windows flattens Mica and Acrylic then anyway, so `false` has little visible effect there |
+| `accent` | `system`, `theme` | `system` | `theme` keeps the look's own brand colour |
+
+The page marks the document `data-backdrop="mica"` (or `acrylic`) once the material is applied, and its surfaces become transparent only then. It asks again when the system's light or dark setting changes. No DWM caption colours are set: an explicit caption colour replaces the Mica under the bar.
+
+**Previews may draw a frame; the runner never does.** The Studio's preview of a `fit: 'native'` page can draw a marked frame around it to show what Windows will draw; the runner passes no frame, and a test holds it to that.
+
+**The window cannot start.** The shell exits with code 4 when it cannot make or show its window (a system with no WebView2 shows the system's own message first). A first-stage program that started the runner reads 4 as "run the classic setup instead".
+
+The plugin behind the backdrop is Waypoint's `window-effects`, vendored in `apps/runner/src-tauri/plugins/window-effects` (`PROVENANCE.md` there says how it is refreshed). It is not edited here.
 
 ## Keyboard and accessibility
 

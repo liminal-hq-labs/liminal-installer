@@ -29,9 +29,10 @@ pub mod tree;
 pub mod ui;
 pub mod wire;
 
+pub use li_model::{Accent, Backdrop, Titlebar};
 pub use session::{HeadlessReport, Session, run_headless};
 pub use ui::{WebProvider, WebUi, next_is_disabled, walk};
 pub use wire::{
 	PageAnswer, PageKind, PageUpdate, PageView, ProgressView, RunComponent, RunEvent, RunInfo,
-	RunMode, RunProduct, ShellError, ShellErrorKind, WindowSize,
+	RunMode, RunProduct, RunWindow, ShellError, ShellErrorKind,
 };

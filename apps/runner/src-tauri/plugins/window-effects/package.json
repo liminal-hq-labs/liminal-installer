@@ -1,0 +1,15 @@
+{
+	"name": "@liminal-hq/plugin-window-effects",
+	"version": "0.1.0",
+	"license": "Apache-2.0 OR MIT",
+	"private": true,
+	"type": "module",
+	"types": "./guest-js/index.ts",
+	"main": "./guest-js/index.ts",
+	"exports": {
+		".": "./guest-js/index.ts"
+	},
+	"dependencies": {
+		"@tauri-apps/api": "^2"
+	}
+}

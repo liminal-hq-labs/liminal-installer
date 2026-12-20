@@ -1,0 +1,39 @@
+/*
+ * (c) Copyright 2026 Liminal HQ, Scott Morris
+ * SPDX-License-Identifier: Apache-2.0 OR MIT
+ */
+
+/* The chrome's tokens, set to Windows 11's: a 32 px bar over Mica, 8 px corners, Fluent text colours. */
+.surface {
+	--lic-title-bar-height: 32px;
+	--lic-title-bar-opacity: 0;
+	--lic-window-radius: 8px;
+	--lic-bg-chrome: transparent;
+	--lic-bg-chrome-unfocused: transparent;
+	--lic-text-primary: light-dark(rgba(0, 0, 0, 0.8956), #ffffff);
+	--lic-text-muted: light-dark(rgba(0, 0, 0, 0.4458), rgba(255, 255, 255, 0.5442));
+	--lic-control-bg-hover: light-dark(rgba(0, 0, 0, 0.0373), rgba(255, 255, 255, 0.0605));
+	--lic-border-subtle: light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.1));
+	color-scheme: light dark;
+	font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+	display: flex;
+	flex-direction: column;
+}
+
+.bar {
+	border-bottom: 0;
+	font-size: 12px;
+	padding-inline-start: 12px;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.icon {
+	display: inline-flex;
+	width: 16px;
+	height: 16px;
+}
+
+.icon svg {
+	width: 16px;
+	height: 16px;
+}

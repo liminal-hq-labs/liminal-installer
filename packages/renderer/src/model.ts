@@ -160,8 +160,18 @@ export interface RenderOptions {
 	scheme?: Scheme;
 	/** Whether a `web` or `canvas` preview carries its renderer badge. Default true; the web runner turns it off. */
 	badge?: boolean;
-	/** `contain` fills the parent and fits the whole stage in it; the default fits its width. */
-	fit?: 'width' | 'contain';
+	/**
+	 * `contain` fills the parent and fits the whole stage in it; the default fits its width. `native`
+	 * is for a host whose own window is the Windows 11 window (the web runner on Windows): the page
+	 * fills the host at its natural size, with no wallpaper, caption bar or credit line, and its
+	 * surfaces let the host's backdrop (Mica) show. Other looks treat it as `contain`.
+	 */
+	fit?: 'width' | 'contain' | 'native';
+	/**
+	 * For `fit: 'native'`: where the accent colour comes from. `system` (the default) is the
+	 * window's own accent; `theme` keeps the look's brand colour.
+	 */
+	accent?: 'system' | 'theme';
 	/** Where a node came from, as its `data-node-path` key, so a click can select it. */
 	pathOf?: (node: LayoutNode) => string | undefined;
 	/** For `win32-classic`: the side picture and step caption the setup program draws. */

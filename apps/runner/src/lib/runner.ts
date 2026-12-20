@@ -9,7 +9,7 @@ import type { RunEvent } from '@liminal-hq/installer-protocol/generated/RunEvent
 import type { RunInfo } from '@liminal-hq/installer-protocol/generated/RunInfo';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { t } from '../i18n/messages';
-import { describeError, type RunnerApi } from './api';
+import { describeError, type Effects, type RunnerApi } from './api';
 import { isForward } from './keys';
 
 export type Phase = 'starting' | 'running' | 'done' | 'cancelled' | 'failed';
@@ -33,6 +33,8 @@ export interface RunnerState {
 
 export interface Runner {
 	store: StoreApi<RunnerState>;
+	/** The window's backdrop, where the shell has one. */
+	effects: Effects | undefined;
 	/** Starts listening and starts the run. */
 	start(): Promise<() => void>;
 	/** A control changed: remember it and ask which nodes are on now. */
@@ -147,6 +149,7 @@ export function createRunner(api: RunnerApi): Runner {
 
 	return {
 		store,
+		effects: api.effects,
 		async start() {
 			const stop = await api.onEvent(apply);
 			const seen = await api.start();

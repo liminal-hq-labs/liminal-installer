@@ -12,14 +12,17 @@
 //! 3. Takes the page's answers, cancel and changes (`runner_answer`, `runner_cancel`,
 //!    `runner_update`) and hands them to the session.
 //! 4. Sizes and shows the window from the run's first event, and exits with the run's code. Closing
-//!    the window mid-run cancels it and waits for the rollback.
+//!    the window mid-run cancels it and waits for the rollback. A window that cannot start ends the
+//!    program with exit code 4.
 
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::Mutex;
 
 use li_render_web::cli::{RunnerCli, parse_args, run_headless_main};
-use li_render_web::{PageAnswer, PageUpdate, RunEvent, Session, ShellError, ShellErrorKind};
+use li_render_web::{
+	PageAnswer, PageUpdate, RunEvent, RunWindow, Session, ShellError, ShellErrorKind, Titlebar,
+};
 use serde_json::{Map, Value};
 use tauri::{Emitter, LogicalSize, Manager, State, WindowEvent};
 
@@ -55,7 +58,8 @@ impl Snapshot {
 			.collect()
 	}
 
-	/// The process exit code the run ended with: 0 done, 3 cancelled, 1 failed.
+	/// The process exit code the run ended with: 0 done, 3 cancelled, 1 failed (4, no window, is the
+	/// shell's own).
 	fn exit_code(&self) -> i32 {
 		match self.last {
 			Some(RunEvent::Done) => 0,
@@ -86,14 +90,34 @@ fn session(shell: &Shell) -> Res<Arc<Session>> {
 		.ok_or_else(|| ShellError::new(ShellErrorKind::NotStarted, "the run has not started"))
 }
 
-/// Sizes the window to the run's look, centres it and shows it.
-fn present(app: &tauri::AppHandle, width: u32, height: u32) {
-	if let Some(window) = app.get_webview_window("main") {
-		let _ = window.set_size(LogicalSize::new(f64::from(width), f64::from(height)));
-		let _ = window.center();
-		let _ = window.show();
-		let _ = window.set_focus();
+/// The exit code when the window cannot start: the system has no web view, or the window is gone.
+/// A first-stage program that started the runner reads it as "run the classic setup instead".
+const EXIT_NO_WINDOW: u8 = 4;
+
+/// The height of the shared window chrome's title bar, which a custom title bar adds to the page.
+const CUSTOM_BAR: f64 = 32.0;
+
+/// Sizes the window to the run's settings, centres it and shows it. The page fills a fixed-size
+/// window the person cannot maximise, with the system's own title bar or, for a custom one, none
+/// (the page draws the shared chrome in its place).
+fn present(app: &tauri::AppHandle, window: &RunWindow) -> tauri::Result<()> {
+	let main = app
+		.get_webview_window("main")
+		.ok_or(tauri::Error::WindowNotFound)?;
+	main.set_resizable(false)?;
+	main.set_maximizable(false)?;
+	let custom = window.titlebar == Titlebar::Custom;
+	if custom {
+		main.set_decorations(false)?;
 	}
+	let bar = if custom { CUSTOM_BAR } else { 0.0 };
+	main.set_size(LogicalSize::new(
+		f64::from(window.width),
+		f64::from(window.height) + bar,
+	))?;
+	main.center()?;
+	main.show()?;
+	main.set_focus()
 }
 
 #[tauri::command]
@@ -114,8 +138,13 @@ fn runner_start(app: tauri::AppHandle, shell: State<Shell>) -> Res<Vec<RunEvent>
 	let snapshot = shell.snapshot.clone();
 	std::thread::spawn(move || {
 		while let Some(event) = session.recv() {
-			if let RunEvent::Info { info } = &event {
-				present(&app, info.window.width, info.window.height);
+			if let RunEvent::Info { info } = &event
+				&& present(&app, &info.window).is_err()
+			{
+				// No window to show: stop the run and tell whoever started us.
+				session.cancel();
+				app.exit(i32::from(EXIT_NO_WINDOW));
+				return;
 			}
 			if let Ok(mut s) = snapshot.lock() {
 				s.record(&event);
@@ -175,6 +204,7 @@ pub fn run() -> ExitCode {
 	};
 	let built = tauri::Builder::default()
 		.plugin(tauri_plugin_dialog::init())
+		.plugin(tauri_plugin_window_effects::init())
 		.manage(shell)
 		.invoke_handler(tauri::generate_handler![
 			runner_start,
@@ -209,7 +239,7 @@ pub fn run() -> ExitCode {
 		}
 		Err(e) => {
 			eprintln!("liminal-runner: cannot open a window: {e}");
-			ExitCode::from(1)
+			ExitCode::from(EXIT_NO_WINDOW)
 		}
 	}
 }

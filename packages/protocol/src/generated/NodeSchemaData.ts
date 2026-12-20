@@ -113,6 +113,20 @@ export const NODE_SCHEMA: NodeSchema = {
 					"help": "The credit line."
 				},
 				{
+					"name": "width",
+					"type": "number",
+					"values": [],
+					"renderers": [],
+					"help": "In a stage, the width in pixels of the area a web window's page fills."
+				},
+				{
+					"name": "height",
+					"type": "number",
+					"values": [],
+					"renderers": [],
+					"help": "In a stage, the height in pixels of the area a web window's page fills."
+				},
+				{
 					"name": "taskbar",
 					"type": "placeholder-text",
 					"values": [],

@@ -7,10 +7,12 @@ import { PreviewTree, fill, type LayoutNode, type Live } from '@liminal-hq/insta
 import { useEffect, useMemo, useRef } from 'react';
 import { useStore } from 'zustand';
 import { t } from '../i18n/messages';
+import { useBackdrop } from '../lib/backdrop';
 import { backAction, enterAction, escapeAction, FIRST_FOCUS, pathsOf } from '../lib/keys';
 import type { Runner } from '../lib/runner';
 import { synthScreen, type SynthKind } from '../lib/synth';
 import styles from './App.module.css';
+import { CustomFrame } from './CustomFrame';
 
 /** The heading a screen reader hears when a page appears: the page window's label or title. */
 function pageTitle(root: LayoutNode, vars: Record<string, string>): string {
@@ -46,6 +48,7 @@ export function App({ runner }: { runner: Runner }) {
 		if (synth) return synthScreen(synth, info, s.message);
 		return page?.layout ?? null;
 	}, [info, synth, page, s.message]);
+	useBackdrop(runner.effects, info?.window, tree !== null);
 	const paths = useMemo(() => (tree ? pathsOf(tree) : new Map<LayoutNode, string>()), [tree]);
 	const off = useMemo(() => new Set(s.disabled), [s.disabled]);
 
@@ -119,8 +122,8 @@ export function App({ runner }: { runner: Runner }) {
 			</main>
 		);
 	}
-	return (
-		<main className={styles.root} aria-label={t('runner.window', { name: info.product.name })}>
+	const body = (
+		<>
 			<div className={styles.stage} ref={stage}>
 				<PreviewTree
 					root={tree}
@@ -131,7 +134,8 @@ export function App({ runner }: { runner: Runner }) {
 						state: s.values,
 						components: info.components,
 						live,
-						fit: 'contain',
+						fit: 'native',
+						accent: info.window.accent,
 						scheme: 'system',
 						badge: false,
 						interact: {
@@ -153,6 +157,17 @@ export function App({ runner }: { runner: Runner }) {
 						? t('runner.announce.progress', { percent: tenth })
 						: announced}
 			</div>
+		</>
+	);
+	return (
+		<main className={styles.root} aria-label={t('runner.window', { name: info.product.name })}>
+			{info.window.titlebar === 'custom' ? (
+				<CustomFrame tree={tree} vars={s.vars}>
+					{body}
+				</CustomFrame>
+			) : (
+				body
+			)}
 		</main>
 	);
 }

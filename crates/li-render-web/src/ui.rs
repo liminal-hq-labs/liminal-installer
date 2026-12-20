@@ -17,11 +17,11 @@ use li_model::{Component, Layout, Node, Step, StepType};
 use li_runner::{RunnerError, RunnerResult, UiContext, UiProvider};
 use serde_json::{Map, Value, json};
 
-use crate::look::{look_of, window_size};
+use crate::look::{look_of, window_of};
 use crate::tree::{TreeCtx, prepare_tree};
 use crate::wire::{
 	PageAnswer, PageKind, PageUpdate, PageView, ProgressView, RunComponent, RunEvent, RunInfo,
-	RunProduct, WindowSize,
+	RunProduct, RunWindow,
 };
 
 /// Progress events closer together than this are dropped, except the last of a commit.
@@ -468,7 +468,8 @@ impl WebProvider {
 		}
 		let theme = project.theme_id_for(cx.target).map(str::to_owned);
 		let look = look_of(project, cx.target);
-		let (width, height) = window_size(look);
+		let stage = project.stage_for(cx.target);
+		let (width, height) = window_of(project, cx.target);
 		let p = &project.installer.product;
 		let info = RunInfo {
 			mode: cx.mode.into(),
@@ -482,7 +483,7 @@ impl WebProvider {
 			renderer: cx.target.renderer.clone(),
 			theme,
 			look: look.to_owned(),
-			window: WindowSize { width, height },
+			window: RunWindow::from_target(width, height, cx.target.window),
 			install_dir: cx.install_dir.to_string_lossy().into_owned(),
 			components: components
 				.iter()
@@ -492,7 +493,7 @@ impl WebProvider {
 					required: c.required,
 				})
 				.collect(),
-			stage: project.stage_for(cx.target).map(|l| l.root.clone()),
+			stage: stage.map(|l| l.root.clone()),
 		};
 		let base = Arc::new(Base {
 			info: info.clone(),
@@ -581,10 +582,7 @@ mod tests {
 				renderer: "web".into(),
 				theme: None,
 				look: "afterglow".into(),
-				window: WindowSize {
-					width: 1,
-					height: 1,
-				},
+				window: RunWindow::sized(1, 1),
 				install_dir: "/tmp/x".into(),
 				components: vec![],
 				stage: None,

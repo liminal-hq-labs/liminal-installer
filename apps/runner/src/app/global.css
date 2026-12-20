@@ -16,3 +16,10 @@ body,
 	outline: 2px solid #6aa9ff;
 	outline-offset: 2px;
 }
+
+/* The shell sets this once the window has a Mica backdrop; the page then leaves it showing. */
+html[data-backdrop],
+html[data-backdrop] body,
+html[data-backdrop] #root {
+	background: transparent;
+}
