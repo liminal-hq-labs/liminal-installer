@@ -920,6 +920,87 @@ fn set_target_components(
 }
 
 #[tauri::command]
+fn list_runtime_options(
+	state: State<AppState>,
+	target: String,
+) -> Res<Vec<li_studio::runtime_edit::RuntimeChoice>> {
+	state.studio.list_runtime_options(&target)
+}
+
+#[tauri::command]
+fn get_target_runtime(
+	state: State<AppState>,
+	target: String,
+) -> Res<li_studio::runtime_edit::TargetRuntime> {
+	state.studio.get_target_runtime(&target)
+}
+
+#[tauri::command]
+fn set_target_runtime(
+	state: State<AppState>,
+	target: String,
+	option: String,
+	theme: Option<String>,
+	outputs: Option<Vec<String>>,
+	label: String,
+) -> Res<li_studio::runtime_edit::TargetRuntime> {
+	state.studio.set_target_runtime(
+		&target,
+		&option,
+		theme.as_deref(),
+		outputs.as_deref(),
+		&label,
+		Source::Ui,
+	)
+}
+
+#[tauri::command]
+fn set_target_runtime_field(
+	state: State<AppState>,
+	target: String,
+	key: String,
+	value: String,
+	label: String,
+) -> Res<li_studio::runtime_edit::TargetRuntime> {
+	state
+		.studio
+		.set_target_runtime_field(&target, &key, &value, &label, Source::Ui)
+}
+
+#[tauri::command]
+fn check_runtime_field(
+	state: State<AppState>,
+	target: String,
+	key: String,
+	value: String,
+) -> Res<li_studio::runtime_edit::FieldCheck> {
+	state.studio.check_runtime_field(&target, &key, &value)
+}
+
+#[tauri::command]
+fn set_target_fallback(
+	state: State<AppState>,
+	target: String,
+	fallback: Option<String>,
+	label: String,
+) -> Res<li_studio::runtime_edit::TargetRuntime> {
+	state
+		.studio
+		.set_target_fallback(&target, fallback.as_deref(), &label, Source::Ui)
+}
+
+#[tauri::command]
+fn add_classic_fallback(
+	state: State<AppState>,
+	target: String,
+	label: String,
+) -> Res<li_studio::runtime_edit::TargetRuntime> {
+	state
+		.studio
+		.add_classic_fallback(&target, &label, Source::Ui)
+}
+
+#[tauri::command]
 fn match_sources(
 	state: State<AppState>,
 	from: String,
@@ -1197,6 +1278,13 @@ pub fn run() {
 			rename_target,
 			remove_target,
 			set_target_components,
+			list_runtime_options,
+			get_target_runtime,
+			set_target_runtime,
+			set_target_runtime_field,
+			check_runtime_field,
+			set_target_fallback,
+			add_classic_fallback,
 			match_sources,
 			expand_component,
 			expand_target,

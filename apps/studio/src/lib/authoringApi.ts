@@ -12,11 +12,13 @@ import type {
 	ComponentLanding,
 	ComponentPatch,
 	ComponentView,
+	FieldCheck,
 	JobProgress,
 	OutputSpec,
 	PickKind,
 	Placeholder,
 	RenameReport,
+	RuntimeChoice,
 	ShortcutPlace,
 	SourceMatches,
 	StageMode,
@@ -26,6 +28,7 @@ import type {
 	TargetKind,
 	TargetLanding,
 	TargetPatch,
+	TargetRuntime,
 	TargetView,
 	UnstageResult,
 	UnstagedRow,
@@ -59,6 +62,31 @@ export interface AuthoringApi extends ProductApi {
 	renameTarget(target: string, newId: string, label: string): Promise<RenameReport>;
 	removeTarget(target: string, label: string): Promise<RenameReport>;
 	setTargetComponents(target: string, components: string[], label: string): Promise<TargetView>;
+	/** The runtime options a target may choose, with measured or estimated sizes and why one is refused now. */
+	listRuntimeOptions(target: string): Promise<RuntimeChoice[]>;
+	/** A target's runtime choice: option, settings, matrix, fallback candidates and checks. */
+	getTargetRuntime(target: string): Promise<TargetRuntime>;
+	/** Chooses an option: writes the renderer and look; `theme` and `outputs` suit a changed renderer. One undo entry. */
+	setTargetRuntime(
+		target: string,
+		option: string,
+		label: string,
+		theme?: string,
+		outputs?: string[],
+	): Promise<TargetRuntime>;
+	/** Writes one setting of the chosen option; an empty value takes the key out. One undo entry. */
+	setTargetRuntimeField(
+		target: string,
+		key: string,
+		value: string,
+		label: string,
+	): Promise<TargetRuntime>;
+	/** Whether a value suits a setting, without writing it. */
+	checkRuntimeField(target: string, key: string, value: string): Promise<FieldCheck>;
+	/** Names the target's fallback (`os-arch:renderer`), or takes it out with `null`. One undo entry. */
+	setTargetFallback(target: string, fallback: string | null, label: string): Promise<TargetRuntime>;
+	/** Adds the project's classic target when it has none and links it as the fallback; one undo entry. */
+	addClassicFallback(target: string, label: string): Promise<TargetRuntime>;
 	/** What a rule's `from` matches for a target, with sizes. */
 	matchSources(from: string, target: string): Promise<SourceMatches>;
 	/** Where each file of a component lands on a target. */
@@ -123,6 +151,23 @@ export function tauriAuthoring(): AuthoringApi {
 		removeTarget: (target, label) => invoke('remove_target', { target, label }),
 		setTargetComponents: (target, components, label) =>
 			invoke('set_target_components', { target, components, label }),
+		listRuntimeOptions: (target) => invoke('list_runtime_options', { target }),
+		getTargetRuntime: (target) => invoke('get_target_runtime', { target }),
+		setTargetRuntime: (target, option, label, theme, outputs) =>
+			invoke('set_target_runtime', {
+				target,
+				option,
+				label,
+				theme: theme ?? null,
+				outputs: outputs ?? null,
+			}),
+		setTargetRuntimeField: (target, key, value, label) =>
+			invoke('set_target_runtime_field', { target, key, value, label }),
+		checkRuntimeField: (target, key, value) =>
+			invoke('check_runtime_field', { target, key, value }),
+		setTargetFallback: (target, fallback, label) =>
+			invoke('set_target_fallback', { target, fallback, label }),
+		addClassicFallback: (target, label) => invoke('add_classic_fallback', { target, label }),
 		matchSources: (from, target) => invoke('match_sources', { from, target }),
 		expandComponent: (component, target) => invoke('expand_component', { component, target }),
 		expandTarget: (target) => invoke('expand_target', { target }),
@@ -226,6 +271,27 @@ export const noAuthoring: AuthoringApi = {
 		throw unavailable();
 	},
 	setTargetComponents: async () => {
+		throw unavailable();
+	},
+	listRuntimeOptions: async () => {
+		throw unavailable();
+	},
+	getTargetRuntime: async () => {
+		throw unavailable();
+	},
+	setTargetRuntime: async () => {
+		throw unavailable();
+	},
+	setTargetRuntimeField: async () => {
+		throw unavailable();
+	},
+	checkRuntimeField: async () => {
+		throw unavailable();
+	},
+	setTargetFallback: async () => {
+		throw unavailable();
+	},
+	addClassicFallback: async () => {
 		throw unavailable();
 	},
 	matchSources: async () => {

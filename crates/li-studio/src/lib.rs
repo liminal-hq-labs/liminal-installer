@@ -35,6 +35,7 @@ pub mod product;
 pub mod project;
 pub mod realrender;
 pub mod resolve;
+pub mod runtime_edit;
 pub mod scaffold;
 pub mod screens;
 pub mod script_step;

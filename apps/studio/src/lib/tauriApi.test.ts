@@ -211,6 +211,31 @@ describe('the Tauri commands', () => {
 		});
 	});
 
+	it('chooses a runtime option by the names the shell registers', async () => {
+		const api = await createApi();
+		await api.setTargetRuntime('windows-x86_64:web', 'winui3', 'Choose', 'modern', ['msix']);
+		expect(invoke).toHaveBeenLastCalledWith('set_target_runtime', {
+			target: 'windows-x86_64:web',
+			option: 'winui3',
+			label: 'Choose',
+			theme: 'modern',
+			outputs: ['msix'],
+		});
+		await api.setTargetRuntimeField('windows-x86_64:web', 'window.backdrop', 'none', 'Backdrop');
+		expect(invoke).toHaveBeenLastCalledWith('set_target_runtime_field', {
+			target: 'windows-x86_64:web',
+			key: 'window.backdrop',
+			value: 'none',
+			label: 'Backdrop',
+		});
+		await api.setTargetFallback('windows-x86_64:web', null, 'Fallback');
+		expect(invoke).toHaveBeenLastCalledWith('set_target_fallback', {
+			target: 'windows-x86_64:web',
+			fallback: null,
+			label: 'Fallback',
+		});
+	});
+
 	it('shows a finished picture from its file through the asset protocol, not from bytes in the reply', async () => {
 		const api = await createApi();
 		const src = api.realRenderImageSrc({

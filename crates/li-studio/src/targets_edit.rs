@@ -82,7 +82,7 @@ pub struct TargetView {
 	pub problems: Vec<Problem>,
 }
 
-fn bad(what: &str, why: impl ToString) -> StudioError {
+pub(crate) fn bad(what: &str, why: impl ToString) -> StudioError {
 	StudioError::invalid(what, why)
 }
 
@@ -167,16 +167,20 @@ fn validate(
 	Ok(())
 }
 
-fn parse(text: &str) -> Result<DocumentMut, StudioError> {
+pub(crate) fn parse(text: &str) -> Result<DocumentMut, StudioError> {
 	text.parse::<DocumentMut>()
 		.map_err(|e| bad("installer.toml", e))
 }
 
-fn target_tables(doc: &mut DocumentMut) -> Option<&mut ArrayOfTables> {
+pub(crate) fn target_tables(doc: &mut DocumentMut) -> Option<&mut ArrayOfTables> {
 	doc.get_mut("target").and_then(Item::as_array_of_tables_mut)
 }
 
-fn index_of(doc: &mut DocumentMut, id: &str, renderer: &str) -> Result<usize, StudioError> {
+pub(crate) fn index_of(
+	doc: &mut DocumentMut,
+	id: &str,
+	renderer: &str,
+) -> Result<usize, StudioError> {
 	target_tables(doc)
 		.and_then(|tables| {
 			tables.iter().position(|t| {
@@ -187,7 +191,7 @@ fn index_of(doc: &mut DocumentMut, id: &str, renderer: &str) -> Result<usize, St
 		.ok_or_else(|| StudioError::NotFound(format!("target `{id}:{renderer}`")))
 }
 
-fn strings(items: &[String]) -> Value {
+pub(crate) fn strings(items: &[String]) -> Value {
 	let mut array: toml_edit::Array = items.iter().map(String::as_str).collect();
 	array.fmt();
 	Value::Array(array)
@@ -285,7 +289,7 @@ pub fn remove_target_text(text: &str, target: &Target) -> Result<String, StudioE
 	Ok(doc.to_string())
 }
 
-fn installer_text(project: &Project) -> String {
+pub(crate) fn installer_text(project: &Project) -> String {
 	match project.get(&DocKey::Installer) {
 		Some(Doc::Installer(text)) => text,
 		_ => String::new(),
