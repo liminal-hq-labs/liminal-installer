@@ -283,3 +283,81 @@ fn bad_arguments_exit_with_two_and_say_why() {
 		EXIT_BAD_ARGUMENTS
 	);
 }
+
+/// Runs only as the child of `uninstalling_from_the_kept_shell_leaves_no_kept_shell`: this test
+/// binary, started from the install's `.liminal/runner` beside a `li_setup.dll`, uninstalls through
+/// the C ABI as the shell would. It reruns itself from a temporary folder (the same arguments), and
+/// that copy removes the install and the kept shell.
+#[test]
+#[ignore = "started by the test that copies this program into an install"]
+fn uninstall_child() {
+	let app = std::env::var("LI_TEST_APP").expect("started by the parent test");
+	let state = Mutex::new(Fake::default());
+	let code = run(&["uninstall", "--install-dir", &app], &state);
+	assert_eq!(code, EXIT_DONE, "{:?}", state.lock().unwrap().messages);
+	// The run that did the work was the temporary copy, not the kept shell.
+	let exe = std::env::current_exe().unwrap();
+	let folder = exe.parent().unwrap().file_name().unwrap().to_string_lossy();
+	if folder.starts_with("liminal-uninstall-") {
+		std::fs::write(std::env::var("LI_TEST_MARK").unwrap(), b"copy").unwrap();
+	}
+}
+
+#[test]
+fn uninstalling_from_the_kept_shell_leaves_no_kept_shell() {
+	let _one = ONE_RUN.lock().unwrap_or_else(|e| e.into_inner());
+	let scratch = tempfile::tempdir().unwrap();
+	scratch_machine(scratch.path());
+	let lip = scratch.path().join("payload.lip");
+	std::fs::write(&lip, fizz_lip()).unwrap();
+	// An install folder inside a shell folder, as the shell's own folder can hold one.
+	let shell = scratch.path().join("shell");
+	let app = shell.join("app");
+	std::fs::create_dir_all(&shell).unwrap();
+	let state = Mutex::new(Fake::default());
+	let args = [
+		"install",
+		"--install-dir",
+		app.to_str().unwrap(),
+		"--lip",
+		lip.to_str().unwrap(),
+	];
+	assert_eq!(run(&args, &state), EXIT_DONE);
+	assert!(app.join("FIZZ.EXE").is_file());
+
+	// Keep a shell beside the program the way the shell does: the program, a `li_setup.dll` and a subfolder.
+	std::fs::create_dir_all(shell.join("en-US")).unwrap();
+	std::fs::write(shell.join("li_setup.dll"), b"dll").unwrap();
+	std::fs::write(shell.join("en-US").join("a.mui"), b"mui").unwrap();
+	assert!(li_setup::keep_shell(&shell, &app));
+	let stash = app.join(".liminal").join("runner");
+	assert!(stash.join("en-US").join("a.mui").is_file());
+	assert!(
+		!stash.join("app").exists(),
+		"the install is not copied into itself"
+	);
+	let exe = std::env::current_exe().unwrap();
+	let kept = stash.join("kept-shell");
+	std::fs::copy(&exe, &kept).unwrap();
+
+	let mark = scratch.path().join("ran-from-copy");
+	let status = std::process::Command::new(&kept)
+		.args([
+			"--exact",
+			"uninstall_child",
+			"--ignored",
+			"--test-threads=1",
+		])
+		.env("LI_TEST_APP", &app)
+		.env("LI_TEST_MARK", &mark)
+		.env("LIMINAL_UNINSTALL_FROM_TEMP", "1")
+		.status()
+		.unwrap();
+	assert!(status.success(), "{status}");
+	assert!(mark.is_file(), "the uninstall reran from a temporary copy");
+	assert!(!app.join("FIZZ.EXE").exists());
+	assert!(
+		!stash.exists(),
+		"the kept shell is removed with the install"
+	);
+}

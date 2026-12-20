@@ -28,7 +28,7 @@ pub mod ui;
 
 pub use cli::{
 	Cli, Command, Mode, TerminalUis, UiContext, UiProvider, execute, exit_code, parse_answers,
-	rerun_uninstall_from_temp, run,
+	rerun_uninstall_from_temp, rerun_uninstall_status, run,
 };
 
 /// Why the runner stopped.
