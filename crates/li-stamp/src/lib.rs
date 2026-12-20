@@ -51,6 +51,6 @@ pub mod version;
 
 pub use error::{Error, Result};
 pub use ico::{IconImage, IconSet, ImageFormat};
-pub use manifest::ExecutionLevel;
+pub use manifest::{ExecutionLevel, Look, manifest_with_look};
 pub use rsrc::{DEFAULT_RSRC_BUDGET, GROUP_SETUP, GROUP_UNINSTALL, ResourceSet, Stamp};
 pub use version::{ExeIdentity, FixedVersion};
