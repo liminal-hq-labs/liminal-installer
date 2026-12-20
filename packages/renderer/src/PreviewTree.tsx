@@ -1132,6 +1132,7 @@ export function PreviewTree({ root, options: o }: { root: LayoutNode; options: R
 				data-renderer={o.renderer}
 				data-look={look}
 				data-native={native ? 'true' : undefined}
+				data-accent={native ? (o.accent ?? 'system') : undefined}
 				data-scheme={o.scheme ?? 'system'}
 				data-mode={o.interact?.mode}
 				{...(editing ? o.interact?.edit?.rootProps : undefined)}

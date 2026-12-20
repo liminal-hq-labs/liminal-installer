@@ -2011,8 +2011,6 @@
 	--card: light-dark(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.0512));
 	--input: light-dark(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.0605));
 	--control: light-dark(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.0605));
-	--accent: light-dark(#0067c0, #60cdff);
-	--on-accent: light-dark(#ffffff, #000000);
 	--accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
 	--accent2: var(--accent);
 	--link: var(--accent);
@@ -2025,6 +2023,11 @@
 	height: 100%;
 	font: 14px/20px var(--ui);
 }
+/* Fluent's own blue, until the system's accent (below) replaces it; `data-accent='theme'` keeps the look's brand colour. */
+.pvWin11.pvNative:not([data-accent='theme']) {
+	--accent: light-dark(#0067c0, #60cdff);
+	--on-accent: light-dark(#ffffff, #000000);
+}
 .pvNativeFit {
 	background: transparent;
 }
@@ -2033,7 +2036,7 @@
 }
 /* The window's own accent colour, where the engine knows it (Chromium's system colour keywords). */
 @supports (color: AccentColor) {
-	.pvWin11.pvNative {
+	.pvWin11.pvNative:not([data-accent='theme']) {
 		--accent: light-dark(AccentColor, color-mix(in srgb, AccentColor 55%, white));
 		--on-accent: light-dark(AccentColorText, #000000);
 	}

@@ -1,7 +1,15 @@
 {
 	"$schema": "../gen/schemas/desktop-schema.json",
 	"identifier": "default",
-	"description": "The runner's one window: it may name itself after the product, ask for a folder and listen for the run's events",
+	"description": "The runner's one window: it may name itself after the product, ask for a folder, listen for the run's events, drag and minimise and close itself under the custom title bar, and ask for a backdrop",
 	"windows": ["main"],
-	"permissions": ["core:default", "core:window:allow-set-title", "core:window:allow-minimize", "core:window:allow-close", "core:window:allow-start-dragging", "dialog:allow-open", "window-effects:default"]
+	"permissions": [
+		"core:default",
+		"core:window:allow-set-title",
+		"core:window:allow-minimize",
+		"core:window:allow-close",
+		"core:window:allow-start-dragging",
+		"dialog:allow-open",
+		"window-effects:default"
+	]
 }

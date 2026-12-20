@@ -15,7 +15,14 @@ export const info: RunInfo = {
 	renderer: 'web',
 	theme: 'afterglow',
 	look: 'afterglow',
-	window: { width: 1024, height: 720 },
+	window: {
+		width: 680,
+		height: 480,
+		titlebar: 'native',
+		backdrop: 'mica',
+		solid_when_unfocused: true,
+		accent: 'system',
+	},
 	install_dir: '/tmp/test-product',
 	components: [{ id: 'app', name: 'Program', required: true }],
 };

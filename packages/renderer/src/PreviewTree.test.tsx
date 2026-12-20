@@ -551,6 +551,26 @@ describe('the Windows 11 look', () => {
 		expect(out).toContain('Lieutenant Fizz · Episode One');
 	});
 
+	it('in native fit is only the client area: no wall, caption bar, credit line or frame', () => {
+		const out = html({ fit: 'native' });
+		expect(out).toContain('data-native="true"');
+		expect(out).toContain('data-accent="system"');
+		for (const drawn of ['pvKWall', 'pvKTitle', 'pvKCaption', 'pvKMark', 'pvKCredit', 'Powered']) {
+			expect(out).not.toContain(drawn);
+		}
+		expect(out).not.toContain('data-frame');
+		// The page itself is still there.
+		expect(out).toContain('pvKRail');
+		expect(out).toContain('pvKFooter');
+		// The stage look keeps drawing its own window.
+		expect(html()).toContain('pvKCaption');
+		expect(html()).not.toContain('data-native');
+	});
+
+	it('in native fit takes the system accent unless the theme keeps its own', () => {
+		expect(html({ fit: 'native', accent: 'theme' })).toContain('data-accent="theme"');
+	});
+
 	it('follows the system scheme unless one is pinned', () => {
 		expect(html()).toContain('data-scheme="system"');
 		expect(html({ scheme: 'dark' })).toContain('data-scheme="dark"');

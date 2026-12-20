@@ -10,6 +10,7 @@ import { createTauriWindowControls } from '@liminal-hq/studio-chrome/TitleBar/ta
 import { WindowChromeProvider } from '@liminal-hq/studio-chrome/WindowChromeProvider/WindowChromeProvider';
 import { WindowFrame } from '@liminal-hq/studio-chrome/WindowFrame';
 import type { ReactNode } from 'react';
+import { t } from '../i18n/messages';
 import styles from './CustomFrame.module.css';
 
 const controls = createTauriWindowControls();
@@ -45,6 +46,12 @@ export function CustomFrame({
 					titlebarActions={{ doubleClick: 'none', middleClick: 'none', rightClick: 'none' }}
 					titleAlign="start"
 					transparent
+					labels={{
+						minimise: t('runner.chrome.minimise'),
+						close: t('runner.chrome.close'),
+						windowMenu: t('runner.chrome.windowMenu'),
+						windowControls: t('runner.chrome.windowControls'),
+					}}
 					className={styles.bar}
 					start={
 						p.icon ? (

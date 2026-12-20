@@ -7,6 +7,7 @@ import { PreviewTree, fill, type LayoutNode, type Live } from '@liminal-hq/insta
 import { useEffect, useMemo, useRef } from 'react';
 import { useStore } from 'zustand';
 import { t } from '../i18n/messages';
+import { useBackdrop } from '../lib/backdrop';
 import { backAction, enterAction, escapeAction, FIRST_FOCUS, pathsOf } from '../lib/keys';
 import type { Runner } from '../lib/runner';
 import { synthScreen, type SynthKind } from '../lib/synth';
@@ -28,54 +29,6 @@ function pageTitle(root: LayoutNode, vars: Record<string, string>): string {
 	return '';
 }
 
-/** The window's title bar mode, which the shell sets on the document before the first page. */
-const titlebarMode = (): string => document.documentElement.dataset.titlebar ?? 'native';
-
-/** The colour a CSS value paints, as 0xRRGGBB, read from a probe element inside the page. */
-function paint(host: Element, prop: 'color' | 'backgroundColor', value: string): number {
-	const probe = document.createElement('i');
-	probe.style[prop] = value;
-	host.appendChild(probe);
-	const m = /(\d+)[, ]+(\d+)[, ]+(\d+)/.exec(getComputedStyle(probe)[prop]);
-	probe.remove();
-	return m ? (Number(m[1]) << 16) | (Number(m[2]) << 8) | Number(m[3]) : 0;
-}
-
-/** The backdrop the shell asked for (`auto`: Mica, else Acrylic), applied through the window-effects plugin. */
-async function applyBackdrop(dark: boolean): Promise<void> {
-	const effects = await import('@liminal-hq/plugin-window-effects');
-	const root = document.documentElement;
-	const asked = root.dataset.backdropRequest ?? 'auto';
-	const status = await effects.getStatus();
-	const has = (f: 'mica' | 'acrylic') => effects.hasFeature(status, f);
-	const kind =
-		asked === 'none'
-			? 'none'
-			: asked === 'acrylic'
-				? has('acrylic')
-					? 'acrylic'
-					: 'none'
-				: has('mica')
-					? 'mica'
-					: has('acrylic')
-						? 'acrylic'
-						: 'none';
-	if (kind === 'none') {
-		delete root.dataset.backdrop;
-		await effects.clear('main').catch(() => undefined);
-	} else {
-		await effects.apply('main', { kind, dark, region: null });
-		root.dataset.backdrop = kind;
-	}
-	if (asked === 'status') {
-		const { getCurrentWindow } = await import('@tauri-apps/api/window');
-		await getCurrentWindow().setTitle(
-			`${status.flavour} ` +
-				status.features.map((f) => `${f.name}=${f.available ? 'yes' : f.reason}`).join(' '),
-		);
-	}
-}
-
 export function App({ runner }: { runner: Runner }) {
 	const s = useStore(runner.store);
 	const stage = useRef<HTMLDivElement>(null);
@@ -95,34 +48,7 @@ export function App({ runner }: { runner: Runner }) {
 		if (synth) return synthScreen(synth, info, s.message);
 		return page?.layout ?? null;
 	}, [info, synth, page, s.message]);
-	// The backdrop, applied again when the system's light or dark setting changes.
-	useEffect(() => {
-		if (!tree) return;
-		const media = matchMedia('(prefers-color-scheme: dark)');
-		const apply = () => void applyBackdrop(media.matches).catch(() => undefined);
-		apply();
-		media.addEventListener('change', apply);
-		return () => media.removeEventListener('change', apply);
-	}, [tree !== null]);
-	// A native frame whose caption, text and border colours come from the theme (DWM, build 22000+).
-	useEffect(() => {
-		if (titlebarMode() !== 'native-dwm' || !tree) return;
-		const apply = () => {
-			const host = document.querySelector('[data-look="win11"]');
-			if (!host) return;
-			const style = getComputedStyle(host);
-			const caption = paint(host, 'backgroundColor', style.getPropertyValue('--solid'));
-			const text = paint(host, 'color', style.getPropertyValue('--text'));
-			const border = paint(host, 'color', style.getPropertyValue('--accent'));
-			void import('@tauri-apps/api/core').then((m) =>
-				m.invoke('runner_chrome', { caption, text, border }),
-			);
-		};
-		apply();
-		const media = matchMedia('(prefers-color-scheme: dark)');
-		media.addEventListener('change', apply);
-		return () => media.removeEventListener('change', apply);
-	}, [tree]);
+	useBackdrop(runner.effects, info?.window, tree !== null);
 	const paths = useMemo(() => (tree ? pathsOf(tree) : new Map<LayoutNode, string>()), [tree]);
 	const off = useMemo(() => new Set(s.disabled), [s.disabled]);
 
@@ -209,6 +135,7 @@ export function App({ runner }: { runner: Runner }) {
 						components: info.components,
 						live,
 						fit: 'native',
+						accent: info.window.accent,
 						scheme: 'system',
 						badge: false,
 						interact: {
@@ -234,7 +161,7 @@ export function App({ runner }: { runner: Runner }) {
 	);
 	return (
 		<main className={styles.root} aria-label={t('runner.window', { name: info.product.name })}>
-			{titlebarMode() === 'custom' ? (
+			{info.window.titlebar === 'custom' ? (
 				<CustomFrame tree={tree} vars={s.vars}>
 					{body}
 				</CustomFrame>

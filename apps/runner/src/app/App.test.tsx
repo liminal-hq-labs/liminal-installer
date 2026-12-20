@@ -169,3 +169,141 @@ describe('the window', () => {
 		expect(document.body.textContent).toContain('no space left');
 	});
 });
+
+describe('the window settings', () => {
+	const withWindow = (window: Partial<typeof info.window>) => ({
+		...info,
+		window: { ...info.window, ...window },
+	});
+	const settle = () => act(async () => undefined);
+	const html = () => document.documentElement;
+
+	it('never draws a frame of its own: a preview may, a runner never does', async () => {
+		const api = createTestApi([
+			{
+				type: 'info',
+				info: { ...withWindow({}), look: 'win11', renderer: 'web', theme: 'fizz-modern' },
+			},
+			page('welcome', 'page', 1, welcome),
+		]);
+		await mount(api);
+		expect(document.querySelector('[data-frame]')).toBeNull();
+	});
+
+	it('asks for the backdrop the project names, with the system scheme', async () => {
+		const api = createTestApi([
+			{ type: 'info', info: withWindow({ backdrop: 'mica' }) },
+			page('welcome', 'page', 1, welcome),
+		]);
+		await mount(api);
+		await settle();
+		expect(api.effects.applied).toEqual([{ kind: 'mica', dark: false }]);
+		expect(html().dataset.backdrop).toBe('mica');
+	});
+
+	it('asks for Acrylic when told to, and for nothing when the project says none', async () => {
+		const acrylic = createTestApi([
+			{ type: 'info', info: withWindow({ backdrop: 'acrylic' }) },
+			page('welcome', 'page', 1, welcome),
+		]);
+		await mount(acrylic);
+		await settle();
+		expect(acrylic.effects.applied.map((a) => a.kind)).toEqual(['acrylic']);
+	});
+
+	it('leaves the page solid where the system cannot draw the material', async () => {
+		const api = createTestApi([
+			{ type: 'info', info: withWindow({ backdrop: 'mica' }) },
+			page('welcome', 'page', 1, welcome),
+		]);
+		api.effects.available = { mica: false, acrylic: true };
+		await mount(api);
+		await settle();
+		expect(api.effects.applied).toEqual([]);
+		expect(api.effects.clears).toBe(1);
+		expect(html().dataset.backdrop).toBeUndefined();
+	});
+
+	it('asks for no material when the backdrop is none', async () => {
+		const api = createTestApi([
+			{ type: 'info', info: withWindow({ backdrop: 'none' }) },
+			page('welcome', 'page', 1, welcome),
+		]);
+		await mount(api);
+		await settle();
+		expect(api.effects.applied).toEqual([]);
+		expect(html().dataset.backdrop).toBeUndefined();
+	});
+
+	it('goes solid while the window is not active, when the project says so', async () => {
+		const api = createTestApi([
+			{ type: 'info', info: withWindow({ solid_when_unfocused: true }) },
+			page('welcome', 'page', 1, welcome),
+		]);
+		await mount(api);
+		await settle();
+		expect(html().dataset.backdrop).toBe('mica');
+		await act(async () => api.effects.focus(false));
+		expect(html().dataset.backdrop).toBeUndefined();
+		await act(async () => api.effects.focus(true));
+		expect(html().dataset.backdrop).toBe('mica');
+	});
+
+	it('keeps the material while the window is not active, when the project says so', async () => {
+		const api = createTestApi([
+			{ type: 'info', info: withWindow({ solid_when_unfocused: false }) },
+			page('welcome', 'page', 1, welcome),
+		]);
+		await mount(api);
+		await settle();
+		await act(async () => api.effects.focus(false));
+		expect(html().dataset.backdrop).toBe('mica');
+	});
+
+	it('leaves the title bar to the system for a native window', async () => {
+		const api = createTestApi([
+			{ type: 'info', info: withWindow({ titlebar: 'native' }) },
+			page('welcome', 'page', 1, welcome),
+		]);
+		await mount(api);
+		expect(document.querySelector('[aria-label="Window controls"]')).toBeNull();
+	});
+
+	it('draws the shared chrome for a custom title bar, with no maximise button', async () => {
+		// The chrome reads the window's state through Tauri; a window that is neither maximised nor focused will do.
+		const tauri = {
+			metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
+			invoke: async () => false,
+			transformCallback: () => 0,
+		};
+		const globals = globalThis.window as unknown as Record<string, unknown>;
+		globals.__TAURI_INTERNALS__ = tauri;
+		globals.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => undefined };
+		const api = createTestApi([
+			{ type: 'info', info: withWindow({ titlebar: 'custom' }) },
+			page('welcome', 'page', 1, welcome),
+		]);
+		await mount(api);
+		expect(document.querySelector('[aria-label="Window controls"]')).not.toBeNull();
+		expect(document.querySelector('[aria-label="Minimise"]')).not.toBeNull();
+		expect(document.querySelector('[aria-label="Close"]')).not.toBeNull();
+		expect(document.querySelector('[aria-label="Maximise"]')).toBeNull();
+	});
+
+	it('follows the theme’s accent when the project asks', async () => {
+		const api = createTestApi([
+			{
+				type: 'info',
+				info: {
+					...withWindow({ accent: 'theme' }),
+					look: 'win11',
+					renderer: 'web',
+					theme: 'fizz-modern',
+				},
+			},
+			page('welcome', 'page', 1, welcome),
+		]);
+		await mount(api);
+		expect(document.querySelector('[data-accent]')?.getAttribute('data-accent')).toBe('theme');
+	});
+});

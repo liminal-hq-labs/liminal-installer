@@ -62,6 +62,14 @@ export const enMessages = {
 	'runner.announce.page': '{title}',
 	// translator: Spoken after a page asked for something and the person pressed Next.
 	'runner.announce.problems': 'Setup cannot go on: {problems}',
+	// translator: Accessible name of the custom title bar's minimise button.
+	'runner.chrome.minimise': 'Minimise',
+	// translator: Accessible name of the custom title bar's close button.
+	'runner.chrome.close': 'Close',
+	// translator: Accessible name of the custom title bar's menu of window actions.
+	'runner.chrome.windowMenu': 'Window menu',
+	// translator: Accessible name of the custom title bar's group of window buttons.
+	'runner.chrome.windowControls': 'Window controls',
 	// <end of messages>
 } as const;
 

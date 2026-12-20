@@ -11,6 +11,22 @@ import type { ShellError } from '@liminal-hq/installer-protocol/generated/ShellE
 /** Where the shell sends each event of the run. */
 export const EVENT = 'runner://event';
 
+/** Which backdrops the system can draw, as the window-effects plugin reports them. */
+export interface EffectsStatus {
+	mica: boolean;
+	acrylic: boolean;
+}
+
+/** The window's backdrop (Mica or Acrylic behind a transparent page), through the window-effects plugin. */
+export interface Effects {
+	status(): Promise<EffectsStatus>;
+	/** Asks the system for the material; `dark` is the page's current scheme. */
+	apply(kind: 'mica' | 'acrylic', dark: boolean): Promise<void>;
+	clear(): Promise<void>;
+	/** Calls `handler` when the window gains or loses focus; the result stops listening. */
+	onFocus(handler: (focused: boolean) => void): Promise<() => void>;
+}
+
 /** What the page asks of the shell; `tauriApi` is the real one. */
 export interface RunnerApi {
 	/** Starts the run (once) and returns the events already sent, so a reload starts where it was. */
@@ -27,6 +43,8 @@ export interface RunnerApi {
 	setTitle(title: string): Promise<void>;
 	/** Ends the program with the run's exit code. */
 	exit(): Promise<void>;
+	/** The window's backdrop; absent where there is no window to give one (a browser, a test). */
+	effects?: Effects;
 }
 
 /** Whether this page runs inside the Tauri shell. */
@@ -59,5 +77,24 @@ export async function tauriApi(): Promise<RunnerApi> {
 		},
 		setTitle: (title) => getCurrentWindow().setTitle(title),
 		exit: () => invoke('runner_exit'),
+		effects: {
+			status: async () => {
+				const effects = await import('@liminal-hq/plugin-window-effects');
+				const status = await effects.getStatus();
+				return {
+					mica: effects.hasFeature(status, 'mica'),
+					acrylic: effects.hasFeature(status, 'acrylic'),
+				};
+			},
+			apply: async (kind, dark) => {
+				const effects = await import('@liminal-hq/plugin-window-effects');
+				await effects.apply('main', { kind, dark, region: null });
+			},
+			clear: async () => {
+				const effects = await import('@liminal-hq/plugin-window-effects');
+				await effects.clear('main');
+			},
+			onFocus: (handler) => getCurrentWindow().onFocusChanged((e) => handler(e.payload)),
+		},
 	};
 }
