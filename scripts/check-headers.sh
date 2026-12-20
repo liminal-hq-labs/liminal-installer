@@ -18,7 +18,7 @@ is_candidate() {
 	case "$1" in
 	*/Cargo.toml | Cargo.toml | *.lock | *-lock.yaml | *.json | *.jsonc | *.md) return 1 ;;
 	# Vendored copies keep their upstream files as they are; see the PROVENANCE.md beside them.
-	packages/chrome/*) return 1 ;;
+	packages/chrome/* | apps/runner/src-tauri/plugins/*) return 1 ;;
 	# What a template writes into a new project is the project's own, so the files carry no header.
 	templates/*/*/files/*) return 1 ;;
 	# ts-rs writes these; `scripts/generate-protocol-bindings.sh` regenerates them.

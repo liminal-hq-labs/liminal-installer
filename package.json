@@ -6,7 +6,8 @@
 	"packageManager": "bun@1.4.4",
 	"workspaces": [
 		"apps/*",
-		"packages/*"
+		"packages/*",
+		"apps/runner/src-tauri/plugins/*"
 	],
 	"scripts": {
 		"dev": "bun run --cwd apps/studio dev",

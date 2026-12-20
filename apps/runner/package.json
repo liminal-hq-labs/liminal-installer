@@ -18,7 +18,7 @@
 	"dependencies": {
 		"@liminal-hq/installer-protocol": "workspace:*",
 		"@liminal-hq/installer-renderer": "workspace:*",
-		"@liminal-hq/plugin-window-effects": "file:/home/scott/source/liminal-hq/waypoint/plugins/window-effects",
+		"@liminal-hq/plugin-window-effects": "workspace:*",
 		"@liminal-hq/studio-chrome": "workspace:*",
 		"@tauri-apps/api": "^2",
 		"@tauri-apps/plugin-dialog": "^2",
