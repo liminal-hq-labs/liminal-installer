@@ -23,6 +23,8 @@ pub struct Win32 {
 	/// `SETUP.LPK`, open for reading.
 	data: Handle,
 	data_len: u32,
+	/// Where the pack starts in the file, for a pack carried inside the program itself.
+	data_base: u32,
 	/// Where the compiled project is kept for an uninstall run from the install folder.
 	pub kept: Option<String>,
 	pub wizard: Wizard,
@@ -103,6 +105,33 @@ fn read_whole(path: &str) -> Result<Vec<u8>, Error> {
 	}
 }
 
+/// Cuts the file at `path` to its first `len` bytes.
+fn cut_to(path: &str, len: u64) -> Result<(), ()> {
+	let p = ansi(path);
+	// SAFETY: opens the file, moves its end and sets it there.
+	unsafe {
+		SetFileAttributesA(p.as_ptr(), FILE_ATTRIBUTE_NORMAL);
+		let h = CreateFileA(
+			p.as_ptr(),
+			GENERIC_WRITE,
+			0,
+			null(),
+			OPEN_EXISTING,
+			FILE_ATTRIBUTE_NORMAL,
+			NULL,
+		);
+		if h == INVALID_HANDLE_VALUE {
+			return Err(());
+		}
+		let mut high = (len >> 32) as i32;
+		let moved =
+			SetFilePointer(h, len as u32 as i32, &mut high, FILE_BEGIN) != INVALID_SET_FILE_POINTER || GetLastError() == 0;
+		let ok = moved && SetEndOfFile(h) != 0;
+		CloseHandle(h);
+		if ok { Ok(()) } else { Err(()) }
+	}
+}
+
 impl Win32 {
 	/// Opens `SETUP.LPK` beside the program, or the file named by `pack`.
 	pub fn open(pack: Option<&str>, wizard: Wizard) -> Win32 {
@@ -142,11 +171,20 @@ impl Win32 {
 		Win32 {
 			data,
 			data_len,
+			data_base: 0,
 			kept: None,
 			wizard,
 			files: Vec::new(),
 			disk_free_ex,
 		}
+	}
+
+	/// Opens the pack that lies at `base` for `len` bytes inside `path`, as in a one-file setup.
+	pub fn open_range(path: &str, base: u32, len: u32, wizard: Wizard) -> Win32 {
+		let mut w = Win32::open(Some(path), wizard);
+		w.data_base = base;
+		w.data_len = len;
+		w
 	}
 
 	/// Whether the compiled project is kept beside the program, which is what the installed uninstaller finds.
@@ -348,7 +386,9 @@ impl Platform for Win32 {
 		let mut n = 0u32;
 		// SAFETY: a read into the caller's buffer from the pack's handle.
 		unsafe {
-			if SetFilePointer(self.data, offset as i32, null_mut(), FILE_BEGIN) == INVALID_SET_FILE_POINTER {
+			if SetFilePointer(self.data, offset.wrapping_add(self.data_base) as i32, null_mut(), FILE_BEGIN)
+				== INVALID_SET_FILE_POINTER
+			{
 				return Err(Error::Io("cannot seek in SETUP.LPK".to_string()));
 			}
 			if ReadFile(self.data, buf.as_mut_ptr(), buf.len() as u32, &mut n, null_mut()) == 0 {
@@ -563,6 +603,10 @@ impl Shell for Win32 {
 		// SAFETY: copies one file between NUL-ended paths.
 		if unsafe { CopyFileA(me.as_ptr(), to.as_ptr(), 0) } == 0 {
 			return Err(io("cannot copy the uninstaller to", dir));
+		}
+		// A one-file setup keeps only its stub: the packs after it are not the uninstaller's.
+		if let Some(len) = crate::chooser::stub_len() {
+			cut_to(&format!("{dir}\\UNINST.EXE"), len).map_err(|()| io("cannot shorten the uninstaller in", dir))?;
 		}
 		let dat = format!("{dir}\\UNINST.DAT");
 		let h = self.create(&dat)?;

@@ -17,5 +17,6 @@ dependencies = [
 name = "setup"
 version = "0.0.0"
 dependencies = [
+ "li-lpk",
  "li-retro",
 ]

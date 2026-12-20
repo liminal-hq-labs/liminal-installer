@@ -13,10 +13,14 @@
 //! | `project/installer/…` | the project files, readable without opening the `.lip` |
 //! | `manifest.json` | what the bundle is: product, target, look, window size, file sizes and SHA-256 hashes |
 //!
-//! A Windows target with a runner also gets `<slug>-<version>-setup.exe` beside `web/`: the runner,
-//! then a stored `.LPK` holding `payload.lip` and `manifest.json`, then a 24-byte trailer
-//! (`li_runner::appended`). A person downloads that one file; it unpacks the pack into a
-//! temporary folder, installs from there and removes the folder.
+//! A Windows target with a runner writes `<slug>-<version>-setup.exe` beside `web/` when its outputs
+//! name `setup-exe`: the Win32 first stage, the classic fallback's `SETUP.LPK` when the target names
+//! a `fallback`, and the runner with the payload, in one file (`crate::composite`, D232). A person
+//! downloads that one file; on a machine the runner cannot run on it installs the classic setup,
+//! and otherwise it unpacks the runner into a temporary folder, starts it and removes the folder.
+//! `setup-exe-raw` writes the file the web runner used to be on its own: the runner, then a stored
+//! `.LPK` holding `payload.lip` and `manifest.json`, then a 24-byte trailer (`li_runner::appended`,
+//! D151). It needs WebView2 and has no fallback, so it is for people who ask for it.
 //!
 //! Running the runner in that folder installs: with no command it runs `install`, finds
 //! `payload.lip` beside itself and draws the project's pages in a window. The real build is
@@ -120,6 +124,7 @@ fn write(path: &Path, bytes: &[u8]) -> Result<(), BuildError> {
 /// Stages the bundle under `<out>/web/`.
 pub fn build(
 	req: &BuildRequest,
+	outputs: &[String],
 	progress: &dyn Progress,
 	cancel: &Cancel,
 ) -> Result<Vec<BuiltArtefact>, BuildError> {
@@ -233,7 +238,38 @@ pub fn build(
 			|n| format!("the web runner bundle, {n}"),
 		)),
 	}];
-	if let (Some(runner), true) = (&runner, req.target.id.starts_with("windows")) {
+	let windows = req.target.id.starts_with("windows");
+	for name in outputs
+		.iter()
+		.filter(|o| matches!(o.as_str(), "setup-exe" | "setup-exe-raw"))
+	{
+		cancel.check()?;
+		progress.phase(Phase::Package, name);
+		let Some(runner) = runner.as_ref().filter(|_| windows) else {
+			built.push(BuiltArtefact {
+				kind: name.clone(),
+				path: None,
+				note: Some(if windows {
+					format!(
+						"`{name}` needs the web runner; pass --web-runner PATH or --build-web-runner; skipped"
+					)
+				} else {
+					format!("`{name}` is not available yet; skipped")
+				}),
+			});
+			continue;
+		};
+		if name == "setup-exe" {
+			built.extend(crate::composite::build(
+				req,
+				runner,
+				&lip,
+				text.as_bytes(),
+				progress,
+				cancel,
+			)?);
+			continue;
+		}
 		let info = PackageInfo::from_project(
 			&req.project.installer,
 			&req.project.components,
@@ -243,14 +279,14 @@ pub fn build(
 		)?;
 		let out = req
 			.out_dir
-			.join(format!("{}-{}-setup.exe", info.slug(), req.version));
+			.join(format!("{}-{}-setup-raw.exe", info.slug(), req.version));
 		let runner_bytes = std::fs::read(runner).map_err(|e| PackageError::io(runner, e))?;
 		let setup = appended::append(&runner_bytes, &lip, text.as_bytes()).map_err(other)?;
 		write(&out, &setup)?;
 		built.push(BuiltArtefact {
-			kind: "web-setup".to_owned(),
+			kind: "setup-exe-raw".to_owned(),
 			path: Some(out),
-			note: Some("one file: the runner with the payload appended".to_owned()),
+			note: Some("one file: the runner with the payload appended; needs WebView2".to_owned()),
 		});
 	}
 	Ok(built)

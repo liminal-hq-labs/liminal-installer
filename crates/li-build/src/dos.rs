@@ -82,7 +82,7 @@ fn other(m: impl Into<String>) -> BuildError {
 
 /// The runtime to carry, found as [`crate::runtimes::find`] does. The Windows 3.1 runtime is
 /// optional: with none found the outputs say so and the floppy image is refused.
-fn runtime(
+pub(crate) fn runtime(
 	req: &BuildRequest,
 	flavour: Flavour,
 	cancel: &Cancel,

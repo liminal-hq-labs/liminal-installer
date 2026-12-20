@@ -76,6 +76,14 @@ DOS and Windows 3.1 have no estimate: the runtime file the build finds is measur
 
 With `look = "auto"`, Windows 95 to 2000 keep the classic look, XP to 8.1 get themed controls with the classic layout and font, and Windows 10 and later get the modern look. With `modern`, everything from XP up is modern and Windows 95 to 2000, which have no themes, stay classic. A `web` or `winui3` target runs its `fallback` on every Windows below its reach, or shows a message when it has none.
 
+## One file for a web target
+
+A Windows `web` target's `setup-exe` is the Win32 first stage with the classic fallback and the runner inside (D231, D232): the first stage runs the runner where the machine can and the classic setup where it cannot, so one file reaches Windows 95 and later. `setup-exe-raw` is the runner on its own (D151). The layout, the trailer and the switches (`/CLASSIC`, `/MODERN`) are in [web-runner.md](web-runner.md#one-file-for-windows); the facts it adds to the matrix:
+
+- With a `fallback`, the rows below the web option's reach run that target; the first stage makes the choice at run time, so the rows are `by-reading` until a Windows 95, 98 or Me machine runs it.
+- The file is about the stub (150 KB), the classic pack, the modern pack and the runner: the project's files are carried twice (D240).
+- The first stage asks for administrator rights only when the modern target installs for the machine, and asks again for the classic path when it needs them (D233).
+
 ## Checks
 
 | Code | Severity | Meaning |

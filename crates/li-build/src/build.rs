@@ -158,11 +158,15 @@ impl Builder for NativeBuilder {
 				all.extend(req.target.outputs.iter().filter(|o| *o != "web").cloned());
 				all
 			};
-			if outputs.iter().any(|o| o == "web") {
+			let setups = |o: &String| matches!(o.as_str(), "setup-exe" | "setup-exe-raw");
+			if outputs.iter().any(|o| o == "web" || setups(o)) {
 				std::fs::create_dir_all(&req.out_dir)
 					.map_err(|e| PackageError::io(&req.out_dir, e))?;
-				let mut built = crate::web::build(req, progress, cancel)?;
-				let rest: Vec<String> = outputs.into_iter().filter(|o| o != "web").collect();
+				let mut built = crate::web::build(req, &outputs, progress, cancel)?;
+				let rest: Vec<String> = outputs
+					.into_iter()
+					.filter(|o| o != "web" && !setups(o))
+					.collect();
 				if !rest.is_empty() {
 					let again = BuildRequest {
 						outputs: rest,

@@ -17,3 +17,4 @@ path = "src/main.rs"
 
 [dependencies]
 li-retro = { path = "../../crates/li-retro", default-features = false, features = ["shell-extras"] }
+li-lpk = { path = "../../crates/li-lpk", default-features = false }

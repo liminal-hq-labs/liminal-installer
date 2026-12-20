@@ -246,6 +246,24 @@ const WEB: Row = Row {
 	families: &["linux", "windows", "macos", "freebsd"],
 };
 
+/// The one-file setups a Windows `web` target can write (D232, owner decision 10).
+const WEB_WINDOWS: &[Row] = &[
+	Row {
+		names: &["setup-exe"],
+		description: "One setup.exe: the Win32 first stage, the web runner and the payload, with the classic fallback inside",
+		tool: None,
+		built: true,
+		families: &["windows"],
+	},
+	Row {
+		names: &["setup-exe-raw"],
+		description: "The web runner with the payload appended, which needs WebView2 and has no first stage",
+		tool: None,
+		built: true,
+		families: &["windows"],
+	},
+];
+
 /// Whether `name` is on `PATH`.
 pub fn tool_present(name: &str) -> bool {
 	std::env::var_os("PATH").is_some_and(|paths| {
@@ -282,7 +300,14 @@ fn tables_for(target: &Target) -> Vec<&'static Row> {
 		return RETRO.iter().collect();
 	}
 	match target.renderer.as_str() {
-		"web" => std::iter::once(&WEB).chain(NATIVE.iter()).collect(),
+		"web" => std::iter::once(&WEB)
+			.chain(
+				WEB_WINDOWS
+					.iter()
+					.filter(|_| family_of(&target.id) == "windows"),
+			)
+			.chain(NATIVE.iter())
+			.collect(),
 		_ => NATIVE.iter().collect(),
 	}
 }

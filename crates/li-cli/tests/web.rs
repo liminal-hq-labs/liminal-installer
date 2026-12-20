@@ -78,7 +78,7 @@ fn a_named_runner_is_carried_in_the_bundle() {
 		"lt-fizz",
 		"windows-x86_64:web",
 		&out,
-		&["--web-runner", runner.to_str().unwrap()],
+		&["--web-runner", runner.to_str().unwrap(), "--output", "web"],
 	);
 	assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
 	let dir = out.join("web");
@@ -93,27 +93,76 @@ fn a_named_runner_is_carried_in_the_bundle() {
 	assert_eq!(m["runner"]["sha256"].as_str().map(str::len), Some(64));
 }
 
+/// A copy of an example project, so a test can change its `installer.toml`.
+fn copy_of(name: &str, into: &Path) -> PathBuf {
+	let to = into.join(name);
+	let status = Command::new("cp")
+		.arg("-r")
+		.arg(example(name))
+		.arg(&to)
+		.status()
+		.unwrap();
+	assert!(status.success());
+	to
+}
+
+fn build_in(project: &Path, target: &str, out: &Path, extra: &[&str]) -> std::process::Output {
+	Command::new(env!("CARGO_BIN_EXE_liminst"))
+		.arg("-C")
+		.arg(project)
+		.args(["build", "-t", target, "--version", "1.0.0", "-o"])
+		.arg(out)
+		.args(extra)
+		.output()
+		.unwrap()
+}
+
+/// The packs a one-file setup carries, read from its trailer.
+fn trailer_of(file: &[u8]) -> li_retro::chooser::Trailer {
+	li_retro::chooser::Trailer::parse(
+		&file[file.len() - li_retro::chooser::TRAILER_LEN..],
+		file.len() as u64,
+	)
+	.expect("a LISETUP2 trailer")
+}
+
 #[test]
-fn a_windows_web_target_with_a_runner_also_writes_the_one_file_setup() {
+fn setup_exe_is_the_first_stage_with_the_modern_pack_inside() {
 	let tmp = tempfile::tempdir().unwrap();
 	let runner = tmp.path().join("my-runner");
 	std::fs::write(&runner, b"MZ not really a runner").unwrap();
+	let stub = tmp.path().join("SETUP.EXE");
+	std::fs::write(&stub, b"MZ not really a first stage").unwrap();
 	let out = tmp.path().join("out");
 	let o = build(
 		"lt-fizz",
 		"windows-x86_64:web",
 		&out,
-		&["--web-runner", runner.to_str().unwrap()],
+		&[
+			"--web-runner",
+			runner.to_str().unwrap(),
+			"--win32-runtime",
+			stub.to_str().unwrap(),
+		],
 	);
 	assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
 	let setup = out.join("lt-fizz-1.0.0-setup.exe");
-	assert!(setup.is_file());
-	assert!(String::from_utf8_lossy(&o.stdout).contains("web-setup"));
+	assert!(String::from_utf8_lossy(&o.stdout).contains("setup-exe"));
+	// The old runner-plus-pack file is its own output now.
+	assert!(!out.join("lt-fizz-1.0.0-setup-raw.exe").exists());
 
-	let located = li_runner::appended::locate(&setup).expect("a trailer");
-	assert_eq!(located.offset, "MZ not really a runner".len() as u64);
+	let file = std::fs::read(&setup).unwrap();
+	let t = trailer_of(&file);
+	assert!(t.classic.is_none(), "no fallback named, so no classic pack");
+	assert_eq!(t.stub_len(), "MZ not really a first stage".len() as u64);
+	let m = t.modern.unwrap();
 	let unpacked = tmp.path().join("unpacked");
-	li_runner::appended::unpack(&setup, located, &unpacked).unwrap();
+	let mut src = li_lpk::host::FileRange::open(&setup, m.offset, m.len).unwrap();
+	li_lpk::host::unpack_from(&mut src, Some(&unpacked), false).unwrap();
+	assert_eq!(
+		std::fs::read(unpacked.join("liminal-runner.exe")).unwrap(),
+		b"MZ not really a runner"
+	);
 	assert_eq!(
 		std::fs::read(unpacked.join("payload.lip")).unwrap(),
 		std::fs::read(out.join("web/payload.lip")).unwrap()
@@ -123,14 +172,12 @@ fn a_windows_web_target_with_a_runner_also_writes_the_one_file_setup() {
 		std::fs::read(out.join("web/manifest.json")).unwrap()
 	);
 
-	// No runner, no setup; and another system gets no setup.
+	// No runner, no setup (and the build says why); another system gets none either.
 	let bare = tmp.path().join("bare");
-	assert!(
-		build("lt-fizz", "windows-x86_64:web", &bare, &[])
-			.status
-			.success()
-	);
+	let o = build("lt-fizz", "windows-x86_64:web", &bare, &[]);
+	assert!(o.status.success());
 	assert!(!bare.join("lt-fizz-1.0.0-setup.exe").exists());
+	assert!(String::from_utf8_lossy(&o.stdout).contains("needs the web runner"));
 	let mac = tmp.path().join("mac");
 	let o = build(
 		"planboard",
@@ -140,6 +187,105 @@ fn a_windows_web_target_with_a_runner_also_writes_the_one_file_setup() {
 	);
 	assert!(o.status.success());
 	assert!(!mac.join("planboard-1.0.0-setup.exe").exists());
+}
+
+#[test]
+fn a_fallback_puts_the_classic_setup_inside_the_one_file() {
+	let tmp = tempfile::tempdir().unwrap();
+	let project = copy_of("lt-fizz", tmp.path());
+	let toml = project.join("installer/installer.toml");
+	let text = std::fs::read_to_string(&toml).unwrap();
+	let text = text.replace(
+		"renderer = \"web\"\n",
+		"renderer = \"web\"\nfallback = \"windows-x86:win32-classic\"\n",
+	);
+	assert!(text.contains("fallback"));
+	std::fs::write(&toml, text).unwrap();
+	let runner = tmp.path().join("my-runner");
+	std::fs::write(&runner, b"MZ not really a runner").unwrap();
+	let stub = tmp.path().join("SETUP.EXE");
+	std::fs::write(&stub, b"MZ not really a first stage").unwrap();
+	let out = tmp.path().join("out");
+	let o = build_in(
+		&project,
+		"windows-x86_64:web",
+		&out,
+		&[
+			"--web-runner",
+			runner.to_str().unwrap(),
+			"--win32-runtime",
+			stub.to_str().unwrap(),
+		],
+	);
+	assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+	let file = std::fs::read(out.join("lt-fizz-1.0.0-setup.exe")).unwrap();
+	let t = trailer_of(&file);
+	let c = t.classic.expect("the classic pack");
+	// The classic pack is the fallback target's own SETUP.LPK, byte for byte.
+	let classic_out = tmp.path().join("classic");
+	let o = build_in(
+		&project,
+		"windows-x86:win32-classic",
+		&classic_out,
+		&["--win32-runtime", stub.to_str().unwrap()],
+	);
+	assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+	assert_eq!(
+		&file[c.offset as usize..(c.offset + c.len) as usize],
+		std::fs::read(classic_out.join("win32/SETUP.LPK")).unwrap()
+	);
+	assert_eq!(t.stub_len(), "MZ not really a first stage".len() as u64);
+
+	// A fallback that is not a classic Windows setup cannot be run by the first stage.
+	let text = std::fs::read_to_string(&toml)
+		.unwrap()
+		.replace("windows-x86:win32-classic", "linux-x86_64:tui");
+	std::fs::write(&toml, text).unwrap();
+	let again = tmp.path().join("again");
+	let o = build_in(
+		&project,
+		"windows-x86_64:web",
+		&again,
+		&[
+			"--web-runner",
+			runner.to_str().unwrap(),
+			"--win32-runtime",
+			stub.to_str().unwrap(),
+		],
+	);
+	assert!(!o.status.success());
+}
+
+#[test]
+fn setup_exe_raw_is_the_runner_with_the_payload_appended() {
+	let tmp = tempfile::tempdir().unwrap();
+	let runner = tmp.path().join("my-runner");
+	std::fs::write(&runner, b"MZ not really a runner").unwrap();
+	let out = tmp.path().join("out");
+	let o = build(
+		"lt-fizz",
+		"windows-x86_64:web",
+		&out,
+		&[
+			"--web-runner",
+			runner.to_str().unwrap(),
+			"--output",
+			"web",
+			"--output",
+			"setup-exe-raw",
+		],
+	);
+	assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+	let setup = out.join("lt-fizz-1.0.0-setup-raw.exe");
+	assert!(!out.join("lt-fizz-1.0.0-setup.exe").exists());
+	let located = li_runner::appended::locate(&setup).expect("a trailer");
+	assert_eq!(located.offset, "MZ not really a runner".len() as u64);
+	let unpacked = tmp.path().join("unpacked");
+	li_runner::appended::unpack(&setup, located, &unpacked).unwrap();
+	assert_eq!(
+		std::fs::read(unpacked.join("payload.lip")).unwrap(),
+		std::fs::read(out.join("web/payload.lip")).unwrap()
+	);
 }
 
 #[test]
