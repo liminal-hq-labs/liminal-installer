@@ -50,6 +50,26 @@ pub fn window_size(look: &str) -> (u32, u32) {
 	}
 }
 
+/// The size a theme asks for: `width` and `height` (CSS pixels, the area the page fills) on its
+/// stage's root, when both are there and sensible. A theme owns how large its pages need to be.
+pub fn theme_window_size(stage: Option<&li_model::Node>) -> Option<(u32, u32)> {
+	let root = stage?;
+	let number = |key: &str| {
+		root.props
+			.get(key)
+			.and_then(serde_json::Value::as_u64)
+			.and_then(|n| u32::try_from(n).ok())
+	};
+	let (width, height) = (number("width")?, number("height")?);
+	((MIN_WINDOW.0..=MAX_WINDOW.0).contains(&width)
+		&& (MIN_WINDOW.1..=MAX_WINDOW.1).contains(&height))
+	.then_some((width, height))
+}
+
+/// The smallest and largest window a theme may ask for, in CSS pixels.
+const MIN_WINDOW: (u32, u32) = (480, 320);
+const MAX_WINDOW: (u32, u32) = (1600, 1200);
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -71,5 +91,30 @@ mod tests {
 			assert!(w >= 640 && h >= 480, "{look}");
 		}
 		assert_eq!(window_size("win11"), (680, 480));
+	}
+
+	fn stage(props: serde_json::Value) -> li_model::Node {
+		serde_json::from_value(serde_json::json!({ "kind": "backdrop", "props": props })).unwrap()
+	}
+
+	#[test]
+	fn a_theme_sets_the_window_size() {
+		let size = |props| theme_window_size(Some(&stage(props)));
+		assert_eq!(
+			size(serde_json::json!({ "width": 720, "height": 520 })),
+			Some((720, 520))
+		);
+		// Both or neither, and within what a window can reasonably be.
+		assert_eq!(size(serde_json::json!({ "width": 720 })), None);
+		assert_eq!(
+			size(serde_json::json!({ "width": 100, "height": 100 })),
+			None
+		);
+		assert_eq!(
+			size(serde_json::json!({ "width": 5000, "height": 700 })),
+			None
+		);
+		assert_eq!(size(serde_json::json!({})), None);
+		assert_eq!(theme_window_size(None), None);
 	}
 }

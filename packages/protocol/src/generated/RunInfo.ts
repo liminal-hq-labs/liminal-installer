@@ -3,7 +3,7 @@ import type { Node } from "./Node";
 import type { RunComponent } from "./RunComponent";
 import type { RunMode } from "./RunMode";
 import type { RunProduct } from "./RunProduct";
-import type { WindowSize } from "./WindowSize";
+import type { RunWindow } from "./RunWindow";
 
 /**
  * What the webview learns first: who is being installed, how, and how large the window should be.
@@ -16,7 +16,7 @@ target: string, renderer: string, theme: string | null,
 /**
  * The look the renderer draws: `afterglow`, `neutral`, `win11`, `win95` or `dos`.
  */
-look: string, window: WindowSize, install_dir: string, components: Array<RunComponent>, 
+look: string, window: RunWindow, install_dir: string, components: Array<RunComponent>, 
 /**
  * The root of the theme's `stage` layout (its `slot` marks where a page goes), for the screens
  * the renderer makes itself: progress with no flow, the end of a run, an error.

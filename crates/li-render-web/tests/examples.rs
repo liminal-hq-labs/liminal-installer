@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use assert_cmd::Command;
 use li_engine::{Project, bundle::bundle_project, pack_payload};
 use li_model::Receipt;
+use li_model::{Accent, Backdrop, Titlebar};
 use li_pack::{SigningKey, generate_keypair};
 use li_render_web::{PageKind, RunEvent};
 use predicates::prelude::*;
@@ -158,6 +159,16 @@ fn the_examples_install_headless_and_uninstall() {
 		};
 		assert_eq!(info.look, case.look, "{}", case.name);
 		assert_eq!((info.window.width, info.window.height), case.window);
+		// No `[target.window]` yet, so every setting is its default.
+		assert_eq!(
+			(
+				info.window.titlebar,
+				info.window.backdrop,
+				info.window.accent
+			),
+			(Titlebar::Native, Backdrop::Mica, Accent::System)
+		);
+		assert!(info.window.solid_when_unfocused);
 		assert_eq!(info.target, case.target);
 		let steps = pages(&seen);
 		assert_eq!(steps.first().map(String::as_str), Some("welcome"));

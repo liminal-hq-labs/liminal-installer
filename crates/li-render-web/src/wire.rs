@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use li_model::Node;
+use li_model::{Accent, Backdrop, Node, Titlebar};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -51,12 +51,34 @@ pub struct RunComponent {
 	pub required: bool,
 }
 
-/// The size, in CSS pixels, the window opens at.
+/// How the window opens: the size in CSS pixels of the area the page fills, and the settings of
+/// its title bar, backdrop and accent. Every setting has a default, so a project that sets none
+/// gets the system's own title bar over Mica.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct WindowSize {
+pub struct RunWindow {
 	pub width: u32,
 	pub height: u32,
+	pub titlebar: Titlebar,
+	pub backdrop: Backdrop,
+	/// Whether the page turns solid while the window is not the active one. Windows flattens Mica
+	/// and Acrylic then anyway, so this only keeps the page and the system's colour in step.
+	pub solid_when_unfocused: bool,
+	pub accent: Accent,
+}
+
+impl RunWindow {
+	/// A window of this size with every setting at its default.
+	pub fn sized(width: u32, height: u32) -> Self {
+		Self {
+			width,
+			height,
+			titlebar: Titlebar::default(),
+			backdrop: Backdrop::default(),
+			solid_when_unfocused: true,
+			accent: Accent::default(),
+		}
+	}
 }
 
 /// What the webview learns first: who is being installed, how, and how large the window should be.
@@ -71,7 +93,7 @@ pub struct RunInfo {
 	pub theme: Option<String>,
 	/// The look the renderer draws: `afterglow`, `neutral`, `win11`, `win95` or `dos`.
 	pub look: String,
-	pub window: WindowSize,
+	pub window: RunWindow,
 	pub install_dir: String,
 	pub components: Vec<RunComponent>,
 	/// The root of the theme's `stage` layout (its `slot` marks where a page goes), for the screens
