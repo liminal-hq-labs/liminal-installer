@@ -17,6 +17,7 @@ export type Screen =
 	| 'tauri'
 	| 'media'
 	| 'themes'
+	| 'runtime'
 	| 'components';
 
 export type ActionId =
@@ -37,6 +38,7 @@ export type ActionId =
 	| 'view.tauri'
 	| 'view.media'
 	| 'view.themes'
+	| 'view.runtime'
 	| 'view.components'
 	| 'view.fullScreenPreview'
 	| 'view.menuBar'
@@ -94,6 +96,7 @@ export const SCREEN_ACTIONS: Record<Screen, ActionId> = {
 	tauri: 'view.tauri',
 	media: 'view.media',
 	themes: 'view.themes',
+	runtime: 'view.runtime',
 	components: 'view.components',
 };
 
@@ -144,6 +147,7 @@ export const ACTIONS: Record<ActionId, Action> = {
 	'view.tauri': screenAction('tauri', 'menu.viewTauri', '6', 'package'),
 	'view.media': screenAction('media', 'menu.viewMedia', '7', 'floppy'),
 	'view.themes': screenAction('themes', 'menu.viewThemes', '8', 'palette'),
+	'view.runtime': screenAction('runtime', 'menu.viewRuntime', '0', 'runtime'),
 	'view.components': screenAction('components', 'menu.viewComponents', '9', 'components'),
 	'view.fullScreenPreview': {
 		label: 'menu.fullScreenPreview',
@@ -248,6 +252,7 @@ export const MENUS: Menu[] = [
 					'view.tauri',
 					'view.media',
 					'view.themes',
+					'view.runtime',
 					'view.components',
 				],
 			},

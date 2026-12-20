@@ -1,0 +1,262 @@
+/*
+ * (c) Copyright 2026 Liminal HQ, Scott Morris
+ * SPDX-License-Identifier: Apache-2.0 OR MIT
+ */
+
+.targetPick {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+.section {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+.section h2,
+.section h3,
+.section p {
+	margin: 0;
+}
+
+/* The option cards: a group of radios, one card each. */
+.cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+	gap: 12px;
+}
+.cardWrap {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+.card {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 12px;
+	border: 1px solid var(--lis-border-subtle);
+	border-radius: var(--lis-radius-lg);
+	background: var(--lis-bg-card);
+	cursor: pointer;
+	min-width: 0;
+	flex: 1;
+}
+.card:hover {
+	border-color: var(--lis-border-default);
+}
+.card:focus-visible {
+	outline: 2px solid var(--lis-border-focus);
+	outline-offset: 1px;
+}
+.card[aria-checked='true'] {
+	border-color: var(--lis-accent);
+	background: var(--lis-accent-soft);
+}
+.card[aria-disabled='true'] {
+	cursor: default;
+	opacity: 0.7;
+}
+.cardHead {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 6px;
+}
+.cardName {
+	color: var(--lis-text-bright);
+	margin-inline-end: auto;
+}
+.lines {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: 4px 10px;
+	margin: 0;
+	font-size: 12px;
+}
+.lines dt {
+	color: var(--lis-text-muted);
+}
+.lines dd {
+	margin: 0;
+	color: var(--lis-text-primary);
+	overflow-wrap: anywhere;
+}
+.notes {
+	margin: 0;
+	padding-inline-start: 16px;
+	font-size: 12px;
+	color: var(--lis-text-secondary);
+}
+.refusal {
+	margin: 0;
+	font-size: 12px;
+	color: var(--lis-colour-warning);
+}
+.themePick {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 0 4px;
+}
+.themeRow {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+}
+.themeRow select {
+	flex: 1 1 9em;
+	min-width: 0;
+}
+
+/* A small picture of a page. */
+.thumb {
+	position: relative;
+	width: 100%;
+	aspect-ratio: 8 / 5;
+	overflow: hidden;
+	border-radius: var(--lis-radius-sm);
+	background: var(--lis-bg-hover-strong);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 12px;
+}
+.thumbInner {
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+/* The scaled page is placed with a left-to-right offset, so it keeps that direction in a mirrored layout. */
+.scaleBox {
+	direction: ltr;
+	position: relative;
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+}
+.scaleHost {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	transform-origin: 0 0;
+}
+[dir='rtl'] .scaleHost {
+	transform-origin: 0 0;
+}
+
+/* Settings. */
+.form {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	max-width: 640px;
+}
+.fieldRow {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+.fieldControl {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+.fieldControl select {
+	min-width: 220px;
+}
+.fieldLabel {
+	color: var(--lis-text-secondary);
+	font-size: 13px;
+}
+.fieldMeta {
+	color: var(--lis-text-muted);
+	font-size: 12px;
+}
+.fieldRefused {
+	color: var(--lis-colour-error);
+	font-size: 12px;
+}
+.fieldWarned {
+	color: var(--lis-colour-warning);
+	font-size: 12px;
+}
+
+/* The matrix. */
+.wrap {
+	overflow-x: auto;
+}
+.certain td:last-child {
+	white-space: nowrap;
+}
+
+/* Side by side. */
+.pair {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+	gap: 12px;
+}
+.figure {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 0;
+	min-width: 0;
+}
+.figure figcaption {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	font-size: 12px;
+	color: var(--lis-text-secondary);
+}
+.figure figcaption strong {
+	color: var(--lis-text-bright);
+}
+.noWindow {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+	padding: 12px;
+	width: 100%;
+	height: 100%;
+	box-sizing: border-box;
+	color: var(--lis-text-secondary);
+}
+.compareHead {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+.problems {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.problems li {
+	padding-inline-start: 10px;
+	border-inline-start: 3px solid var(--lis-colour-warning);
+}
+.problems li.problemError {
+	border-inline-start-color: var(--lis-colour-error);
+}
+
+/* The matrix names a Windows in its row header, which reads as text rather than a column title. */
+.wrap tbody th {
+	color: var(--lis-text-primary);
+	font-size: inherit;
+	font-weight: 400;
+	padding-block: 10px;
+	padding-inline: 0 12px;
+	border-top: 1px solid var(--lis-border-subtle);
+	text-align: start;
+}

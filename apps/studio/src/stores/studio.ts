@@ -31,13 +31,14 @@ import { createInstallTrees, type InstallTrees } from './installTree';
 import { createMedia, type Media } from './media';
 import { createTargets, type Targets } from './targets';
 import { createComponents, type Components } from './components';
+import { createRuntime, type Runtime } from './runtime';
 import { createThemes, type Themes } from './themes';
 import { createProjectStore, type ProjectStore } from './project';
 import { createScriptStore, initialScriptState, type ScriptStore } from './script';
 import { createTauri, type Tauri } from './tauri';
 import { createToastStore, type ToastStore } from './toasts';
 
-/** Moves between the eight screens. The router implements it; tests may stand in. */
+/** Moves between the ten screens. The router implements it; tests may stand in. */
 export interface Navigator {
 	go(screen: Screen): Promise<void>;
 	current(): Screen;
@@ -54,6 +55,7 @@ export const SCREEN_TITLE: Record<Screen, Parameters<typeof t>[0]> = {
 	tauri: 'nav.tauri',
 	media: 'nav.media',
 	themes: 'nav.themes',
+	runtime: 'nav.runtime',
 	components: 'nav.components',
 };
 
@@ -111,6 +113,8 @@ export interface Studio {
 	readonly installTree: InstallTrees;
 	/** The project's themes and the one picked. */
 	readonly themes: Themes;
+	/** The runtime choice of the target the Runtime screen shows. */
+	readonly runtime: Runtime;
 	/** The Targets table's data: the targets, the catalogue and what each writes. */
 	readonly targets: Targets;
 	/** Builds: what one needs, how it is going and its results. */
@@ -191,6 +195,7 @@ export function createStudio(options: StudioOptions): Studio {
 	const installTree = createInstallTrees(api);
 	const themes = createThemes(api);
 	const targets = createTargets(api);
+	const runtime = createRuntime(api, () => void targets.refresh());
 	const builds = createBuilds(api);
 	const components = createComponents(api);
 	const editor: Studio['editor'] = { current: null };
@@ -446,6 +451,7 @@ export function createStudio(options: StudioOptions): Studio {
 		media.clear();
 		installTree.clear();
 		themes.clear();
+		runtime.clear();
 		targets.clear();
 		builds.clear();
 		components.clear();
@@ -467,6 +473,7 @@ export function createStudio(options: StudioOptions): Studio {
 		await themes.refresh();
 		await components.refresh();
 		await targets.refresh();
+		await runtime.refresh();
 		if (!summary.targets.some((x) => x.full_id === pv().previewTarget))
 			preview.setState({ previewTarget: defaultTarget(summary.targets.map((x) => x.full_id)) });
 		const current = await api.getPreview();
@@ -527,6 +534,7 @@ export function createStudio(options: StudioOptions): Studio {
 		if (screen === 'tauri' && !tauri.store.getState().view) await tauri.load();
 		if (screen === 'media' && !media.store.getState().loaded) await media.load();
 		if (screen === 'themes' && !themes.store.getState().loaded) await themes.load();
+		if (screen === 'runtime') await runtime.load();
 		if (screen === 'components' && !components.store.getState().loaded) await components.load();
 		if (screen === 'script' && !sc().scriptPath && s.summary?.scripts[0])
 			await scriptActions.loadScript(s.summary.scripts[0]);
@@ -701,6 +709,7 @@ export function createStudio(options: StudioOptions): Studio {
 		media,
 		installTree,
 		themes,
+		runtime,
 		targets,
 		builds,
 		ask: async (spec) => (options.confirm ? options.confirm(spec) : null),
