@@ -1312,6 +1312,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "li-setup-ffi"
+version = "0.1.0"
+dependencies = [
+ "li-engine",
+ "li-pack",
+ "li-render-web",
+ "li-runner",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "li-stamp"
 version = "0.1.0"
 dependencies = [

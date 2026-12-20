@@ -23,7 +23,7 @@ is_candidate() {
 	templates/*/*/files/*) return 1 ;;
 	# ts-rs writes these; `scripts/generate-protocol-bindings.sh` regenerates them.
 	*/generated/*) return 1 ;;
-	*.rs | *.sh | *.py | *.js | *.ts | *.mjs | *.tsx | *.css | *.html | *.yml | *.yaml | *.toml | *.svg | *.xml | *.ui) return 0 ;;
+	*.cs | *.csproj | *.ps1 | *.rs | *.sh | *.py | *.js | *.ts | *.mjs | *.tsx | *.css | *.html | *.yml | *.yaml | *.toml | *.svg | *.xml | *.ui) return 0 ;;
 	*/Dockerfile | Dockerfile | */Makefile | Makefile) return 0 ;;
 	*) return 1 ;;
 	esac
