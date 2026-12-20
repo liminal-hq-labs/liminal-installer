@@ -149,6 +149,9 @@ fn dos_and_windows_3_1_leave_the_four_out_and_say_so() {
 			renderer: renderer.into(),
 			theme: None,
 			outputs: vec![],
+			win32: None,
+			window: None,
+			fallback: None,
 		});
 	}
 	for (c, name) in [

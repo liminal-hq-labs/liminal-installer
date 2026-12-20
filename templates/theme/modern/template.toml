@@ -9,5 +9,5 @@ kind        = "theme"
 id          = "modern"
 version     = 1
 name        = "Modern"
-description = "A Fluent window, light and dark, for the web and canvas renderers"
-renderers   = ["web", "canvas"]
+description = "A Fluent window, light and dark, for the web, canvas and WinUI 3 renderers"
+renderers   = ["web", "canvas", "winui3"]

@@ -20,6 +20,7 @@ pub const KNOWN_RENDERERS: &[&str] = &[
 	"win32-classic",
 	"canvas",
 	"web",
+	"winui3",
 ];
 
 /// An `os-arch` target id a project may declare.
@@ -78,7 +79,7 @@ pub fn target_catalogue() -> Vec<TargetKind> {
 		kind(
 			"windows-x86_64",
 			"windows",
-			&["canvas", "web", "win32-classic"],
+			&["canvas", "web", "win32-classic", "winui3"],
 			true,
 			None,
 		),
@@ -321,6 +322,9 @@ mod tests {
 			renderer: renderer.into(),
 			theme: None,
 			outputs: vec![],
+			win32: None,
+			window: None,
+			fallback: None,
 		}
 	}
 

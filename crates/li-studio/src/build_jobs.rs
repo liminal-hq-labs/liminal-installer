@@ -1394,6 +1394,9 @@ mod tests {
 			renderer: renderer.into(),
 			theme: None,
 			outputs: Vec::new(),
+			win32: None,
+			window: None,
+			fallback: None,
 		}
 	}
 

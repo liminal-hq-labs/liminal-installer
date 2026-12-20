@@ -3,5 +3,5 @@
 [theme]
 id        = "{{theme.id}}"
 name      = "{{theme.name}}"
-renderers = ["web", "canvas"]
+renderers = ["web", "canvas", "winui3"]
 fallback  = "plain"

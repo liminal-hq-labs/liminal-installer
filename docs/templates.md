@@ -90,7 +90,7 @@ The flow, the step and the target (one of the template's default targets) a gall
 
 ### Tests
 
-`crates/li-examples-test/tests/templates.rs` makes every project template with its defaults, with each value of a multiple choice alone and with all of them; runs `check` (no errors); previews every flow on every target; and compiles every `tui-retro`, `win16` and `win32-classic` target with `li-retro-build`. Other tests check that no template carries an example's own words, that each `preview.json` names a real step, that `windows-wizard` carries a valid side picture and that `dos` uses only built-ins.
+`crates/li-examples-test/tests/templates.rs` makes every project template with its defaults, with each value of a multiple choice alone and with all of them; runs `check` (no errors); previews every flow on every target; and compiles every `tui-retro`, `win16` and `win32-classic` target with `li-retro-build`. Other tests check that no template carries an example's own words, that each `preview.json` names a real step, that `windows-wizard` carries a valid side picture and writes `look = "auto"` for its Windows target and that `dos` uses only built-ins.
 
 ## Page templates
 

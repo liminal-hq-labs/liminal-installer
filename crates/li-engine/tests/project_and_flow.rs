@@ -457,6 +457,9 @@ fn shortcut_places_and_the_retro_runtimes_that_cannot_use_the_new_ones() {
 			renderer: renderer.into(),
 			theme: None,
 			outputs: vec![],
+			win32: None,
+			window: None,
+			fallback: None,
 		});
 	}
 	let found: Vec<_> = codes(&p)
@@ -487,6 +490,9 @@ fn the_windows_95_runtime_runs_only_a_program_of_the_product() {
 		renderer: "win32-classic".into(),
 		theme: None,
 		outputs: vec![],
+		win32: None,
+		window: None,
+		fallback: None,
 	});
 	p.installer.uninstall.pre[0].run = "{system}/TASKKILL.EXE".into();
 	let found: Vec<_> = codes(&p)

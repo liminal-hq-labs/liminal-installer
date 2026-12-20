@@ -338,3 +338,64 @@ fn uninstall_finish_reuses_install() {
 	fs::write(flows.join("uninstall.flow.json"), distinct).unwrap();
 	assert!(!product_codes(dir.path()).contains(&"uninstall-finish-reuses-install".to_owned()));
 }
+
+/// The codes the runtime checks give for Lieutenant Fizz after `edit` changes its targets.
+fn runtime_codes(edit: impl FnOnce(&mut Vec<li_model::Target>)) -> Vec<String> {
+	let dir = fizz();
+	let mut project = load(dir.path()).unwrap();
+	edit(&mut project.installer.targets);
+	check_project(&project, &[], &[&DefaultChecker])
+		.diagnostics
+		.into_iter()
+		.map(|d| d.code)
+		.filter(|code| {
+			code.starts_with("fallback-")
+				|| code.starts_with("runtime-")
+				|| code.starts_with("window-")
+				|| code.starts_with("webview2-")
+		})
+		.collect()
+}
+
+#[test]
+fn lt_fizz_has_no_runtime_findings_until_it_asks_for_something() {
+	assert!(runtime_codes(|_| {}).is_empty());
+}
+
+#[test]
+fn a_fallback_on_lt_fizz_is_checked_against_its_own_targets() {
+	let good = runtime_codes(|targets| {
+		let web = targets.iter_mut().find(|t| t.renderer == "web").unwrap();
+		web.fallback = Some("windows-x86:win32-classic".into());
+	});
+	assert!(good.is_empty(), "{good:?}");
+	let missing = runtime_codes(|targets| {
+		let web = targets.iter_mut().find(|t| t.renderer == "web").unwrap();
+		web.fallback = Some("windows-x86:win16".into());
+	});
+	assert_eq!(missing, ["fallback-missing"]);
+}
+
+#[test]
+fn a_winui_target_is_refused_by_the_build_gate_until_it_is_built() {
+	let dir = fizz();
+	let mut project = load(dir.path()).unwrap();
+	let web = project
+		.installer
+		.targets
+		.iter_mut()
+		.find(|t| t.renderer == "web")
+		.unwrap();
+	web.renderer = "winui3".into();
+	let report = li_build::check::check_project(
+		&project,
+		&["windows-x86_64:winui3".to_owned()],
+		&[&DefaultChecker],
+	);
+	let refused: Vec<_> = report
+		.diagnostics
+		.iter()
+		.filter(|d| d.severity == Severity::Error && d.code == "runtime-not-built")
+		.collect();
+	assert_eq!(refused.len(), 1, "{:?}", report.diagnostics);
+}
