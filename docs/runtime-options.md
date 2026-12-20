@@ -8,7 +8,9 @@ A project chooses, per Windows target, how its setup program is built, what it c
 - [In installer.toml](#in-installertoml)
 - [What an option asks of a machine](#what-an-option-asks-of-a-machine)
 - [What runs where](#what-runs-where)
+- [What has been run](#what-has-been-run)
 - [Checks](#checks)
+- [Known gaps](#known-gaps)
 - [Where the rules live](#where-the-rules-live)
 
 ## The options
@@ -58,7 +60,7 @@ Every key is optional, and a table that is missing stays missing when the file i
 
 ## What an option asks of a machine
 
-`runtime_options()` in `li-build` returns, for each option, its size, what it needs, the Windows it reaches and what happens below that. A size is `measured` when a build found the runtime file, `estimate` when it is a spike's number, and `unknown` when nobody has measured it; nothing is `measured` yet (D239).
+`runtime_options()` in `li-build` returns, for each option, its size, what it needs, the Windows it reaches and what happens below that. A size is `measured` when a build found the runtime file, `estimate` when it is a spike's number, and `unknown` when nobody has measured it. The Studio and the build swap an estimate for a measured size when they find the runtime file (D239, D241): the Classic Windows runtime and the WinUI 3 shell's folder have been measured that way.
 
 | Option | Setup size (estimate) | Needs | Reaches | Below its reach |
 |---|---|---|---|---|
@@ -88,6 +90,19 @@ A Windows `web` target's `setup-exe` is the Win32 first stage with the classic f
 
 A `winui3` target's `setup-exe` is built the same way, with the WinUI 3 shell's folder where the runner would be (D245). The first stage needs no WebView2 for it, only Windows 10 1809 and 64-bit. The build needs the folder: `--winui-shell DIR`, `LIMINST_WINUI_SHELL`, Preferences > Runtimes or a checkout's `winui/out/shell`; with none it skips `setup-exe` and says so. The pack holds the folder with its subfolders, deflated (68 MB becomes about 26 MB), `payload.lip`, `NOTICE.txt` and the product's icon; the licence page carries Microsoft's clause (D237). See [winui.md](winui.md#in-a-build).
 
+## What has been run
+
+One pass per option, with Lieutenant Fizz installed through a real `liminst build` output, same seven pages and the same file names for each (WP-RTO-10; the pictures and the matrix are in `~/Documents/Liminal HQ/Liminal Installer/runtime-options/`, `matrix.md` and `WP-RTO-10/`):
+
+| Option | Windows 11 | ReactOS | Windows Me |
+|---|---|---|---|
+| Classic Windows | all pages, light | all pages | the fallback below ran its code |
+| Windows, modern look | all pages, light and dark (dark changes the title bar only) | all pages; `auto` shows the classic look below Windows 10, as specified | not run |
+| Web window, native fit | all pages, light and dark; about 4.3 s from start to window for a 3-file product | not run (no WebView2) | the first stage chose the classic setup; all seven pages ran |
+| WinUI 3 | all pages, light and dark; about 3.7 s to window; Microsoft's clause on the licence page | not run | not run |
+
+A Windows 11 run proves the Windows 11 row of `runtime_matrix()`; the Windows Me run is the first real run of a web target's fallback chain on a Windows 95 family system, though the matrix still lists those rows as not verified (a one-line change in `li-build`, outside the package that ran it). Not run anywhere: Windows 10, 32-bit Windows, ARM64, Windows 95 and 98 (no 98 image exists), high contrast, Narrator, right to left, signed files, and a Windows without WebView2.
+
 ## Checks
 
 | Code | Severity | Meaning |
@@ -101,6 +116,23 @@ A `winui3` target's `setup-exe` is built the same way, with the WinUI 3 shell's 
 | `webview2-no-fallback` | Warning | `webview2 = "fallback"` with no `fallback` named |
 | `runtime-placeholder` | Error | A `canvas` target, when `REFUSE_PLACEHOLDER_RUNTIME` is on; off today because the examples and the `tauri-app` template build `canvas` targets (D238) |
 | `runtime-outweighs-product` | Warning | A `winui3` target whose files total under 50 MB |
+
+## Known gaps
+
+These are recorded, not hidden. The decisions that raised them are D229 to D245; the owner decisions are in the plan's section 6 and the evidence folder's `owner-decisions-and-gaps.md`.
+
+- **WinUI 3, uninstall.** Uninstalling from `.liminal/runner` removes the product and leaves the kept shell folder, because `li_run` never calls `li_runner::rerun_uninstall_from_temp` (D245). The kept copy can also recurse if the install folder is inside the shell's folder.
+- **WinUI 3, window settings.** `solid_when_unfocused` and `accent = "theme"` are saved and shown by the Runtime screen but the shell does not read them yet. The web runner reads both.
+- **The `webview2` setting.** The first stage runs the fallback when WebView2 is missing and otherwise shows a message with Microsoft's download link. It does not run the download bootstrapper, so `bootstrap` and `require` change nothing at run time.
+- **Sizes over budget.** The first stage is 8.5 KiB over its 8 KiB budget; the WinUI shell's working set at its welcome page is 132 MB against 130 MB. Both were accepted when they were found.
+- **Size shown against size shipped.** The Classic Windows card reads the unstamped runtime (136 KB); the file a person gets is stamped (195 KB). The modern look's 221 KB is a spike's estimate; the real file is 196 KB stamped.
+- **The licence clause.** Microsoft's distributable-code wording (`winui::LICENCE_CLAUSE`) is the build's own plain summary and needs a read before a release (D237).
+- **Matrix rows.** Windows 95, 98 and Me rows still say not verified. Only Windows 11 is verified, and the Windows Me fallback run is not yet written into the table.
+- **Themes and WinUI 3.** The example theme `fizz-modern` lists `web` and `canvas`, so the Runtime screen refuses the WinUI 3 card for it, while `liminst check` and `build` accept a `winui3` target on it. The bundled `modern` template lists `winui3`.
+- **Payload twice.** The composite carries the product's files twice (D240). Start-up for the modern options is seconds, not milliseconds, on a small product, because the first stage unpacks the runtime before the window.
+- **Classic look and an em dash.** The stock font has no em dash on Windows 11 and Me, so a product name such as "Lieutenant Fizz — Episode One" draws a bar in the banner; ReactOS and the modern look draw it.
+- **ReactOS.** Running a Win32 setup over a folder an earlier setup installed fails with "Windows error 5" on ReactOS, not on Windows 11.
+- **Lintel.** A placeholder; `runtime-placeholder` is built but off while examples use `canvas` (D238).
 
 ## Where the rules live
 

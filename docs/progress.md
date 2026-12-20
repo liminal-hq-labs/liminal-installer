@@ -1,0 +1,23 @@
+# Progress
+
+What is done and what is next, newest first. Decisions are in [decisions.md](decisions.md); behaviour is in `SPEC.md`.
+
+## 2026-12-20: runtime options, evidence and the manual (WP-RTO-10)
+
+**Done.** One pass per runtime option on a real `liminst build` output (Lieutenant Fizz): Classic Windows and Windows with the modern look on Windows 11 and ReactOS, the web window and WinUI 3 on Windows 11 in light and dark, and the web file's classic fallback on Windows Me. The Studio's Runtime screen was driven against the real backend (Tauri bridge) for the first time. [runtime-options.md](runtime-options.md) gained "What has been run" and "Known gaps". The Studio manual has a Runtime options chapter.
+
+**Evidence.** `~/Documents/Liminal HQ/Liminal Installer/runtime-options/`: `matrix.md` (what ran where and what was found), `owner-decisions-and-gaps.md`, and `WP-RTO-10/` (73 pictures named `<option>-<machine>-<scheme>-<page>`, six contact sheets, the Studio's screens, the scripts and a README saying what each group does and does not show). The manual is `~/Documents/Liminal HQ/Liminal Installer/manual/`.
+
+**Not verified.** Windows 10, 32-bit Windows, ARM64, Windows 95 and 98 (no 98 image), a Windows without WebView2, scales other than the VM's, high contrast, Narrator, right to left, signed files, uninstall and cancel in this pass.
+
+**Next.**
+
+- WinUI 3: call `rerun_uninstall_from_temp` in `li_run`, read `solid_when_unfocused` and `accent = "theme"`.
+- The first stage: act on the `webview2` setting, or drop `bootstrap` and `require` from the Studio.
+- Move the Windows Me row of `runtime_matrix()` to verified for a web target's fallback; decide whether `liminst check` should refuse a theme that does not list the renderer.
+- Read the Microsoft licence clause before a release.
+- Lintel (WP-RTO-11) once S4 reports.
+
+## 2026-12-20: runtime options, packages 1 to 9
+
+The model and rules (WP-RTO-1, #128), the native-fit web runner (WP-RTO-3, #129), the WinUI 3 shell and bridge (WP-RTO-8, #130), the modern Win32 look (WP-RTO-2, #131), the Studio backend (WP-RTO-5, #132), preview looks and frames (WP-RTO-4, #133), the Runtime screen (WP-RTO-6, #134), the first stage and one `setup.exe` (WP-RTO-7, #135) and WinUI 3 in builds (WP-RTO-9, #136), with D226 to D245. Per-package evidence is in `~/Documents/Liminal HQ/Liminal Installer/runtime-options/WP-RTO-<n>/`.
