@@ -97,9 +97,7 @@ fn present(app: &tauri::AppHandle, width: u32, height: u32) {
 		if window
 			.set_effects(tauri::utils::config::WindowEffectsConfig {
 				effects: vec![tauri::window::Effect::Mica],
-				state: None,
-				radius: None,
-				color: None,
+				..Default::default()
 			})
 			.is_ok()
 		{
