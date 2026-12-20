@@ -86,11 +86,48 @@ fn session(shell: &Shell) -> Res<Arc<Session>> {
 		.ok_or_else(|| ShellError::new(ShellErrorKind::NotStarted, "the run has not started"))
 }
 
-/// Sizes the window to the run's look, centres it and shows it.
+/// Sets the DWM caption, text and border colours (`0xRRGGBB`, Windows 11 build 22000 and later).
+#[cfg(windows)]
+fn set_dwm_colours(hwnd: isize, caption: u32, text: u32, border: u32) {
+	#[link(name = "dwmapi")]
+	unsafe extern "system" {
+		fn DwmSetWindowAttribute(hwnd: isize, attr: u32, value: *const u32, size: u32) -> i32;
+	}
+	let colorref = |rgb: u32| ((rgb & 0xff) << 16) | (rgb & 0xff00) | (rgb >> 16);
+	for (attr, rgb) in [(35u32, caption), (36, text), (34, border)] {
+		let value = colorref(rgb);
+		// SAFETY: `value` is a live u32 and the size passed is its size.
+		unsafe { DwmSetWindowAttribute(hwnd, attr, &value, 4) };
+	}
+}
+
+#[tauri::command]
+fn runner_chrome(window: tauri::WebviewWindow, caption: u32, text: u32, border: u32) {
+	#[cfg(windows)]
+	if let Ok(hwnd) = window.hwnd() {
+		set_dwm_colours(hwnd.0 as isize, caption, text, border);
+	}
+	#[cfg(not(windows))]
+	let _ = (window, caption, text, border);
+}
+
+/// Sizes the window to the run's look, centres it and shows it. `LI_SPIKE_TITLEBAR` picks the
+/// title bar: `native` (the system's, Mica behind it), `native-dwm` (also theme colours from the
+/// page) or `custom` (no frame; the page draws the bar).
 fn present(app: &tauri::AppHandle, width: u32, height: u32) {
 	if let Some(window) = app.get_webview_window("main") {
-		let _ = window.set_size(LogicalSize::new(f64::from(width), f64::from(height)));
+		let mode = std::env::var("LI_SPIKE_TITLEBAR").unwrap_or_else(|_| "native".into());
+		let custom = mode == "custom";
+		let _ = window.set_resizable(false);
+		if custom {
+			let _ = window.set_decorations(false);
+		}
+		let bar = if custom { 32.0 } else { 0.0 };
+		let _ = window.set_size(LogicalSize::new(f64::from(width), f64::from(height) + bar));
 		let _ = window.center();
+		let _ = window.eval(format!(
+			"document.documentElement.dataset.titlebar = '{mode}'"
+		));
 		// Windows 11: a Mica backdrop behind the page. The page keeps solid surfaces until it hears
 		// the effect took, so Windows 10 and an older build 11 look right too.
 		#[cfg(windows)]
@@ -193,7 +230,8 @@ pub fn run() -> ExitCode {
 			runner_answer,
 			runner_cancel,
 			runner_update,
-			runner_exit
+			runner_exit,
+			runner_chrome
 		])
 		.on_window_event(|window, event| {
 			// Closing mid-run cancels it, and the window stays until the engine has rolled back.

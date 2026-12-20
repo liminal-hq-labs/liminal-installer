@@ -27,6 +27,24 @@ function pageTitle(root: LayoutNode, vars: Record<string, string>): string {
 	return '';
 }
 
+/** The window's title bar mode, which the shell sets on the document before the first page. */
+const titlebarMode = (): string => document.documentElement.dataset.titlebar ?? 'native';
+
+const closeWindow = () =>
+	void import('@tauri-apps/api/window').then((m) => m.getCurrentWindow().close());
+const minimiseWindow = () =>
+	void import('@tauri-apps/api/window').then((m) => m.getCurrentWindow().minimize());
+
+/** The colour a CSS value paints, as 0xRRGGBB, read from a probe element inside the page. */
+function paint(host: Element, prop: 'color' | 'backgroundColor', value: string): number {
+	const probe = document.createElement('i');
+	probe.style[prop] = value;
+	host.appendChild(probe);
+	const m = /(\d+)[, ]+(\d+)[, ]+(\d+)/.exec(getComputedStyle(probe)[prop]);
+	probe.remove();
+	return m ? (Number(m[1]) << 16) | (Number(m[2]) << 8) | Number(m[3]) : 0;
+}
+
 export function App({ runner }: { runner: Runner }) {
 	const s = useStore(runner.store);
 	const stage = useRef<HTMLDivElement>(null);
@@ -46,6 +64,25 @@ export function App({ runner }: { runner: Runner }) {
 		if (synth) return synthScreen(synth, info, s.message);
 		return page?.layout ?? null;
 	}, [info, synth, page, s.message]);
+	// A native frame whose caption, text and border colours come from the theme (DWM, build 22000+).
+	useEffect(() => {
+		if (titlebarMode() !== 'native-dwm' || !tree) return;
+		const apply = () => {
+			const host = document.querySelector('[data-look="win11"]');
+			if (!host) return;
+			const style = getComputedStyle(host);
+			const caption = paint(host, 'backgroundColor', style.getPropertyValue('--solid'));
+			const text = paint(host, 'color', style.getPropertyValue('--text'));
+			const border = paint(host, 'color', style.getPropertyValue('--accent'));
+			void import('@tauri-apps/api/core').then((m) =>
+				m.invoke('runner_chrome', { caption, text, border }),
+			);
+		};
+		apply();
+		const media = matchMedia('(prefers-color-scheme: dark)');
+		media.addEventListener('change', apply);
+		return () => media.removeEventListener('change', apply);
+	}, [tree]);
 	const paths = useMemo(() => (tree ? pathsOf(tree) : new Map<LayoutNode, string>()), [tree]);
 	const off = useMemo(() => new Set(s.disabled), [s.disabled]);
 
@@ -132,6 +169,10 @@ export function App({ runner }: { runner: Runner }) {
 						components: info.components,
 						live,
 						fit: 'native',
+						titlebar:
+							titlebarMode() === 'custom'
+								? { onMinimize: minimiseWindow, onClose: closeWindow }
+								: undefined,
 						scheme: 'system',
 						badge: false,
 						interact: {

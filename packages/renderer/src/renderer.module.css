@@ -2187,6 +2187,49 @@
 .pvNative .pvMNote {
 	font-size: 12px;
 }
+.pvNative .pvKDrawn {
+	height: 32px;
+	flex: 0 0 32px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	user-select: none;
+	-webkit-user-select: none;
+}
+.pvNative .pvKDrawn .pvMName {
+	padding-left: 0;
+	pointer-events: none;
+}
+.pvNative .pvKDrawn .pvMName .pvArt {
+	width: 16px;
+	height: 16px;
+}
+.pvNative .pvKCapbtn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 46px;
+	height: 32px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--text);
+}
+.pvNative .pvKCapbtn:hover {
+	background: light-dark(rgba(0, 0, 0, 0.0373), rgba(255, 255, 255, 0.0605));
+}
+.pvNative .pvKCapbtn:active {
+	background: light-dark(rgba(0, 0, 0, 0.0241), rgba(255, 255, 255, 0.0419));
+}
+.pvNative .pvKCapclose:hover {
+	background: #c42b1c;
+	color: #ffffff;
+}
+.pvNative .pvKCapclose:active {
+	background: #c42b1c;
+	opacity: 0.9;
+	color: #ffffff;
+}
 .pvNative :focus-visible {
 	outline: 2px solid var(--focus);
 	outline-offset: 1px;

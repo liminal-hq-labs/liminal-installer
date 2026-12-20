@@ -993,7 +993,17 @@ function ModernFrame({ cx, pt }: { cx: Ctx; pt: Parts }): ReactNode {
 }
 
 /** Windows 11: a Mica window with caption buttons, a step rail, a status band and a command footer. */
-function Win11Frame({ cx, pt, native }: { cx: Ctx; pt: Parts; native: boolean }): ReactNode {
+function Win11Frame({
+	cx,
+	pt,
+	native,
+	titlebar,
+}: {
+	cx: Ctx;
+	pt: Parts;
+	native: boolean;
+	titlebar?: RenderOptions['titlebar'];
+}): ReactNode {
 	const bd = pt.backdrop ? props(pt.backdrop) : {};
 	const fp = props(pt.frame);
 	const footerKids = pt.footer.flatMap((f) => f.children ?? []);
@@ -1015,6 +1025,36 @@ function Win11Frame({ cx, pt, native }: { cx: Ctx; pt: Parts; native: boolean })
 				role="dialog"
 				aria-label={text(cx, String(fp.label ?? fp.title ?? ''))}
 			>
+				{native && titlebar ? (
+					<div className={pv('pv-k-title', 'pv-k-drawn')} data-tauri-drag-region="">
+						<span className={pv('pv-m-name')} data-tauri-drag-region="">
+							{fp.icon ? <ArtSvg art={fp.icon} /> : null}
+							<span data-tauri-drag-region="">{text(cx, String(fp.title ?? ''))}</span>
+						</span>
+						<span className={pv('pv-k-caption')}>
+							<button
+								type="button"
+								className={pv('pv-k-capbtn')}
+								aria-label={t('renderer.minimise')}
+								onClick={titlebar.onMinimize}
+							>
+								<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor">
+									<path d="M0 5h10" />
+								</svg>
+							</button>
+							<button
+								type="button"
+								className={pv('pv-k-capbtn', 'pv-k-capclose')}
+								aria-label={t('renderer.close')}
+								onClick={titlebar.onClose}
+							>
+								<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor">
+									<path d="M0 0l10 10M10 0L0 10" />
+								</svg>
+							</button>
+						</span>
+					</div>
+				) : null}
 				{native ? null : (
 					<div className={pv('pv-m-title', 'pv-k-title')}>
 						<span className={pv('pv-m-name')}>
@@ -1155,7 +1195,7 @@ export function PreviewTree({ root, options: o }: { root: LayoutNode; options: R
 				) : look === 'win95' ? (
 					<WizardFrame cx={cx} pt={pt} wizard={o.wizard} />
 				) : look === 'win11' ? (
-					<Win11Frame cx={cx} pt={pt} native={native} />
+					<Win11Frame cx={cx} pt={pt} native={native} titlebar={o.titlebar} />
 				) : (
 					<ModernFrame cx={cx} pt={pt} />
 				)}
