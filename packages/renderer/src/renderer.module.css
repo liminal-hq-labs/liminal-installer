@@ -1982,6 +1982,217 @@
 	min-width: 88px;
 }
 
+/*
+ * Windows 11 as the host's own window (`fit: 'native'`, the web runner on Windows). The host draws
+ * the title bar, so the page is only the client area: it fills the window at natural size, takes
+ * the system accent colour and light or dark setting, and lets the host's backdrop (Mica, which the
+ * shell announces as `data-backdrop="mica"` on the document) show through the rail and the
+ * footer. Colours are Fluent's own values for text, strokes and fills; with no backdrop the same
+ * surfaces are solid (#f3f3f3 or #202020, the colours Mica falls back to).
+ */
+.pvWin11.pvNative {
+	--r-window: 8px;
+	--r-card: 8px;
+	--r-control: 4px;
+	--solid: light-dark(#f3f3f3, #202020);
+	--bg: var(--solid);
+	--panel: var(--solid);
+	--mica-tint: none;
+	--layer: light-dark(rgba(255, 255, 255, 0.7), rgba(58, 58, 58, 0.3));
+	--footer: light-dark(rgba(255, 255, 255, 0.4), rgba(0, 0, 0, 0.12));
+	--rail-sel: light-dark(rgba(0, 0, 0, 0.0373), rgba(255, 255, 255, 0.0605));
+	--text: light-dark(rgba(0, 0, 0, 0.8956), #ffffff);
+	--strong: var(--text);
+	--muted: light-dark(rgba(0, 0, 0, 0.6063), rgba(255, 255, 255, 0.786));
+	--dim: light-dark(rgba(0, 0, 0, 0.4458), rgba(255, 255, 255, 0.5442));
+	--line: light-dark(rgba(0, 0, 0, 0.0578), rgba(0, 0, 0, 0.1));
+	--edge: light-dark(rgba(0, 0, 0, 0.0578), rgba(255, 255, 255, 0.0698));
+	--edge-bottom: light-dark(rgba(0, 0, 0, 0.1622), rgba(255, 255, 255, 0.0698));
+	--card: light-dark(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.0512));
+	--input: light-dark(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.0605));
+	--control: light-dark(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.0605));
+	--accent: light-dark(#0067c0, #60cdff);
+	--on-accent: light-dark(#ffffff, #000000);
+	--accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+	--accent2: var(--accent);
+	--link: var(--accent);
+	--track: light-dark(rgba(0, 0, 0, 0.4458), rgba(255, 255, 255, 0.5442));
+	--ok: light-dark(#0f7b0f, #6ccb5f);
+	--warn: light-dark(#9d5d00, #fce100);
+	--warn-soft: color-mix(in srgb, var(--warn) 16%, transparent);
+	--focus: light-dark(#000000, #ffffff);
+	width: 100%;
+	height: 100%;
+	font: 14px/20px var(--ui);
+}
+.pvNativeFit {
+	background: transparent;
+}
+.pvWin11.pvNative[data-scheme='system'] {
+	color-scheme: light dark;
+}
+/* The window's own accent colour, where the engine knows it (Chromium's system colour keywords). */
+@supports (color: AccentColor) {
+	.pvWin11.pvNative {
+		--accent: light-dark(AccentColor, color-mix(in srgb, AccentColor 55%, white));
+		--on-accent: light-dark(AccentColorText, #000000);
+	}
+}
+:root[data-backdrop] .pvWin11.pvNative {
+	--panel: transparent;
+	--bg: transparent;
+}
+.pvNative .pvKWindow {
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+	backdrop-filter: none;
+}
+.pvNative .pvKMain {
+	padding-top: 4px;
+}
+.pvNative .pvKRail {
+	width: 200px;
+	flex: 0 0 200px;
+	padding: 4px 8px 12px;
+}
+.pvNative .pvKRail .pvImage {
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	height: auto;
+	margin: 4px 0 0;
+	padding: 0 12px;
+	border-radius: 0;
+	background: none !important;
+	box-shadow: none;
+}
+.pvNative .pvKRail .pvImage .pvArt {
+	width: 32px;
+	height: 32px;
+}
+.pvNative .pvKRail .pvStepTitle {
+	padding: 6px 12px 0;
+	font: 600 20px/28px var(--display);
+	color: var(--strong);
+}
+.pvNative .pvKRail .pvCaption {
+	padding: 0 12px 12px;
+	font-size: 12px;
+	line-height: 16px;
+	color: var(--muted);
+}
+.pvNative .pvStepItem {
+	height: 36px;
+	font-size: 14px;
+}
+.pvNative .pvKLayer {
+	margin: 0 8px 8px 0;
+	padding: 24px 32px;
+	border-radius: var(--r-card);
+}
+.pvNative .pvKLayer .pvHeading,
+.pvWin11.pvNative .pvMContent .pvHeading {
+	font: 600 20px/28px var(--display);
+	letter-spacing: 0;
+}
+.pvNative .pvMContent .pvCaption {
+	font-size: 12px;
+	line-height: 16px;
+	color: var(--muted);
+}
+.pvNative .pvKFooter {
+	height: 56px;
+	flex: 0 0 56px;
+	padding: 0 24px;
+	border-top: 1px solid var(--line);
+	background: var(--footer);
+}
+.pvNative .pvButton {
+	min-width: 96px;
+	padding: 0 16px;
+	border-radius: var(--r-control);
+	border-bottom-color: var(--edge-bottom);
+	font-weight: 400;
+}
+.pvNative .pvButton.pvDefault {
+	border-color: var(--accent);
+	background: var(--accent);
+	font-weight: 400;
+}
+.pvNative .pvButton:not(:disabled):not(.pvDefault):hover {
+	background: light-dark(rgba(249, 249, 249, 0.5), rgba(255, 255, 255, 0.0837));
+}
+.pvNative .pvButton.pvDefault:not(:disabled):hover {
+	background: color-mix(in srgb, var(--accent) 90%, transparent);
+}
+.pvNative .pvButton:not(:disabled):active {
+	background: light-dark(rgba(249, 249, 249, 0.3), rgba(255, 255, 255, 0.0326));
+	color: var(--muted);
+}
+.pvNative .pvButton.pvDefault:not(:disabled):active {
+	background: color-mix(in srgb, var(--accent) 80%, transparent);
+	color: var(--on-accent);
+}
+.pvNative .pvInput,
+.pvNative .pvDocument {
+	border-radius: var(--r-control);
+	border-bottom-color: var(--track);
+}
+.pvNative .pvDocument {
+	max-height: none;
+	flex: 1 1 auto;
+	min-height: 96px;
+	padding: 8px 12px;
+	border: 1px solid var(--edge);
+	border-bottom-color: var(--track);
+	background: var(--input);
+	font: 12px/16px var(--ui);
+	overflow: auto;
+	user-select: text;
+}
+.pvNative .pvCards .pvChoice {
+	border: 1px solid var(--line);
+	border-radius: var(--r-control);
+}
+.pvNative .pvMContent .pvBox,
+.pvNative .pvMContent .pvDot {
+	width: 20px;
+	height: 20px;
+	border-color: var(--dim);
+	background: light-dark(rgba(0, 0, 0, 0.0241), rgba(255, 255, 255, 0.0419));
+}
+.pvNative .pvMContent .pvBox {
+	border-radius: var(--r-control);
+}
+.pvNative .pvMContent .pvBox.on,
+.pvNative .pvMContent .pvDot.on {
+	border-color: var(--accent);
+	background: var(--accent);
+}
+.pvNative .pvMeter .pvBar,
+.pvNative .pvMContent .pvMeter .pvBar {
+	height: 4px;
+	border-radius: 2px;
+	background: light-dark(rgba(0, 0, 0, 0.0578), rgba(255, 255, 255, 0.0837));
+	opacity: 1;
+}
+.pvNative .pvBarFill {
+	border-radius: 2px;
+}
+.pvNative .pvMNote {
+	font-size: 12px;
+}
+.pvNative :focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 1px;
+	box-shadow: inset 0 0 0 1px var(--solid);
+}
+
 /* A button the page has switched off (`enabled_when`). */
 .pv button:disabled {
 	opacity: 0.45;
