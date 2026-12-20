@@ -484,7 +484,7 @@ impl WebProvider {
 			renderer: cx.target.renderer.clone(),
 			theme,
 			look: look.to_owned(),
-			window: RunWindow::sized(width, height),
+			window: RunWindow::from_target(width, height, cx.target.window),
 			install_dir: cx.install_dir.to_string_lossy().into_owned(),
 			components: components
 				.iter()

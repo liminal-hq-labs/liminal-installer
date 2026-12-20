@@ -276,6 +276,16 @@ fn build() -> NodeSchema {
 				text("title", "The wordmark."),
 				text("subtitle", "The wordmark's second line."),
 				text("credit", "The credit line."),
+				prop(
+					"width",
+					Number,
+					"In a stage, the width in pixels of the area a web window's page fills.",
+				),
+				prop(
+					"height",
+					Number,
+					"In a stage, the height in pixels of the area a web window's page fills.",
+				),
 				text("taskbar", "The taskbar label of a classic look."),
 				prop("fill", Text, "The DOS fill character."),
 				prop("charset", Text, "The character set of a text-mode look."),

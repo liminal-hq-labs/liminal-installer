@@ -68,6 +68,20 @@ pub struct RunWindow {
 }
 
 impl RunWindow {
+	/// A window of this size with the settings of the target's `[target.window]`, or the defaults
+	/// when it has none.
+	pub fn from_target(width: u32, height: u32, options: Option<li_model::WindowOptions>) -> Self {
+		let o = options.unwrap_or_default();
+		Self {
+			width,
+			height,
+			titlebar: o.titlebar,
+			backdrop: o.backdrop,
+			solid_when_unfocused: o.solid_when_unfocused,
+			accent: o.accent,
+		}
+	}
+
 	/// A window of this size with every setting at its default.
 	pub fn sized(width: u32, height: u32) -> Self {
 		Self {
@@ -219,5 +233,45 @@ impl ShellError {
 			kind,
 			message: message.to_string(),
 		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn a_target_window_fills_the_run_window() {
+		let none = RunWindow::from_target(680, 480, None);
+		assert_eq!(none, RunWindow::sized(680, 480));
+		let set = RunWindow::from_target(
+			720,
+			500,
+			Some(li_model::WindowOptions {
+				titlebar: Titlebar::Custom,
+				backdrop: Backdrop::Acrylic,
+				solid_when_unfocused: false,
+				accent: Accent::Theme,
+				webview2: None,
+			}),
+		);
+		assert_eq!(
+			(
+				set.width,
+				set.height,
+				set.titlebar,
+				set.backdrop,
+				set.solid_when_unfocused,
+				set.accent
+			),
+			(
+				720,
+				500,
+				Titlebar::Custom,
+				Backdrop::Acrylic,
+				false,
+				Accent::Theme
+			)
+		);
 	}
 }

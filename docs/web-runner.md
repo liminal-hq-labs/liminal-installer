@@ -43,7 +43,7 @@ A target whose renderer is `web` has a look picked by its theme and its stage's 
 
 **Windows 11 is the host's own window.** The runner never draws window chrome inside its real window: no drawn title bar or caption buttons, no border or shadow, no wallpaper. The renderer is asked for `fit: 'native'`, which draws only the client area: Fluent tokens with `light-dark()`, the system's accent through the CSS `AccentColor` keyword, and no wall, title or credit line. The window itself is Windows': created transparent, not resizable and not maximisable, centred, and sized to the area the page fills.
 
-`RunInfo.window` (`RunWindow`) carries everything the shell and the page need, and every field has a default:
+`RunInfo.window` (`RunWindow`) carries everything the shell and the page need. `titlebar`, `backdrop`, `solid_when_unfocused` and `accent` come from the target's `[target.window]` (`docs/runtime-options.md`), the size from the theme or the look, and every field has a default:
 
 | Field | Values | Default | Does |
 |---|---|---|---|
