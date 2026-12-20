@@ -6,22 +6,31 @@
 import type { HTMLAttributes } from 'react';
 import type { LayoutNode } from './types';
 
-/** The six looks the Studio draws. The renderer and theme pick one. */
-export type Look = 'dos' | 'win31' | 'win95' | 'afterglow' | 'neutral' | 'win11';
+/**
+ * The eight looks the Studio draws. The renderer and theme pick one. `win32-modern` is what the
+ * Win32 setup program draws with `look = modern` and `winui3` is an approximation of the WinUI 3
+ * shell: the Windows 11 look at WinUI's metrics.
+ */
+export type Look =
+	'dos' | 'win31' | 'win95' | 'afterglow' | 'neutral' | 'win11' | 'win32-modern' | 'winui3';
 
 /** The classic Windows looks (3.1 and 95), which share one set of control rules. */
 export const isClassicWindows = (look: Look): boolean => look === 'win31' || look === 'win95';
 
 /** The modern looks share one set of design tokens (`.pvModern`) and one window structure. */
 export const isModern = (look: Look): boolean =>
-	look === 'afterglow' || look === 'neutral' || look === 'win11';
+	look === 'afterglow' || look === 'neutral' || look === 'win11' || look === 'winui3';
+
+/** The Windows 11 (Fluent) structure, which the real Windows 11 look and the WinUI approximation share. */
+export const isFluent = (look: Look): boolean => look === 'win11' || look === 'winui3';
 
 /** The colour scheme of a look that has a light and a dark variant: the system's, or one of them. */
 export type Scheme = 'system' | 'light' | 'dark';
 export const SCHEMES: readonly Scheme[] = ['system', 'light', 'dark'];
 
 /** Whether a look has a light and a dark variant, which the preview toggle switches. */
-export const hasSchemes = (look: Look): boolean => look === 'win11';
+export const hasSchemes = (look: Look): boolean =>
+	look === 'win11' || look === 'win32-modern' || look === 'winui3';
 
 /** Stage sizes, in CSS pixels, that each look is composed at. A host scales the stage to fit. */
 export const STAGE: Record<Look, { w: number; h: number }> = {
@@ -31,21 +40,99 @@ export const STAGE: Record<Look, { w: number; h: number }> = {
 	afterglow: { w: 1024, h: 720 },
 	neutral: { w: 1024, h: 720 },
 	win11: { w: 1100, h: 720 },
+	// The Win32 wizard's client with its plain banner (D211); `stageSize` adds a side picture and a frame.
+	'win32-modern': { w: 514, h: 502 },
+	winui3: { w: 1100, h: 720 },
 };
+
+/** The Win32 setup program's wizard geometry, in pixels (`win32/setup/src/gui.rs`, D211). */
+export const WIZARD = {
+	/** The plain banner's width, when the theme has no side picture. */
+	banner: 150,
+	/** The client width with the plain banner. */
+	plain: 514,
+	/** The page's width beside a side picture: 336 makes a 500-pixel client for a 164-pixel picture. */
+	sidePage: 336,
+	/** The page area's height with the plain banner; with a side picture it is the picture's height. */
+	page: 450,
+	/** The button row under the page. */
+	bar: 52,
+	/** The margin round the page. */
+	pad: 14,
+} as const;
+
+/** The wizard's client size: the plain banner's, or a side picture's width and height plus the bar. */
+export function wizardClient(side?: { width: number; height: number } | null): {
+	w: number;
+	h: number;
+} {
+	return side
+		? { w: side.width + WIZARD.sidePage, h: side.height + WIZARD.bar }
+		: { w: WIZARD.plain, h: WIZARD.page + WIZARD.bar };
+}
+
+/**
+ * The window frames a preview may draw round a page that is only a client area. A runner never
+ * passes one (D229, tested): the window's own title bar is Windows' or the shared chrome as the real
+ * title bar, so only the Studio, which has no window to show, draws it, and says so.
+ *
+ * - `win11`: Windows 11's rounded window, Mica title bar and caption buttons.
+ * - `win10`: Windows 10's square window with a flat title bar.
+ * - `classic`: Windows 95 to 2000's bevelled frame and navy title bar.
+ * - `chrome`: the shared Liminal window chrome used as a custom title bar.
+ * - `none`: the page alone, marked as a preview frame that draws nothing.
+ */
+export type Frame = 'win11' | 'win10' | 'classic' | 'chrome' | 'none';
+export const FRAMES: readonly Frame[] = ['win11', 'win10', 'classic', 'chrome', 'none'];
+
+/**
+ * A frame's width of border on each side and height of title bar, in pixels at 100 percent. Windows
+ * 11's are measured from the real Win32 window (`runtime-options/WP-RTO-2`); the others are read
+ * from each system's metrics.
+ */
+export const FRAME_METRICS: Record<Frame, { border: number; title: number }> = {
+	win11: { border: 1, title: 25 },
+	win10: { border: 1, title: 30 },
+	classic: { border: 3, title: 19 },
+	chrome: { border: 1, title: 32 },
+	none: { border: 0, title: 0 },
+};
+
+/** A look's stage size with the wizard's side picture (Win32) and the frame drawn round it. */
+export function stageSize(
+	look: Look,
+	o: Pick<RenderOptions, 'wizard' | 'frame'> = {},
+): { w: number; h: number } {
+	if (look !== 'win32-modern') return STAGE[look];
+	const client = wizardClient(o.wizard?.side);
+	const m = FRAME_METRICS[o.frame ?? 'none'];
+	return { w: client.w + 2 * m.border, h: client.h + m.title + 2 * m.border };
+}
 
 /**
  * Picks the look for a target. Text-mode and Windows renderers have one look each: `win16` draws
- * Windows 3.1 and `win32-classic` draws Windows 95. The canvas and
+ * Windows 3.1, `win32-classic` draws Windows 95 (or, with `look = "modern"` or `"auto"`, which a
+ * preview draws for Windows 11, the modern wizard) and `winui3` draws the WinUI approximation. The canvas and
  * web renderers draw Neutral for the Neutral theme (or a layout that says `style: "neutral"`),
  * Windows 11 for the `fizz-modern` theme (or `style: "win11"`) and Afterglow otherwise.
  */
-export function lookFor(renderer: string, theme?: string | null, rootStyle?: string): Look {
+export function lookFor(
+	renderer: string,
+	theme?: string | null,
+	rootStyle?: string,
+	win32Look?: Win32Look,
+): Look {
 	if (renderer === 'tui-retro' || renderer === 'tui') return 'dos';
 	if (renderer === 'win16') return 'win31';
-	if (renderer === 'win32-classic') return 'win95';
+	if (renderer === 'win32-classic')
+		return win32Look === 'modern' || win32Look === 'auto' ? 'win32-modern' : 'win95';
+	if (renderer === 'winui3') return 'winui3';
 	if (theme === 'neutral' || rootStyle === 'neutral') return 'neutral';
 	return theme === 'fizz-modern' || rootStyle === 'win11' ? 'win11' : 'afterglow';
 }
+
+/** `[target.win32] look`: `auto` is modern on Windows 10 and later, which is what a preview shows. */
+export type Win32Look = 'classic' | 'modern' | 'auto';
 
 /** Whether a renderer draws `custom` nodes, which only the canvas and web renderers do. */
 export const drawsCustom = (renderer: string): boolean =>
@@ -176,6 +263,16 @@ export interface RenderOptions {
 	pathOf?: (node: LayoutNode) => string | undefined;
 	/** For `win32-classic`: the side picture and step caption the setup program draws. */
 	wizard?: Wizard;
+	/** For `win32-classic`: the target's `[target.win32] look`. `modern` and `auto` draw the modern wizard. Default `classic`. */
+	win32Look?: Win32Look;
+	/**
+	 * A window frame drawn round a page that is only a client area (`fit: 'native'`, the modern Win32
+	 * wizard and the WinUI approximation), marked `data-frame`. Only the Studio's previews pass it:
+	 * a runner is a real window and never does (D229).
+	 */
+	frame?: Frame;
+	/** Draws a card for an option that is not built yet, instead of a page. */
+	placeholder?: 'lintel';
 }
 
 /** Replaces `{name}` with its sample value, leaving unknown names visible. */

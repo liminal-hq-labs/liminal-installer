@@ -9,12 +9,14 @@ import { resolveForRenderer } from './resolve';
 import { composeScreen, isStageId, refKey, type StepInfo } from './stage';
 import type { Layout, LayoutNode } from './types';
 import {
+	FRAME_METRICS,
 	SAMPLE,
-	STAGE,
+	WIZARD,
 	drawsCustom,
 	fill,
 	fraction,
 	isClassicWindows,
+	isFluent,
 	isLow,
 	isModern,
 	lookFor,
@@ -23,8 +25,11 @@ import {
 	num,
 	options,
 	props,
+	stageSize,
 	str,
+	wizardClient,
 	type Ctx,
+	type Frame,
 	type Look,
 	type Option,
 	type RenderOptions,
@@ -148,7 +153,11 @@ function HotLabel({ cx, label, hot }: { cx: Ctx; label: string; hot: string }): 
 	return (
 		<>
 			{s.slice(0, i)}
-			{isClassicWindows(cx.look) ? <u>{mark}</u> : <span className={pv('pv-hot')}>{mark}</span>}
+			{isClassicWindows(cx.look) || cx.look === 'win32-modern' ? (
+				<u>{mark}</u>
+			) : (
+				<span className={pv('pv-hot')}>{mark}</span>
+			)}
 			{s.slice(i + 1)}
 		</>
 	);
@@ -200,10 +209,18 @@ function Bar({ cx, node, pct }: { cx: Ctx; node: LayoutNode; pct: number }): Rea
 			</>
 		);
 	}
-	return (
+	const bar = (
 		<span className={pv('pv-bar')}>
 			<span className={pv('pv-bar-fill', warn && 'pv-warn')} style={{ width: `${pct}%` }} />
 		</span>
+	);
+	// The modern Win32 wizard writes the percentage beside the bar, as the classic one does.
+	if (cx.look !== 'win32-modern') return bar;
+	return (
+		<>
+			{bar}
+			<span className={pv('pv-pct')}>{pct}%</span>
+		</>
 	);
 }
 
@@ -557,7 +574,7 @@ function Meter({ cx, node, label }: { cx: Ctx; node: LayoutNode; label: string }
 			<span className={pv('pv-meter-label')}>
 				{label}
 				{cx.look === 'win31' ? ` ${pct}%` : null}
-				{cx.look === 'win11' && isLow(node, pct) ? (
+				{isFluent(cx.look) && isLow(node, pct) ? (
 					<span className={pv('pv-low')}>{str(node, 'warn_label') || t('renderer.low')}</span>
 				) : null}
 			</span>
@@ -583,7 +600,7 @@ function Choices({ cx, node, label }: { cx: Ctx; node: LayoutNode; label: string
 		return (typeof v === 'string' ? v : dflt) === o.id;
 	};
 	const cards = props(node).cards === true;
-	const toggle = check && cx.look === 'win11' && str(node, 'control') === 'toggle';
+	const toggle = check && isFluent(cx.look) && str(node, 'control') === 'toggle';
 	return (
 		<div
 			className={pv('pv-choices', cards && 'pv-cards', toggle && 'pv-toggles')}
@@ -763,22 +780,6 @@ function DosFrame({ cx, pt }: { cx: Ctx; pt: Parts }): ReactNode {
 
 const SVG_PIXEL = { shapeRendering: 'crispEdges', 'aria-hidden': true } as const;
 
-/** The Windows 95 setup program's wizard geometry, in pixels (`win32/setup/src/gui.rs`). */
-const WIZARD = {
-	/** The plain teal banner's width, when the theme has no side picture. */
-	banner: 150,
-	/** The client width with the plain banner. */
-	plain: 514,
-	/** The page's width beside a side picture: 336 makes a 500-pixel client for a 164-pixel picture. */
-	sidePage: 336,
-	/** The page area's height with the plain banner; with a side picture it is the picture's height. */
-	page: 450,
-	/** The button row under the page. */
-	bar: 52,
-	/** The margin round the page. */
-	pad: 14,
-} as const;
-
 /** The actions the Win32 setup program draws as its bar's buttons (`gui.rs`), not in the page. */
 const BAR_ACTIONS = new Set(['back', 'next', 'commit', 'finish', 'ok', 'cancel']);
 
@@ -791,14 +792,14 @@ const isBarButton = (n: LayoutNode): boolean =>
 	n.kind === 'button' && BAR_ACTIONS.has(str(n, 'action') || 'next');
 
 /**
- * Windows 95 and later as the Win32 setup program draws it (D211): one window titled with the
- * product, the theme's side picture (or a teal banner naming the product) with the step caption
- * over its foot, the page's title as a bold heading, its controls, and Back, Next and Cancel in a
- * row of their own. The runtime draws no stage backdrop, credit, taskbar or pixel art, so neither
- * does this. The stage's status meters are drawn in the page, ahead of it, on a commit page only,
- * as the compiler puts them there.
+ * What the Win32 setup program draws inside its window, which the classic and modern looks share
+ * (D211): the theme's side picture (or a banner naming the product) with the step caption over its
+ * foot, the page's title as a bold heading, its controls, and Back, Next and Cancel in a row of
+ * their own. The runtime draws no stage backdrop, credit, taskbar or pixel art, so neither does
+ * this. The stage's status meters are drawn in the page, ahead of it, on a commit page only, as the
+ * compiler puts them there.
  */
-function WizardFrame({
+function WizardClient({
 	cx,
 	pt,
 	wizard,
@@ -809,13 +810,12 @@ function WizardFrame({
 }): ReactNode {
 	const fp = props(pt.frame);
 	const product = cx.vars['product.name'] ?? '';
-	const caption = t('renderer.wizardTitle', { product });
 	const heading = text(cx, String(fp.title ?? ''));
 	const side = wizard?.side ?? null;
 	const step = wizard?.step ?? null;
 	const bannerW = side ? side.width : WIZARD.banner;
-	const clientW = side ? side.width + WIZARD.sidePage : WIZARD.plain;
-	const pageH = side ? side.height : WIZARD.page;
+	const { w: clientW, h: clientH } = wizardClient(side);
+	const pageH = clientH - WIZARD.bar;
 	// The runtime puts every Back, Next and Cancel the page has in the bar, wherever the layout puts
 	// it, and draws no images.
 	const meters = wizard?.commit ? pt.status : [];
@@ -827,6 +827,71 @@ function WizardFrame({
 		const action = str(n, 'action');
 		return action === 'back' ? 0 : action === 'cancel' ? 2 : 1;
 	};
+	return (
+		<div
+			className={pv('pv-wz-client')}
+			style={{ width: clientW, height: clientH }}
+			data-wizard-client={`${clientW}x${clientH}`}
+		>
+			<div
+				className={pv('pv-wz-banner', !side && 'pv-wz-plain')}
+				style={{ width: bannerW, height: pageH }}
+				aria-hidden="true"
+			>
+				{side ? (
+					<img
+						className={pv('pv-wz-picture')}
+						src={side.src}
+						alt=""
+						width={side.width}
+						height={side.height}
+					/>
+				) : (
+					<span className={pv('pv-wz-name')}>{product}</span>
+				)}
+				{step ? (
+					<span className={pv('pv-wz-step')}>
+						{t('renderer.stepOf', { value: step.number, max: step.total })}
+					</span>
+				) : null}
+			</div>
+			<div
+				className={pv('pv-wz-page')}
+				style={{
+					left: bannerW + WIZARD.pad,
+					width: clientW - bannerW - 2 * WIZARD.pad,
+					height: pageH - WIZARD.pad,
+				}}
+			>
+				{heading ? <div className={pv('pv-wz-heading')}>{heading}</div> : null}
+				<List cx={page} nodes={[...meters, ...pt.body]} />
+			</div>
+			<div className={pv('pv-wz-bar')} style={{ top: pageH }}>
+				{[0, 1, 2].map((slot) => (
+					<span key={slot} className={pv('pv-wz-slot', slot === 2 && 'pv-wz-last')}>
+						<List cx={cx} nodes={buttons.filter((b) => slotOf(b) === slot).slice(0, 1)} />
+					</span>
+				))}
+			</div>
+		</div>
+	);
+}
+
+/**
+ * Windows 95 and later as the Win32 setup program draws it with `look = classic` (D211): one window
+ * titled with the product, on a plain desktop, round the {@link WizardClient}.
+ */
+function WizardFrame({
+	cx,
+	pt,
+	wizard,
+}: {
+	cx: Ctx;
+	pt: Parts;
+	wizard: RenderOptions['wizard'];
+}): ReactNode {
+	const product = cx.vars['product.name'] ?? '';
+	const caption = t('renderer.wizardTitle', { product });
 	return (
 		<div className={pv('pv-stage', 'pv-wz-desk')} {...at(cx, pt.backdrop)}>
 			<div className={pv('pv-wz-window')} role="dialog" aria-label={caption} {...at(cx, pt.frame)}>
@@ -846,53 +911,129 @@ function WizardFrame({
 						</svg>
 					</button>
 				</div>
-				<div
-					className={pv('pv-wz-client')}
-					style={{ width: clientW, height: pageH + WIZARD.bar }}
-					data-wizard-client={`${clientW}x${pageH + WIZARD.bar}`}
-				>
-					<div
-						className={pv('pv-wz-banner', !side && 'pv-wz-plain')}
-						style={{ width: bannerW, height: pageH }}
-						aria-hidden="true"
-					>
-						{side ? (
-							<img
-								className={pv('pv-wz-picture')}
-								src={side.src}
-								alt=""
-								width={side.width}
-								height={side.height}
-							/>
-						) : (
-							<span className={pv('pv-wz-name')}>{product}</span>
-						)}
-						{step ? (
-							<span className={pv('pv-wz-step')}>
-								{t('renderer.stepOf', { value: step.number, max: step.total })}
-							</span>
-						) : null}
-					</div>
-					<div
-						className={pv('pv-wz-page')}
-						style={{
-							left: bannerW + WIZARD.pad,
-							width: clientW - bannerW - 2 * WIZARD.pad,
-							height: pageH - WIZARD.pad,
-						}}
-					>
-						{heading ? <div className={pv('pv-wz-heading')}>{heading}</div> : null}
-						<List cx={page} nodes={[...meters, ...pt.body]} />
-					</div>
-					<div className={pv('pv-wz-bar')} style={{ top: pageH }}>
-						{[0, 1, 2].map((slot) => (
-							<span key={slot} className={pv('pv-wz-slot', slot === 2 && 'pv-wz-last')}>
-								<List cx={cx} nodes={buttons.filter((b) => slotOf(b) === slot).slice(0, 1)} />
-							</span>
-						))}
-					</div>
-				</div>
+				<WizardClient cx={cx} pt={pt} wizard={wizard} />
 			</div>
+		</div>
+	);
+}
+
+/**
+ * The Win32 setup program with `look = modern` (D228): the same window and wizard, drawn the way
+ * Windows 11 draws a comctl6 dialog, with Segoe UI, rounded controls, the accent on the banner and
+ * a green progress bar. Windows draws the title bar, so this draws the client area and, only when a
+ * preview passes `frame`, a marked frame round it.
+ */
+function Win32ModernFrame({
+	cx,
+	pt,
+	wizard,
+	frame,
+}: {
+	cx: Ctx;
+	pt: Parts;
+	wizard: RenderOptions['wizard'];
+	frame?: Frame;
+}): ReactNode {
+	const caption = t('renderer.wizardTitle', { product: cx.vars['product.name'] ?? '' });
+	return (
+		<div className={pv('pv-stage')} {...at(cx, pt.backdrop)}>
+			<FrameBox frame={frame} title={caption}>
+				<div
+					className={pv('pv-w32m-window')}
+					role="dialog"
+					aria-label={caption}
+					{...at(cx, pt.frame)}
+				>
+					<WizardClient cx={cx} pt={pt} wizard={wizard} />
+				</div>
+			</FrameBox>
+		</div>
+	);
+}
+
+const GLYPH = {
+	width: 10,
+	height: 10,
+	viewBox: '0 0 10 10',
+	fill: 'none',
+	stroke: 'currentColor',
+} as const;
+
+/**
+ * A window frame a preview draws round a page that is only a client area: the title bar, caption
+ * buttons and border Windows (or the shared chrome) would draw. It is marked `data-frame` and says
+ * who draws it on hover, so nobody takes it for page content. Without a frame the children are
+ * returned as they are: a runner is the real window and draws none (D229).
+ */
+function FrameBox({
+	frame,
+	title,
+	children,
+}: {
+	frame?: Frame;
+	title: string;
+	children: ReactNode;
+}): ReactNode {
+	if (!frame) return children;
+	const note =
+		frame === 'none'
+			? null
+			: frame === 'chrome'
+				? t('renderer.frameChrome')
+				: t('renderer.frameWindows');
+	const metrics = FRAME_METRICS[frame];
+	return (
+		<div
+			className={pv('pv-frame', `pv-frame-${frame}`)}
+			data-frame={frame}
+			style={
+				{
+					'--frame-title': `${metrics.title}px`,
+					'--frame-border': `${metrics.border}px`,
+				} as CSSProperties
+			}
+		>
+			{frame === 'none' ? null : (
+				<div className={pv('pv-frame-title')} data-frame-part="title">
+					<span className={pv('pv-frame-name')}>
+						<span className={pv('pv-frame-icon')} aria-hidden="true" />
+						<span>{title}</span>
+					</span>
+					<span className={pv('pv-frame-caption')} aria-hidden="true">
+						<i title={t('renderer.minimise')}>
+							<svg {...GLYPH}>
+								<path d="M0 5h10" />
+							</svg>
+						</i>
+						<i className={pv('pv-frame-off')} title={t('renderer.maximise')}>
+							<svg {...GLYPH}>
+								<rect x="0.5" y="0.5" width="9" height="9" rx="1" />
+							</svg>
+						</i>
+						<i className={pv('pv-frame-close')} title={t('renderer.close')}>
+							<svg {...GLYPH}>
+								<path d="M0 0l10 10M10 0L0 10" />
+							</svg>
+						</i>
+					</span>
+				</div>
+			)}
+			<div className={pv('pv-frame-client')}>{children}</div>
+			{note ? (
+				<span className={pv('pv-frame-note')} data-frame-part="note">
+					{note}
+				</span>
+			) : null}
+		</div>
+	);
+}
+
+/** The card for an option that is not built yet (Lintel): says so, and draws no page. */
+function PlaceholderCard(): ReactNode {
+	return (
+		<div className={pv('pv-stage', 'pv-placeholder')} data-placeholder="lintel">
+			<span className={pv('pv-placeholder-title')}>{t('renderer.lintelTitle')}</span>
+			<span className={pv('pv-placeholder-note')}>{t('renderer.lintelNote')}</span>
 		</div>
 	);
 }
@@ -993,7 +1134,17 @@ function ModernFrame({ cx, pt }: { cx: Ctx; pt: Parts }): ReactNode {
 }
 
 /** Windows 11: a Mica window with caption buttons, a step rail, a status band and a command footer. */
-function Win11Frame({ cx, pt, native }: { cx: Ctx; pt: Parts; native: boolean }): ReactNode {
+function Win11Frame({
+	cx,
+	pt,
+	native,
+	frame,
+}: {
+	cx: Ctx;
+	pt: Parts;
+	native: boolean;
+	frame?: Frame;
+}): ReactNode {
 	const bd = pt.backdrop ? props(pt.backdrop) : {};
 	const fp = props(pt.frame);
 	const footerKids = pt.footer.flatMap((f) => f.children ?? []);
@@ -1006,7 +1157,7 @@ function Win11Frame({ cx, pt, native }: { cx: Ctx; pt: Parts; native: boolean })
 		fill: 'none',
 		stroke: 'currentColor',
 	};
-	return (
+	const stage = (
 		<div className={pv('pv-stage')} {...at(cx, pt.backdrop)}>
 			{native ? null : <div className={pv('pv-k-wall')} aria-hidden="true" />}
 			<div
@@ -1077,6 +1228,14 @@ function Win11Frame({ cx, pt, native }: { cx: Ctx; pt: Parts; native: boolean })
 			)}
 		</div>
 	);
+	return (
+		<FrameBox
+			frame={native ? frame : undefined}
+			title={t('renderer.wizardTitle', { product: cx.vars['product.name'] ?? '' })}
+		>
+			{stage}
+		</FrameBox>
+	);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1088,7 +1247,7 @@ const nodeAt = (target: EventTarget | null): HTMLElement | null =>
 
 /** Draws a prepared tree (overrides already applied) in the look the options pick. */
 export function PreviewTree({ root, options: o }: { root: LayoutNode; options: RenderOptions }) {
-	const look = lookFor(o.renderer, o.theme, str(root, 'style'));
+	const look = lookFor(o.renderer, o.theme, str(root, 'style'), o.win32Look);
 	const cx: Ctx = {
 		look,
 		renderer: o.renderer,
@@ -1100,8 +1259,11 @@ export function PreviewTree({ root, options: o }: { root: LayoutNode; options: R
 		pathOf: o.pathOf,
 	};
 	const pt = split(root);
-	const { w, h } = STAGE[look];
-	const native = o.fit === 'native' && look === 'win11';
+	// The WinUI approximation and the modern Win32 wizard are always a client area: neither has a wall or a caption bar of its own.
+	const native = (o.fit === 'native' && look === 'win11') || look === 'winui3';
+	const { w, h } = stageSize(look, { wizard: o.wizard, frame: o.frame });
+	const framed = o.frame !== undefined && (native || look === 'win32-modern');
+	const frame = framed ? o.frame : undefined;
 	const editing = o.interact?.mode === 'edit';
 	const hover = useRef<HTMLElement | null>(null);
 	const setHover = (el: HTMLElement | null) => {
@@ -1121,18 +1283,22 @@ export function PreviewTree({ root, options: o }: { root: LayoutNode; options: R
 			<div
 				className={pv(
 					'pv',
-					`pv-${look}`,
+					look !== 'winui3' && look !== 'win32-modern' && `pv-${look}`,
 					isModern(look) && 'pv-modern',
+					look === 'winui3' && 'pv-win11',
+					look === 'winui3' && 'pv-winui3',
+					look === 'win32-modern' && 'pv-w32m',
 					// The two classic Windows looks share the Windows 95 control rules; Windows 3.1 overrides them.
 					isClassicWindows(look) && 'pv-win95',
 					o.renderer === 'tui' && 'pv-tui',
 					editing && 'pv-editing',
 					native && 'pv-native',
 				)}
+				style={look === 'win32-modern' ? { width: w, height: h } : undefined}
 				data-renderer={o.renderer}
 				data-look={look}
 				data-native={native ? 'true' : undefined}
-				data-accent={native ? (o.accent ?? 'system') : undefined}
+				data-accent={native || look === 'win32-modern' ? (o.accent ?? 'system') : undefined}
 				data-scheme={o.scheme ?? 'system'}
 				data-mode={o.interact?.mode}
 				{...(editing ? o.interact?.edit?.rootProps : undefined)}
@@ -1149,17 +1315,26 @@ export function PreviewTree({ root, options: o }: { root: LayoutNode; options: R
 				onMouseOver={editing ? (e) => setHover(nodeAt(e.target)) : undefined}
 				onMouseLeave={editing ? () => setHover(null) : undefined}
 			>
-				{look === 'dos' ? (
+				{o.placeholder ? (
+					<PlaceholderCard />
+				) : look === 'dos' ? (
 					<DosFrame cx={cx} pt={pt} />
 				) : look === 'win31' ? (
 					<Win31Frame cx={cx} pt={pt} />
 				) : look === 'win95' ? (
 					<WizardFrame cx={cx} pt={pt} wizard={o.wizard} />
-				) : look === 'win11' ? (
-					<Win11Frame cx={cx} pt={pt} native={native} />
+				) : look === 'win32-modern' ? (
+					<Win32ModernFrame cx={cx} pt={pt} wizard={o.wizard} frame={frame} />
+				) : isFluent(look) ? (
+					<Win11Frame cx={cx} pt={pt} native={native} frame={frame} />
 				) : (
 					<ModernFrame cx={cx} pt={pt} />
 				)}
+				{look === 'winui3' && o.badge !== false ? (
+					<span className={pv('pv-badge', 'pv-badge-winui3')} data-renderer-badge="winui3">
+						{t('renderer.badgeWinui3')}
+					</span>
+				) : null}
 				{drawsCustom(o.renderer) && o.badge !== false ? (
 					<span
 						className={pv('pv-badge', `pv-badge-${o.renderer}`)}
