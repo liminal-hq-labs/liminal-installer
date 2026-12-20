@@ -114,7 +114,7 @@ const CASES: &[Case] = &[
 		name: "lt-fizz",
 		target: "windows-x86_64:web",
 		look: "win11",
-		window: (680, 480),
+		window: (1100, 720),
 		file: "FIZZ.EXE",
 	},
 	Case {

@@ -17,7 +17,7 @@ use li_model::{Component, Layout, Node, Step, StepType};
 use li_runner::{RunnerError, RunnerResult, UiContext, UiProvider};
 use serde_json::{Map, Value, json};
 
-use crate::look::{look_of, theme_window_size, window_size};
+use crate::look::{look_of, window_of};
 use crate::tree::{TreeCtx, prepare_tree};
 use crate::wire::{
 	PageAnswer, PageKind, PageUpdate, PageView, ProgressView, RunComponent, RunEvent, RunInfo,
@@ -469,8 +469,7 @@ impl WebProvider {
 		let theme = project.theme_id_for(cx.target).map(str::to_owned);
 		let look = look_of(project, cx.target);
 		let stage = project.stage_for(cx.target);
-		let (width, height) =
-			theme_window_size(stage.map(|l| &l.root)).unwrap_or_else(|| window_size(look));
+		let (width, height) = window_of(project, cx.target);
 		let p = &project.installer.product;
 		let info = RunInfo {
 			mode: cx.mode.into(),

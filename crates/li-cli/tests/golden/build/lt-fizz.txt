@@ -76,8 +76,8 @@ msix: <tmp>/out/AppxManifest.xml (wrote the manifest; package and sign with `mak
 -- files
 a0bb99f978e1342ba500e74642e2755eac0490b5dc09486e23e1d51d09906756       1272  AppxManifest.xml
 1c54f78d14d8ce322ff3638c2974978ad1ba94763ac767c708b6601023033eab        299  web/liminal-runner.placeholder
-837eb3cb2170f0deb73fb173736b693fc9ce5cce5a987db51513b0e45a6ce890        671  web/manifest.json
-277459792f5a5e3f2a9351ffc7a27e27bced0c9d3e952a30e56f16ef014c0c82     185324  web/payload.lip
+cf07ce3f3b772276c540a2b2f36945d4093ccd37e825f4677272ef9a7d33ff71        671  web/manifest.json
+d6db590da6d89d91975b7ad36f6d1f0b0ddc7fa5bb33bfcaef1b14c288ee76de     185360  web/payload.lip
 4526a21defbc23d9ec458fede94239d557e5158cd5a31ec3aea1f49c0512e747         65  web/project/feed.pub
 256381095feab9f85b9c3fa36391db9841d455db2f6aac87a19555673c9dea17        163  web/project/installer/LICENCE.TXT
 7c92092412f80a83873d595b82fe79f5d71afd3429ea9d250936ce98789881c4       1661  web/project/installer/components.toml
@@ -123,7 +123,7 @@ b30f2e37b8a52a0b325baf0fa560ae19097ccd699a5d1d41908e3d2aa76c6d28       6777  web
 c97fd94f772517bb8f09e32566716362abb3ce4870130cf5c9af76d545c6d955       4965  web/project/installer/themes/fizz-modern/layouts/licence.layout.json
 49534024086dc94d0938490ae21beaaad0872c723ffabad4fe97333d5a4276f4       4828  web/project/installer/themes/fizz-modern/layouts/ready.layout.json
 832fa80b2e709af779c5829ddebb83e003fd71f82943ab78536d0d8f42ebcaf8       5902  web/project/installer/themes/fizz-modern/layouts/sound-card.layout.json
-4efd3b99f8a761388c542571931311b9100f3f7d4e97b0fd93be7906014c8b28        439  web/project/installer/themes/fizz-modern/layouts/stage.layout.json
+26ebf90064bd82afb628c69041e39ca7d5e5bee39d2d6e2442e72eefebc8eb8f        475  web/project/installer/themes/fizz-modern/layouts/stage.layout.json
 88a1ad31f4b14ac888ffddddf1e88888ca6bd316562c5181d32f1b75dc57f64a      15032  web/project/installer/themes/fizz-modern/layouts/welcome.layout.json
 81f49f6ab8363875d0c134a68ab1d13cc91f920404cd0a0d1d862f5374a00e7e        287  web/project/installer/themes/fizz-modern/theme.toml
 54ccaddf66eec39bbda09248b85ecfb728376ec7eeec54d3ff1c0cf981a7a18c        434  web/project/installer/themes/fizz-win95/assets/billboard-1.svg

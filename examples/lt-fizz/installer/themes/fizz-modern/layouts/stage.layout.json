@@ -6,6 +6,8 @@
 		"kind": "backdrop",
 		"props": {
 			"style": "win11",
+			"width": 1100,
+			"height": 720,
 			"title": "Lieutenant Fizz",
 			"subtitle": "Episode One",
 			"credit": "Setup powered by Liminal Installer",

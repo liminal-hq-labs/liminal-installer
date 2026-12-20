@@ -66,6 +66,12 @@ pub fn theme_window_size(stage: Option<&li_model::Node>) -> Option<(u32, u32)> {
 	.then_some((width, height))
 }
 
+/// The size a target's window opens at: what its theme's stage asks for, else its look's.
+pub fn window_of(project: &li_engine::Project, target: &li_model::Target) -> (u32, u32) {
+	let stage = project.stage_for(target).map(|l| &l.root);
+	theme_window_size(stage).unwrap_or_else(|| window_size(look_of(project, target)))
+}
+
 /// The smallest and largest window a theme may ask for, in CSS pixels.
 const MIN_WINDOW: (u32, u32) = (480, 320);
 const MAX_WINDOW: (u32, u32) = (1600, 1200);
