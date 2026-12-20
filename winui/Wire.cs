@@ -26,8 +26,8 @@ public sealed class RunComponent
   public bool Required { get; set; }
 }
 
-/// The window the theme asks for. `Width` and `Height` are what the run's look opens at; the other three are
-/// the `[target.window]` settings once the runner's `RunInfo` carries them, and are null until then.
+/// The window the run asks for: the size the theme's look opens at and the target's `[target.window]` settings
+/// (`titlebar` is `native` or `custom`, `backdrop` is `mica`, `acrylic` or `none`, `accent` is `system` or `theme`).
 public sealed class RunWindow
 {
   public int Width { get; set; }

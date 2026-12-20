@@ -40,7 +40,7 @@ The page's layout tree arrives composed with the theme's stage. The shell takes 
 
 Keys: Enter presses the default button unless a button, link or list has focus; Esc and the Cancel button ask "Exit Setup?" with No as the default; Alt+Left is Back; each button's `hotkey` is its access key. The headings carry UI Automation `HeadingLevel1`. A radio group is left unselected until the engine has a value for it, and focus skips it, because WinUI selects a radio when it takes focus.
 
-The window reads `[target.window]` as `titlebar` (`native`, the default, or `custom`) and `backdrop` (`mica`, the default, `acrylic` or `none`). Until the runner's `RunInfo` carries them they come from `--titlebar` and `--backdrop`; `--theme light|dark` forces the colour scheme for pictures. The window size is the theme's (`RunInfo.window`), kept inside 94 percent of the work area. The product's `.ico`, if one sits beside the shell, is the window icon.
+The window reads `[target.window]` as `titlebar` (`native`, the default, or `custom`) and `backdrop` (`mica`, the default, `acrylic` or `none`). They arrive in `RunInfo.window`; `--titlebar` and `--backdrop` override them and `--theme light|dark` forces the colour scheme, for pictures. The window size is the theme's (`RunInfo.window`), kept inside 94 percent of the work area. The product's `.ico`, if one sits beside the shell, is the window icon.
 
 ## Building
 
