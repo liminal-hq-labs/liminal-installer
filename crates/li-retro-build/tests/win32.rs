@@ -276,6 +276,171 @@ fn an_uninstall_never_removes_a_folder_that_holds_the_persons_files() {
 	assert_eq!(uninstall_leaves(false, true), (true, true));
 }
 
+/// Lt. Fizz for Windows at `version`.
+fn compile_version(version: &str) -> li_retro_build::Compiled {
+	let project = Project::load(&example("lt-fizz")).expect("load");
+	li_retro_build::compile_win32(&project, "windows-x86", version).expect("compile")
+}
+
+/// Runs the setup of `c` on the machine `p` with `toggles` ticked or unticked on the components page.
+fn install_over(p: &mut HostPlatform, c: &li_retro_build::Compiled, toggles: &[&str]) {
+	let mut g = ScriptGui::new();
+	accept_licence(&mut g);
+	let ops = toggles
+		.iter()
+		.map(|t| GuiOp::Toggle(t.to_string()))
+		.collect();
+	g.on("components", ops);
+	p.data = c.lpk().unwrap();
+	p.gui = Some(g);
+	assert_eq!(app::run(p, ""), 0);
+}
+
+/// Uninstalls Lt. Fizz from the project kept in its folder, as Add/Remove Programs does.
+fn uninstall_kept(p: &mut HostPlatform) {
+	let dir = "C:\\Program Files\\Lieutenant Fizz — Episode One";
+	p.kept_project = Some(std::fs::read(p.host(&format!("{dir}\\UNINST.DAT"))).unwrap());
+	p.data = Vec::new();
+	p.gui = Some(ScriptGui::new());
+	let rc = app::run(p, &format!("/U \"{dir}\""));
+	assert_eq!(rc, 0, "{:?}", p.gui.as_ref().unwrap().messages);
+}
+
+/// What of Lt. Fizz is left on the machine: files and folders whose path names it, the uninstall
+/// entry and the `.fzs` type.
+fn fizz_leftovers(p: &HostPlatform) -> Vec<String> {
+	let mut left: Vec<String> = p
+		.tree()
+		.into_iter()
+		.filter(|t| t.contains("Lieutenant Fizz"))
+		.collect();
+	left.extend(p.registry.keys().map(|k| format!("registry {k}")));
+	left.extend(p.associations.keys().map(|k| format!(".{k}")));
+	left.extend(p.prog_ids.keys().cloned());
+	left
+}
+
+#[test]
+fn an_uninstall_after_an_upgrade_removes_what_both_installs_made() {
+	let tmp = tempfile::tempdir().unwrap();
+	let old = compile_version("1.0.0");
+	let mut p = win(&old, tmp.path(), ScriptGui::new());
+	install_over(&mut p, &old, &["bonus", "savegames"]);
+	assert_eq!(p.associations["fzs"], "hq.liminal.lt-fizz.fzs");
+	// 1.1.0 with its defaults: no bonus levels, no file type.
+	install_over(&mut p, &compile_version("1.1.0"), &[]);
+	let dir = "C:\\Program Files\\Lieutenant Fizz — Episode One";
+	let lir = std::fs::read_to_string(p.host(&format!("{dir}\\{RECEIPT}"))).unwrap();
+	let r = Receipt::parse(&lir).unwrap();
+	assert_eq!(r.version, "1.1.0");
+	// The receipt is both installs': the bonus level, the file type and every folder the first made.
+	assert!(r.files.iter().any(|f| f.0 == "BONUS\\BONUS1.LVL"), "{lir}");
+	assert!(r.file_types.iter().any(|t| t.ext == "fzs"), "{lir}");
+	assert!(r.dirs.iter().any(|d| d == "."), "{lir}");
+	assert!(r.dirs.iter().any(|d| d == "BONUS"), "{lir}");
+	assert!(
+		r.dirs
+			.iter()
+			.any(|d| d.ends_with("Lieutenant Fizz — Episode One") && d.contains("Start Menu")),
+		"{lir}"
+	);
+	assert_eq!(r.components, ["game", "levels", "bonus", "savegames"]);
+	// Each record once.
+	assert_eq!(r.shortcuts.len(), 2, "{lir}");
+	assert_eq!(r.keys, ["hq.liminal.lt-fizz"]);
+	assert_eq!(r.files.iter().filter(|f| f.0 == "FIZZ.EXE").count(), 1);
+	uninstall_kept(&mut p);
+	assert_eq!(fizz_leftovers(&p), Vec::<String>::new());
+}
+
+#[test]
+fn an_uninstall_after_a_reinstall_removes_the_folders_the_first_install_made() {
+	let tmp = tempfile::tempdir().unwrap();
+	let c = compile_version("1.0.0");
+	let mut p = win(&c, tmp.path(), ScriptGui::new());
+	install_over(&mut p, &c, &["bonus", "savegames"]);
+	let dir = "C:\\Program Files\\Lieutenant Fizz — Episode One";
+	let first = std::fs::read_to_string(p.host(&format!("{dir}\\{RECEIPT}"))).unwrap();
+	install_over(&mut p, &c, &["bonus", "savegames"]);
+	let second = std::fs::read_to_string(p.host(&format!("{dir}\\{RECEIPT}"))).unwrap();
+	let (a, b) = (
+		Receipt::parse(&first).unwrap(),
+		Receipt::parse(&second).unwrap(),
+	);
+	// The same records, though the second run found every folder already there.
+	let sorted = |mut v: Vec<String>| {
+		v.sort();
+		v
+	};
+	assert_eq!(sorted(a.dirs.clone()), sorted(b.dirs.clone()), "{second}");
+	assert_eq!(a.files.len(), b.files.len());
+	assert_eq!(a.file_types, b.file_types);
+	assert_eq!(a.shortcuts, b.shortcuts);
+	uninstall_kept(&mut p);
+	assert_eq!(fizz_leftovers(&p), Vec::<String>::new());
+}
+
+#[test]
+fn an_install_over_another_products_receipt_does_not_take_its_records() {
+	let tmp = tempfile::tempdir().unwrap();
+	let c = compile_version("1.0.0");
+	let mut p = win(&c, tmp.path(), ScriptGui::new());
+	let dir = "C:\\Program Files\\Lieutenant Fizz — Episode One";
+	std::fs::create_dir_all(p.host(dir)).unwrap();
+	std::fs::write(
+		p.host(&format!("{dir}\\{RECEIPT}")),
+		format!("LIR 1\r\nproduct=other.product\r\nversion=1\r\ntarget=t\r\ndir={dir}\r\ncomponents=x\r\nD OTHER\r\nF OTHER\\A.DAT 1 00000001\r\n"),
+	)
+	.unwrap();
+	install_over(&mut p, &c, &[]);
+	let lir = std::fs::read_to_string(p.host(&format!("{dir}\\{RECEIPT}"))).unwrap();
+	assert!(
+		!lir.contains("OTHER") && lir.contains("components=game,levels\r\n"),
+		"{lir}"
+	);
+}
+
+#[test]
+fn the_finish_page_launches_the_main_program_when_ticked() {
+	let c = compile("lt-fizz", "windows-x86");
+	let launched = |tick: bool| {
+		let tmp = tempfile::tempdir().unwrap();
+		let mut g = ScriptGui::new();
+		accept_licence(&mut g);
+		if tick {
+			g.on("done", vec![GuiOp::Toggle("launch".into())]);
+		}
+		let mut p = win(&c, tmp.path(), g);
+		assert_eq!(app::run(&mut p, ""), 0);
+		p.programs
+	};
+	assert_eq!(
+		launched(true),
+		[(
+			"C:\\Program Files\\Lieutenant Fizz — Episode One\\FIZZ.EXE".to_string(),
+			String::new(),
+			0
+		)]
+	);
+	assert!(launched(false).is_empty());
+}
+
+#[test]
+fn a_silent_install_or_an_uninstall_launches_nothing() {
+	let c = compile("lt-fizz", "windows-x86");
+	let tmp = tempfile::tempdir().unwrap();
+	let mut p = win(&c, tmp.path(), ScriptGui::new());
+	p.gui
+		.as_mut()
+		.unwrap()
+		.on("done", vec![GuiOp::Toggle("launch".into())]);
+	assert_eq!(app::run(&mut p, "/S"), 0);
+	assert!(p.programs.is_empty(), "{:?}", p.programs);
+	// Nor does the uninstall that follows.
+	uninstall_kept(&mut p);
+	assert!(p.programs.is_empty(), "{:?}", p.programs);
+}
+
 #[test]
 fn a_deselected_component_is_not_installed() {
 	let c = compile("lt-fizz", "windows-x86");

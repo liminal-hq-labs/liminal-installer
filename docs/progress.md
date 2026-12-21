@@ -2,6 +2,14 @@
 
 What is done and what is next, newest first. Decisions are in [decisions.md](decisions.md); behaviour is in `SPEC.md`.
 
+## 2026-12-21: Win32 uninstall leftovers and the finish page's launch (WP-WME-1)
+
+**Done.** Three bugs from the Windows Me pass. An install over an earlier install of the same product now carries the earlier receipt's records into its own (D247), so the uninstall after an upgrade that drops an optional component, or after a second run of the same version, removes every file, folder, Start menu folder and file type; folders go deepest first. The shared code means DOS and Windows 3.1 merge too (a Windows 3.1 reinstall keeps the group the first install made). The finish page's "Launch <product>" item starts the main program in the Win32 runtime (D248). The uninstaller's temporary copy is removed at the next restart on Windows 95, 98 and Me as well, through `WININIT.INI` (D249). `wine-e2e.sh` gained an upgrade, a reinstall and a launch run; `exit-code-exe.py` can create a marker file.
+
+**Evidence.** `~/Documents/Liminal HQ/Liminal Installer/runtime-options/windows-me/fixes/WP-WME-1/` (README, the Wine run's receipts and log).
+
+**Next.** The keyboard and focus findings and the step counter from the same pass (a separate package).
+
 ## 2026-12-21: docs sweep after the runtime options
 
 **Done.** Checked the docs against `main` after #128 to #138: the WinUI 3 uninstall is no longer listed as open, the `webview2` setting and the WinUI 3 window settings are said to be not yet read, `runtime-options.md` gained a note on who owns the title bar on Windows, the decision range reads D226 to D246, and `studio.md` no longer says the Components screen and target editor are missing. The Studio manual's screens, shortcuts and Coming badges were brought up to date.

@@ -162,6 +162,28 @@ fn uninstall_removes_what_install_made() {
 }
 
 #[test]
+fn uninstall_after_a_reinstall_removes_what_both_runs_made() {
+	let c = compiled();
+	let tmp = tempfile::tempdir().unwrap();
+	assert_eq!(install(&c, tmp.path()).1, 0);
+	let first = std::fs::read_to_string(tmp.path().join("LTFIZZ").join(RECEIPT)).unwrap();
+	// The second run finds the folders and SETUP.INI already there and makes none of them.
+	assert_eq!(install(&c, tmp.path()).1, 0);
+	let second = std::fs::read_to_string(tmp.path().join("LTFIZZ").join(RECEIPT)).unwrap();
+	let (a, b) = (
+		Receipt::parse(&first).unwrap(),
+		Receipt::parse(&second).unwrap(),
+	);
+	assert_eq!((&a.dirs, &a.files), (&b.dirs, &b.files), "{second}");
+	let mut others = b.others.clone();
+	others.sort();
+	assert_eq!(others, ["FIZZ.BAT", "SETUP.INI"], "{second}");
+	let (p, rc) = run_keys(&c, tmp.path(), &[Key::Enter, Key::Enter], "/U");
+	assert_eq!(rc, 0, "{:?}", p.frames.last());
+	assert_eq!(p.tree(), Vec::<String>::new());
+}
+
+#[test]
 fn uninstall_leaves_files_it_did_not_make() {
 	let c = compiled();
 	let tmp = tempfile::tempdir().unwrap();

@@ -1,28 +1,53 @@
 #!/usr/bin/env python3
-# Writes a tiny 32-bit Windows program that ends with a given exit code, a stand-in for the modern program in the Wine tests.
+# Writes a tiny 32-bit Windows program that ends with a given exit code, a stand-in for the modern program and for a launched product in the Wine tests.
 #
 # (c) Copyright 2026 Liminal HQ, Scott Morris
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 #
-# usage: python3 -I win32/tools/exit-code-exe.py CODE OUT.exe
+# usage: python3 -I win32/tools/exit-code-exe.py CODE OUT.exe [MARKER]
 #
-# One section holds the code (`push CODE; call [ExitProcess]`), the import table for kernel32's ExitProcess and the strings, so the file is valid
-# for Wine and for Windows without a compiler.
+# One section holds the code, the import table for kernel32 and the strings, so the file is valid for Wine and for Windows without a compiler.
+# The code is `push CODE; call [ExitProcess]`; with MARKER (a path, at most 100 bytes) it first creates that file, empty, with CreateFileA and
+# CloseHandle, so a test can see the program ran.
 import struct
 import sys
 
 code, out = int(sys.argv[1]), sys.argv[2]
+marker = sys.argv[3].encode("ascii") if len(sys.argv) > 3 else b""
+assert len(marker) <= 100, "the marker path is too long"
 IMAGE_BASE, TEXT_RVA, FILE_ALIGN = 0x400000, 0x1000, 0x200
-IAT_RVA = TEXT_RVA + 0x140
+ILT, IAT, NAMES, DLL, MARKER = 0x130, 0x140, 0x150, 0x180, 0x190
+FUNCTIONS = [b"ExitProcess", b"CreateFileA", b"CloseHandle"]
+
+
+def call(index):
+	"""`call [IAT entry]` for the function at `index` of FUNCTIONS."""
+	return bytes([0xFF, 0x15]) + struct.pack("<I", IMAGE_BASE + TEXT_RVA + IAT + 4 * index)
+
+
+body = b""
+if marker:
+	body += bytes([0x6A, 0x00])  # no template
+	body += bytes([0x68]) + struct.pack("<I", 0x80)  # FILE_ATTRIBUTE_NORMAL
+	body += bytes([0x6A, 0x02])  # CREATE_ALWAYS
+	body += bytes([0x6A, 0x00, 0x6A, 0x00])  # no security attributes, no sharing
+	body += bytes([0x68]) + struct.pack("<I", 0x40000000)  # GENERIC_WRITE
+	body += bytes([0x68]) + struct.pack("<I", IMAGE_BASE + TEXT_RVA + MARKER)
+	body += call(1) + bytes([0x50]) + call(2)  # CreateFileA, then CloseHandle on what it returned
+body += bytes([0x6A, code & 0xFF]) + call(0)
+assert len(body) < 0x100
 
 text = bytearray(0x200)
-text[0:8] = bytes([0x6A, code & 0xFF, 0xFF, 0x15]) + struct.pack("<I", IMAGE_BASE + IAT_RVA)
+text[0:len(body)] = body
 # The import directory: one descriptor for kernel32.dll, then a null one.
-struct.pack_into("<IIIII", text, 0x100, TEXT_RVA + 0x130, 0, 0, TEXT_RVA + 0x170, IAT_RVA)
-struct.pack_into("<II", text, 0x130, TEXT_RVA + 0x150, 0)  # the import lookup table
-struct.pack_into("<II", text, 0x140, TEXT_RVA + 0x150, 0)  # the import address table
-text[0x150:0x150 + 14] = b"\0\0ExitProcess\0"
-text[0x170:0x170 + 13] = b"kernel32.dll\0"
+struct.pack_into("<IIIII", text, 0x100, TEXT_RVA + ILT, 0, 0, TEXT_RVA + DLL, TEXT_RVA + IAT)
+for index, name in enumerate(FUNCTIONS):
+	hint = NAMES + 0x10 * index
+	text[hint:hint + len(name) + 3] = b"\0\0" + name + b"\0"
+	struct.pack_into("<I", text, ILT + 4 * index, TEXT_RVA + hint)  # the import lookup table
+	struct.pack_into("<I", text, IAT + 4 * index, TEXT_RVA + hint)  # the import address table
+text[DLL:DLL + 13] = b"kernel32.dll\0"
+text[MARKER:MARKER + len(marker)] = marker
 
 dos = bytearray(0x40)
 dos[0:2] = b"MZ"

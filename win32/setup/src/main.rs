@@ -39,6 +39,7 @@ use alloc::vec::Vec;
 use core::ptr::{null, null_mut};
 
 use li_retro::app::{self, Mode};
+use li_retro::platform::Shell;
 
 use crate::gui::Wizard;
 use crate::platform::{Win32, exe_dir, exe_path};
@@ -259,11 +260,9 @@ fn real_main() -> i32 {
 	let code = app::run(&mut p, &flags.rest);
 	p.wizard.close();
 	if flags.relaunched {
-		// SAFETY: asks Windows NT to delete this copy at the next restart; Windows 9x ignores it.
-		unsafe {
-			let me = ansi(&exe_path());
-			MoveFileExA(me.as_ptr(), null(), MOVEFILE_DELAY_UNTIL_REBOOT);
-		}
+		// A running program cannot delete its own file, so this copy is removed when Windows next starts: through the
+		// session manager's list on Windows NT and later, through WININIT.INI on Windows 95, 98 and Me.
+		p.delete_at_restart(&exe_path());
 	}
 	code
 }

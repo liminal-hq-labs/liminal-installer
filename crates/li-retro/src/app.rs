@@ -142,6 +142,8 @@ struct Session<'a, P: Platform> {
 	v: Values,
 	/// `/S`: no page is shown.
 	silent: bool,
+	/// The install flow's commit step finished: the product is on the machine.
+	installed: bool,
 }
 
 /// Opens `SETUP.LPK` through the platform and reads the compiled project, its first entry.
@@ -198,6 +200,7 @@ pub fn run<P: Platform>(p: &mut P, args: &str) -> i32 {
 		pack,
 		v: Values::default(),
 		silent: switches.silent,
+		installed: false,
 	};
 	s.seed(&mode);
 	if let Some(ids) = &switches.components
@@ -501,7 +504,7 @@ impl<P: Platform> Session<'_, P> {
 				}
 				Kind::Commit => {
 					match self.commit(step, uninstall) {
-						Ok(()) => {}
+						Ok(()) => self.installed = !uninstall,
 						Err(Error::Cancelled) => return Outcome2::Cancelled,
 						Err(e) => return Outcome2::Failed(e.to_string()),
 					}
@@ -516,6 +519,7 @@ impl<P: Platform> Session<'_, P> {
 				Kind::Finish => {
 					if !self.silent {
 						self.page(step, flow);
+						self.launch();
 					}
 					return Outcome2::Finished;
 				}
@@ -721,6 +725,33 @@ impl<P: Platform> Session<'_, P> {
 		self.v.total_pct = 100;
 		result
 	}
+
+	/// After the finish page: starts the product's main program when the person ticked the `launch`
+	/// item of `finish.launch` and this run installed it. It is started and not waited for, with its
+	/// own folder as the current one; a program that cannot be started is said in a message, and the
+	/// install still counts as done (`shell-extras`: the DOS and Windows 3.1 runtimes start nothing).
+	#[cfg(feature = "shell-extras")]
+	fn launch(&mut self) {
+		let ticked = self
+			.v
+			.list("finish.launch")
+			.is_some_and(|l| l.iter().any(|i| i == "launch"));
+		let sel = self.selected();
+		let Some(target) =
+			install::main_program(self.project, &sel).filter(|_| self.installed && ticked)
+		else {
+			return;
+		};
+		let exe = install::join(&self.dir(), target);
+		let Some(Err(e)) = self.p.shell().map(|s| s.run_program(&exe, "", 0)) else {
+			return;
+		};
+		let name = &self.project.name;
+		self.message(&[&format!("Setup could not start {name}."), &e.to_string()]);
+	}
+
+	#[cfg(not(feature = "shell-extras"))]
+	fn launch(&mut self) {}
 
 	/// An uninstall for a project with no uninstall flow: no pages, just the work.
 	fn bare_uninstall(&mut self) -> Outcome2 {
