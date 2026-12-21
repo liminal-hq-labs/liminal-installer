@@ -6,7 +6,7 @@
 		"kind": "window",
 		"props": {
 			"title": "{product.name}",
-			"label": "Setup Complete"
+			"label": "Uninstall Complete"
 		},
 		"children": [
 			{
@@ -19,7 +19,7 @@
 					{
 						"kind": "text",
 						"props": {
-							"text": "Setup Complete",
+							"text": "Uninstall Complete",
 							"role": "heading"
 						},
 						"children": []

@@ -292,7 +292,41 @@ impl<P: Platform> Session<'_, P> {
 		self.v
 			.state
 			.insert("components.selected".into(), Value::List(on));
+		#[cfg(feature = "shell-extras")]
+		if matches!(mode, Mode::Install) {
+			self.remember_components(&dir);
+		}
 		self.refresh();
+	}
+
+	/// An install over an earlier install of the same product starts with the components that one
+	/// recorded (and the required ones), not the defaults: an optional part the person never chose
+	/// stays off, and one they chose stays on. A fresh install, or another product's receipt, is
+	/// left alone.
+	#[cfg(feature = "shell-extras")]
+	fn remember_components(&mut self, dir: &str) {
+		let Ok(receipt) = install::Receipt::read(self.p, dir) else {
+			return;
+		};
+		if !receipt.product.eq_ignore_ascii_case(&self.project.id) {
+			return;
+		}
+		let on: Vec<String> = self
+			.project
+			.components
+			.iter()
+			.filter(|c| {
+				c.required
+					|| receipt
+						.components
+						.iter()
+						.any(|r| r.eq_ignore_ascii_case(&c.id))
+			})
+			.map(|c| c.id.clone())
+			.collect();
+		self.v
+			.state
+			.insert("components.selected".into(), Value::List(on));
 	}
 
 	/// Takes exactly these components, besides the required ones.
@@ -619,12 +653,23 @@ impl<P: Platform> Session<'_, P> {
 	/// The pages a person will see in `flow`, for a "Step 2 of 7" caption. The flow is the one
 	/// running: the install and uninstall flows both have a step called `done`, so the step's id
 	/// alone does not say which flow it belongs to.
-	fn page_count(flow: &Flow) -> usize {
+	/// Only steps whose `when` holds count: a page the flow skips is never seen.
+	fn page_count(&self, flow: &Flow) -> usize {
+		flow.steps.iter().filter(|s| self.counted(s)).count().max(1)
+	}
+
+	/// Whether `step` is a page the person will see, for the "Step n of m" count.
+	fn counted(&self, step: &Step) -> bool {
+		step.screen.is_some() && step.kind != Kind::Finish && self.scope_holds(&step.when)
+	}
+
+	/// The 1-based place of `step` among the counted pages.
+	fn position_in(&self, flow: &Flow, step: &Step) -> usize {
 		flow.steps
 			.iter()
-			.filter(|s| s.screen.is_some() && s.kind != Kind::Finish)
-			.count()
-			.max(1)
+			.filter(|s| self.counted(s))
+			.position(|s| s.id == step.id)
+			.map_or(1, |i| i + 1)
 	}
 
 	/// A page on a native window: the window keeps its controls and returns on every change or
@@ -632,12 +677,12 @@ impl<P: Platform> Session<'_, P> {
 	fn gui_page(&mut self, step: &Step, flow: &Flow, screen: usize, _page: &Page) -> Action {
 		let project = self.project;
 		let scr = &project.screens[screen];
-		let total = Self::page_count(flow);
+		let total = self.page_count(flow);
 		// The last page is the last step of the count, not the first.
 		let number = if step.kind == Kind::Finish {
 			total
 		} else {
-			position_in(flow, step).min(total)
+			self.position_in(flow, step).min(total)
 		};
 		let mut fresh = true;
 		loop {
@@ -855,14 +900,6 @@ fn look_of(_: &Project) -> &str {
 #[cfg(not(feature = "shell-extras"))]
 fn accent_of(_: &Project) -> &str {
 	""
-}
-
-fn position_in(flow: &Flow, step: &Step) -> usize {
-	flow.steps
-		.iter()
-		.filter(|s| s.screen.is_some() && s.kind != Kind::Finish)
-		.position(|s| s.id == step.id)
-		.map_or(1, |i| i + 1)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

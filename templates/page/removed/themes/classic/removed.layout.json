@@ -5,8 +5,8 @@
 	"root": {
 		"kind": "dialog",
 		"props": {
-			"title": "Setup Complete",
-			"label": "Setup Complete",
+			"title": "Uninstall Complete",
+			"label": "Uninstall Complete",
 			"style": "win32-classic",
 			"width": 64
 		},

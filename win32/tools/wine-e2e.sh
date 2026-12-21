@@ -88,7 +88,7 @@ run_project() {
 		> "$WORK/$project.diff" || { cat "$WORK/$project.diff"; fail "$project: the pages the controls show differ from the host's"; }
 	echo "wine-e2e: $project: every page the controls show equals the host's golden"
 	# A target with no `[target.win32]` is the classic look: no part of the modern one is on.
-	grep -q '^look: 0' "$WORK/$project.dump" || fail "$project: the classic look has parts of the modern one on: $(grep '^look:' "$WORK/$project.dump")"
+	grep -q '^look: 0 ' "$WORK/$project.dump" || fail "$project: the classic look has parts of the modern one on: $(grep '^look:' "$WORK/$project.dump")"
 	# The window keeps one rectangle from the first page to the last, and no page needs more than it has.
 	[ "$(grep -c '^geometry:' "$WORK/$project.dump")" -ge 5 ] || fail "$project: the run logged no window geometry"
 	[ "$(grep '^geometry:' "$WORK/$project.dump" | sed 's/ need .*//' | sort -u | wc -l)" = 1 ] \
@@ -403,7 +403,7 @@ PY
 	printf 'licence choose licence.accepted yes\n' > "$play"
 	win "$out/win32" SETUP.EXE /PLAY "$play" /DUMP "$WORK/look-$look.dump" || fail "look $look: SETUP.EXE did not finish ok"
 	diff <(norm "$WORK/look-$look.dump") <(norm "$ROOT/crates/li-retro-build/tests/golden/win32/$project.pages.txt" | grep -v '^$') > "$WORK/look-$look.diff" || { cat "$WORK/look-$look.diff"; fail "look $look: the pages differ from the golden"; }
-	[ "$(grep -c "^look: $parts\$" <(tr -d '\r' < "$WORK/look-$look.dump"))" = 1 ] || fail "look $look: the window did not take parts $parts: $(grep '^look:' "$WORK/look-$look.dump")"
+	[ "$(grep -c "^look: $parts " <(tr -d '\r' < "$WORK/look-$look.dump"))" = 1 ] || fail "look $look: the window did not take parts $parts: $(grep '^look:' "$WORK/look-$look.dump")"
 	local dir="$WINEPREFIX/drive_c/Program Files (x86)/$name"
 	local wdir="C:\\Program Files (x86)\\$name"
 	[ -d "$dir" ] || { dir="$WINEPREFIX/drive_c/Program Files/$name"; wdir="C:\\Program Files\\$name"; }
@@ -411,7 +411,7 @@ PY
 	printf '' > "$WORK/empty.play"
 	win "$WORK" "$wdir\\UNINST.EXE" /U "$wdir" /PLAY "$WORK/empty.play" /DUMP "$WORK/look-$look.undump" || true
 	[ ! -d "$dir" ] || fail "look $look: the uninstall left the install folder"
-	[ "$(grep -c "^look: $parts\$" <(tr -d '\r' < "$WORK/look-$look.undump"))" = 1 ] || fail "look $look: the uninstaller did not take parts $parts: $(grep '^look:' "$WORK/look-$look.undump")"
+	[ "$(grep -c "^look: $parts " <(tr -d '\r' < "$WORK/look-$look.undump"))" = 1 ] || fail "look $look: the uninstaller did not take parts $parts: $(grep '^look:' "$WORK/look-$look.undump")"
 	echo "wine-e2e: look $look (accent $accent): the same pages as the classic run; the window took parts $parts for the install and the uninstall"
 }
 

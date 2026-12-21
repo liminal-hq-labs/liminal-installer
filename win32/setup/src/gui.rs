@@ -171,6 +171,8 @@ pub struct Wizard {
 	redo: bool,
 	/// Fonts from before a DPI change, deleted after the next layout.
 	retired: Vec<Handle>,
+	/// The action of the page's default button, which Enter presses (Next, Install or Finish).
+	default_action: String,
 }
 
 impl Wizard {
@@ -213,6 +215,7 @@ impl Wizard {
 			keep_place: false,
 			redo: false,
 			retired: Vec::new(),
+			default_action: String::new(),
 		}
 	}
 
@@ -283,8 +286,20 @@ impl Wizard {
 			return;
 		}
 		// The look is fixed when the window is made: the project's keys, or the testing switch.
-		self.look = self.look_forced.unwrap_or_else(|| look::parts_for(look, accent));
-		self.log(&format!("look: {}\n", self.look));
+		let asked = self.look_forced.unwrap_or_else(|| look::parts_for(look, accent));
+		// What the system lets the window use: the modern parts do nothing before Windows Vista.
+		self.look = if look::vista_plus() { asked } else { 0 };
+		let asked_by = match self.look_forced {
+			Some(_) => "the /LOOK switch".to_string(),
+			None => format!("look \"{look}\", accent \"{accent}\""),
+		};
+		self.log(&format!(
+			"look: {} (used: {}; asked: {}, parts {})\n",
+			self.look,
+			look::part_names(self.look),
+			asked_by,
+			asked
+		));
 		WIZARD.store(self as *mut Wizard, Ordering::Relaxed);
 		// SAFETY: standard window class and window creation with NUL-ended names.
 		unsafe {
@@ -753,6 +768,7 @@ impl Wizard {
 				_ => None,
 			})
 			.unwrap_or_default();
+		self.default_action = default_action.clone();
 		for (n, (wi, action, label, hotkey)) in bar_actions.iter().enumerate() {
 			let slot = match action.as_str() {
 				"back" => 0,
@@ -1072,40 +1088,156 @@ impl Wizard {
 		true
 	}
 
-	/// Tab moves the focus to the next control (Shift+Tab to the one before) and Space presses
-	/// the focused button or box, whatever `IsDialogMessage` makes of the key. Any other key,
-	/// and Space in a text field, is left to it.
+	/// The controls Tab visits, in page order, then the buttons: the dialog manager of Windows 9x skips
+	/// the unticked radio buttons of a group, so the page keeps its own list. A group of radio buttons is
+	/// one stop (the ticked one, or the first when none is ticked) and the arrow keys move inside it.
+	fn tab_stops(&self) -> Vec<Handle> {
+		let mut stops: Vec<Handle> = Vec::new();
+		let mut seen_groups: Vec<usize> = Vec::new();
+		for c in &self.ctls {
+			// SAFETY: asks whether a control is enabled and shown, and reads its style.
+			let (live, tabbable) = unsafe {
+				(
+					IsWindowEnabled(c.hwnd) != 0 && IsWindowVisible(c.hwnd) != 0,
+					GetWindowLongA(c.hwnd, GWL_STYLE) as u32 & WS_TABSTOP != 0,
+				)
+			};
+			match c.role {
+				Role::RadioItem { .. } => {
+					if !live || seen_groups.contains(&c.widget) {
+						continue;
+					}
+					seen_groups.push(c.widget);
+					let ticked = self
+						.ctls
+						.iter()
+						.filter(|o| o.widget == c.widget && matches!(o.role, Role::RadioItem { .. }))
+						// SAFETY: reads the state of a radio button.
+						.find(|o| unsafe { IsWindowEnabled(o.hwnd) != 0 && SendMessageA(o.hwnd, BM_GETCHECK, 0, 0) != 0 });
+					stops.push(ticked.map_or(c.hwnd, |o| o.hwnd));
+				}
+				Role::CheckItem { .. } | Role::Browse(_) | Role::Button(_) if live => stops.push(c.hwnd),
+				Role::Edit(_) | Role::Doc if live && tabbable => stops.push(c.hwnd),
+				_ => {}
+			}
+		}
+		for b in &self.bar {
+			// SAFETY: asks whether a bar button is enabled.
+			if unsafe { IsWindowEnabled(b.hwnd) } != 0 {
+				stops.push(b.hwnd);
+			}
+		}
+		stops
+	}
+
+	/// The radio buttons of the group `focus` belongs to, in order, when it is one.
+	fn radio_group(&self, focus: Handle) -> Option<Vec<Handle>> {
+		let widget = self
+			.ctls
+			.iter()
+			.find(|c| c.hwnd == focus && matches!(c.role, Role::RadioItem { .. }))?
+			.widget;
+		Some(
+			self.ctls
+				.iter()
+				.filter(|c| c.widget == widget && matches!(c.role, Role::RadioItem { .. }))
+				// SAFETY: asks whether a radio button is enabled.
+				.filter(|c| unsafe { IsWindowEnabled(c.hwnd) } != 0)
+				.map(|c| c.hwnd)
+				.collect(),
+		)
+	}
+
+	/// Keys the wizard takes over from `IsDialogMessage`, which Windows 9x gets wrong for these pages.
+	/// Tab and Shift+Tab walk [`tab_stops`](Self::tab_stops); the arrow keys move and tick inside a group
+	/// of radio buttons; Space presses the focused button or box; Enter presses the page's default button
+	/// (Next, Install or Finish) unless a push button has the focus, which it presses itself. Any other
+	/// key, and Space in a text field, is left to the dialog manager.
 	///
 	/// # Safety
 	///
 	/// `msg` is a message just taken from the queue.
-	unsafe fn key(&self, msg: &Msg) -> bool {
-		if msg.message != WM_KEYDOWN || (msg.wparam != VK_TAB && msg.wparam != VK_SPACE) {
+	unsafe fn key(&mut self, msg: &Msg) -> bool {
+		let arrow = matches!(msg.wparam, VK_LEFT | VK_UP | VK_RIGHT | VK_DOWN);
+		if msg.message != WM_KEYDOWN || !(arrow || matches!(msg.wparam, VK_TAB | VK_SPACE | VK_RETURN)) {
 			return false;
 		}
-		// SAFETY: asks Windows which window has the focus and which control follows it.
+		// SAFETY: asks Windows which window has the focus, and moves it among our own controls.
 		unsafe {
 			let focus = GetFocus();
 			let ours = |h: Handle| self.bar.iter().any(|b| b.hwnd == h) || self.ctls.iter().any(|c| c.hwnd == h);
 			if focus.is_null() || !ours(focus) {
 				return false;
 			}
-			if msg.wparam == VK_TAB {
-				let back = i32::from(GetKeyState(VK_SHIFT) < 0);
-				let next = GetNextDlgTabItem(self.hwnd, focus, back);
-				if !next.is_null() {
-					SetFocus(next);
+			let on_button = self.bar.iter().any(|b| b.hwnd == focus)
+				|| self
+					.ctls
+					.iter()
+					.any(|c| c.hwnd == focus && matches!(c.role, Role::Button(_) | Role::Browse(_)));
+			match msg.wparam {
+				VK_TAB => {
+					let stops = self.tab_stops();
+					if stops.is_empty() {
+						return false;
+					}
+					// A radio button that is not the group's stop stands for it.
+					let here = stops.iter().position(|&h| h == focus).or_else(|| {
+						let group = self.radio_group(focus)?;
+						stops.iter().position(|h| group.contains(h))
+					});
+					let back = GetKeyState(VK_SHIFT) < 0;
+					let n = stops.len();
+					let to = match (here, back) {
+						(Some(i), false) => (i + 1) % n,
+						(Some(i), true) => (i + n - 1) % n,
+						(None, false) => 0,
+						(None, true) => n - 1,
+					};
+					SetFocus(stops[to]);
+					self.restore_default();
+					true
 				}
-				return true;
+				VK_SPACE => {
+					let pressable = on_button
+						|| self
+							.ctls
+							.iter()
+							.any(|c| c.hwnd == focus && matches!(c.role, Role::CheckItem { .. } | Role::RadioItem { .. }));
+					if pressable {
+						SendMessageA(focus, BM_CLICK, 0, 0);
+					}
+					pressable
+				}
+				VK_RETURN => {
+					if on_button {
+						return false;
+					}
+					match self.default_bar() {
+						Some(n) => {
+							self.bar_clicked(n);
+							true
+						}
+						None => false,
+					}
+				}
+				_ => {
+					let Some(group) = self.radio_group(focus) else {
+						return false;
+					};
+					let Some(i) = group.iter().position(|&h| h == focus) else {
+						return false;
+					};
+					let n = group.len();
+					let to = if matches!(msg.wparam, VK_LEFT | VK_UP) {
+						(i + n - 1) % n
+					} else {
+						(i + 1) % n
+					};
+					SetFocus(group[to]);
+					SendMessageA(group[to], BM_CLICK, 0, 0);
+					true
+				}
 			}
-			let pressable = self.bar.iter().any(|b| b.hwnd == focus)
-				|| self.ctls.iter().any(|c| {
-					c.hwnd == focus && matches!(c.role, Role::CheckItem { .. } | Role::RadioItem { .. } | Role::Browse(_))
-				});
-			if pressable {
-				SendMessageA(focus, BM_CLICK, 0, 0);
-			}
-			pressable
 		}
 	}
 
@@ -1237,6 +1369,7 @@ impl Wizard {
 				self.event.get_or_insert(GuiEvent::Changed);
 			}
 			Role::CheckItem { .. } | Role::RadioItem { .. } if notify == BN_CLICKED => {
+				self.restore_default();
 				self.event.get_or_insert(GuiEvent::Changed);
 			}
 			Role::Browse(bind) if notify == BN_CLICKED => {
@@ -1261,11 +1394,26 @@ impl Wizard {
 	}
 
 	fn default_action_id(&self) -> Option<String> {
-		// SAFETY: reads the style of each bar button to find the default one.
+		// SAFETY: reads whether each bar button is enabled.
 		self.bar
 			.iter()
-			.find(|b| unsafe { GetWindowLongA(b.hwnd, GWL_STYLE) } as u32 & 0xF == BS_DEFPUSHBUTTON && unsafe { IsWindowEnabled(b.hwnd) } != 0)
+			.find(|b| b.action == self.default_action && unsafe { IsWindowEnabled(b.hwnd) } != 0)
 			.map(|b| b.action.clone())
+	}
+
+	/// Gives the default style to the page's default button and takes it from the others. Windows moves
+	/// it to whichever push button has the focus, and does not give it back when the focus goes to a box
+	/// or an edit, so it is set again after every click and key.
+	fn restore_default(&self) {
+		for b in &self.bar {
+			let style = if b.action == self.default_action {
+				BS_DEFPUSHBUTTON
+			} else {
+				BS_PUSHBUTTON
+			};
+			// SAFETY: changes the push button style of a bar button and redraws it.
+			unsafe { SendMessageA(b.hwnd, BM_SETSTYLE, style as usize, 1) };
+		}
 	}
 
 	fn close_requested(&mut self) {

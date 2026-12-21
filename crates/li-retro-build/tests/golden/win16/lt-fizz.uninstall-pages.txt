@@ -12,6 +12,6 @@ meter: Free space after install
 text: Lieutenant Fizz — Episode One Setup is performing the requested operations. Copying FIZZ.BAT
 billboard: Meet Ben — Ten years old, bike helmet on, red sneakers laced. His Fizz Stunner fires soda pop: it stuns, it never hurts.
 button: Cancel
-== done | Setup Complete
+== done | Uninstall Complete
 text: Lieutenant Fizz — Episode One has been removed from your computer.
 button: Finish
