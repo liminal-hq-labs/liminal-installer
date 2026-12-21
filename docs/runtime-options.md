@@ -10,6 +10,7 @@ A project chooses, per Windows target, how its setup program is built, what it c
 - [What runs where](#what-runs-where)
 - [What has been run](#what-has-been-run)
 - [Checks](#checks)
+- [The title bar](#the-title-bar)
 - [Known gaps](#known-gaps)
 - [Where the rules live](#where-the-rules-live)
 
@@ -52,9 +53,10 @@ webview2             = "fallback"  # web only: fallback | bootstrap | require
 Every key is optional, and a table that is missing stays missing when the file is written, so a project that has none of them builds exactly as it did before. The defaults are the ones shown first or written here: `look = "classic"` (a target with no `[target.win32]` is classic), `accent = "system"`, `titlebar = "native"`, `backdrop = "mica"`, `solid_when_unfocused = true`. `webview2` is `fallback` when the target names a `fallback` and `bootstrap` when it does not. An unknown key or word is a parse error.
 
 - **`look`.** `classic` is the Windows 95 look on every Windows. `modern` turns on themed controls, the system font, per-monitor DPI and the title bar and corner settings wherever the running Windows has them. `auto` is `modern` from Windows 10 and `classic` below it, decided at run time.
-- **`accent`.** For `win32-classic`, the banner colour when the theme has no side picture. For `web` and `winui3`, the window's accent.
+- **`accent`.** For `win32-classic`, the banner colour when the theme has no side picture. For `web`, the window's accent. The WinUI 3 shell does not read it yet and always uses the system accent.
+- **`solid_when_unfocused`.** The web runner reads it. The WinUI 3 shell does not yet.
 - **`backdrop`.** Mica falls back to none where Windows has no effect to give; Acrylic maps to Windows' desktop acrylic on `winui3`.
-- **`webview2`.** What the installer's own window does when Microsoft Edge WebView2 is missing, which is not the product's `prereq.webview2`: `fallback` runs the `fallback` target, `bootstrap` runs Microsoft's download bootstrapper first, `require` shows a plain message.
+- **`webview2`.** What the installer's own window does when Microsoft Edge WebView2 is missing, which is not the product's `prereq.webview2`: `fallback` runs the `fallback` target, `bootstrap` runs Microsoft's download bootstrapper first, `require` shows a plain message. **Not yet:** the first stage does not read this setting. With a `fallback` it runs the fallback when WebView2 is missing; with none it shows a message with Microsoft's download link. Until it does, `bootstrap` and `require` change nothing at run time.
 - **`fallback`.** Another target of the same project and operating system family, as `os-arch:renderer`, whose reach goes lower. It is the cross-runtime version of `look = "auto"`.
 - The theme owns what pages look like and the web window's size. The target owns what ships and how the window behaves.
 
@@ -117,11 +119,19 @@ A Windows 11 run proves the Windows 11 row of `runtime_matrix()`; the Windows Me
 | `runtime-placeholder` | Error | A `canvas` target, when `REFUSE_PLACEHOLDER_RUNTIME` is on; off today because the examples and the `tauri-app` template build `canvas` targets (D238) |
 | `runtime-outweighs-product` | Warning | A `winui3` target whose files total under 50 MB |
 
+## The title bar
+
+On Windows the title bar belongs to the operating system, so the looks that keep it behave as Windows does:
+
+- **Modern Win32 look.** The setup asks Windows to darken the title bar in dark mode, which only Windows 11 honours (D228). On Windows 10 and earlier it stays light.
+- **Classic look.** The title bar follows the system colours.
+- **Web window with `titlebar = "native"`.** The same: the system's title bar follows the system colours.
+- **Matching a dark theme.** Set `titlebar = "custom"`. The window then drops the system frame and the page draws its own bar in the theme's colours.
+
 ## Known gaps
 
-These are recorded, not hidden. The decisions that raised them are D229 to D245; the owner decisions are in the plan's section 6 and the evidence folder's `owner-decisions-and-gaps.md`.
+These are recorded, not hidden. The decisions that raised them are D229 to D246; the owner decisions are in the plan's section 6 and the evidence folder's `owner-decisions-and-gaps.md`.
 
-- **WinUI 3, uninstall.** Uninstalling from `.liminal/runner` removes the product and leaves the kept shell folder, because `li_run` never calls `li_runner::rerun_uninstall_from_temp` (D245). The kept copy can also recurse if the install folder is inside the shell's folder.
 - **WinUI 3, window settings.** `solid_when_unfocused` and `accent = "theme"` are saved and shown by the Runtime screen but the shell does not read them yet. The web runner reads both.
 - **The `webview2` setting.** The first stage runs the fallback when WebView2 is missing and otherwise shows a message with Microsoft's download link. It does not run the download bootstrapper, so `bootstrap` and `require` change nothing at run time.
 - **Sizes over budget.** The first stage is 8.5 KiB over its 8 KiB budget; the WinUI shell's working set at its welcome page is 132 MB against 130 MB. Both were accepted when they were found.

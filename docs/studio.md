@@ -256,7 +256,7 @@ The backend for editing what an installer installs (D160 to D163); the screens t
 - **Sources.** `sources.rs` is the one expansion: the engine's `expand_sources` over `DirPayload`. `expand_target`'s rows equal `build_plan`'s copies for every example target (a test). It lists optional components too.
 - **Staging.** `staging.rs` copies on the `li-build` job table (`Studio.staging.jobs`; poll `stage_status`, stop with `stage_cancel`). Origins are kept in `staging-origins.json` in the app's config folder, set by the shell with `Studio::set_origins_file`; without a file (the MCP server on its own) they last for the run. `grant_staged_asset` is a Tauri command that lets one file `list_staged` names through the asset protocol, for a thumbnail.
 - **Checks.** `EngineBackend::check` is the unified set (`checks::merge`, `checks::problem_of`). `MockBackend::check` keeps the Studio's own local checks, because it has no engine.
-- **What is not here.** The Components screen, the target editor and the guided step (WP-STU-22 to 24) and the build jobs (WP-STU-21). `authoringApi.ts` is not yet part of `Api`: the screen package adds it, with a demo that makes up data, so the test doubles that build an `Api` change once.
+- **Later packages.** The Components screen, the target editor and the guided step (WP-STU-22 to 24) and the build jobs (WP-STU-21) came after this and have their own sections below. `authoringApi.ts` is part of `Api` (see Live view rails).
 
 ## Live view rails
 
@@ -268,7 +268,7 @@ The Overview, Scripts and Tauri screens have a right-hand live view rail (D150, 
 - **The setting.** `liveRail` (default on) is in `settings.ts`, `settings.rs` and Preferences under Dry run. Hide in the rail and Show above the screen write it.
 - **Not here.** WP-STU-27's backend rerun of the dry run for the chosen target; until it lands a rail follows an edit by reading again, not by a rerun the backend keeps. The Scripts rail cannot draw the page with the fields `detect` set, because a test run reports them as text lines, not as fields.
 - `src/app/liveRails.test.tsx` runs each rail over a fake backend.
-- **What is not here.** The target editor and the guided step (WP-STU-23 and 24). `authoringApi.ts` is part of `Api`: the Tauri shell spreads `tauriAuthoring()`, the browser demo answers from `demoAuthoring.ts`, and a test double spreads `noAuthoring`.
+- **Later packages.** The target editor and the guided step (WP-STU-23 and 24) are described in their own sections. `authoringApi.ts` is part of `Api`: the Tauri shell spreads `tauriAuthoring()`, the browser demo answers from `demoAuthoring.ts`, and a test double spreads `noAuthoring`.
 
 ## Components screen
 

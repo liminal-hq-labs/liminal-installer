@@ -2,6 +2,10 @@
 
 What is done and what is next, newest first. Decisions are in [decisions.md](decisions.md); behaviour is in `SPEC.md`.
 
+## 2026-12-21: docs sweep after the runtime options
+
+**Done.** Checked the docs against `main` after #128 to #138: the WinUI 3 uninstall is no longer listed as open, the `webview2` setting and the WinUI 3 window settings are said to be not yet read, `runtime-options.md` gained a note on who owns the title bar on Windows, the decision range reads D226 to D246, and `studio.md` no longer says the Components screen and target editor are missing. The Studio manual's screens, shortcuts and Coming badges were brought up to date.
+
 ## 2026-12-20: runtime options, evidence and the manual (WP-RTO-10)
 
 **Done.** One pass per runtime option on a real `liminst build` output (Lieutenant Fizz): Classic Windows and Windows with the modern look on Windows 11 and ReactOS, the web window and WinUI 3 on Windows 11 in light and dark, and the web file's classic fallback on Windows Me. The Studio's Runtime screen was driven against the real backend (Tauri bridge) for the first time. [runtime-options.md](runtime-options.md) gained "What has been run" and "Known gaps". The Studio manual has a Runtime options chapter.
@@ -12,7 +16,7 @@ What is done and what is next, newest first. Decisions are in [decisions.md](dec
 
 **Next.**
 
-- WinUI 3: call `rerun_uninstall_from_temp` in `li_run`, read `solid_when_unfocused` and `accent = "theme"`.
+- WinUI 3: read `solid_when_unfocused` and `accent = "theme"` (the uninstall from the kept copy is fixed, D246, #137; checked on the host, not yet with the real shell on Windows 11).
 - The first stage: act on the `webview2` setting, or drop `bootstrap` and `require` from the Studio.
 - Move the Windows Me row of `runtime_matrix()` to verified for a web target's fallback; decide whether `liminst check` should refuse a theme that does not list the renderer.
 - Read the Microsoft licence clause before a release.
