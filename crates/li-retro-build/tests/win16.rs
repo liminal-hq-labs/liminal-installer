@@ -310,7 +310,7 @@ fn a_group_that_was_there_is_left_and_only_our_items_go() {
 }
 
 #[test]
-fn installing_twice_replaces_the_item_and_the_second_install_made_no_group() {
+fn installing_twice_replaces_the_item_and_keeps_the_group_the_first_install_made() {
 	let tmp = tempfile::tempdir().unwrap();
 	let c = compile("win16-x86");
 	let mut p = program_manager(&c, tmp.path());
@@ -321,8 +321,20 @@ fn installing_twice_replaces_the_item_and_the_second_install_made_no_group() {
 	again.groups = items;
 	assert_eq!(app::run(&mut again, ""), 0);
 	assert_eq!(again.groups.len(), 2);
-	// The group was there, so the second receipt has no `P`; its install made none.
-	assert!(!receipt(tmp.path()).contains("\r\nP "));
+	// The second run found the group there, but the first made it: the receipt carries the first's
+	// `P`, once, so the uninstall still deletes the group.
+	let lir = receipt(tmp.path());
+	assert_eq!(lir.matches("\r\nP ").count(), 1, "{lir}");
+	let mut gone = program_manager(&c, tmp.path());
+	gone.group_names = again.group_names.clone();
+	gone.groups = again.groups.clone();
+	assert_eq!(app::run(&mut gone, "/U"), 0);
+	assert!(gone.group_names.is_empty(), "{:?}", gone.group_names);
+	assert!(
+		gone.progman_log
+			.iter()
+			.any(|c| c.starts_with("[DeleteGroup"))
+	);
 }
 
 #[test]

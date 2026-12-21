@@ -44,7 +44,11 @@
 //! `D` is a directory the install created (`.` is the install directory itself), `F` a file with
 //! its size and CRC-32 in hexadecimal, `I` an INI file the install wrote and `B` a launcher batch
 //! file. Uninstall removes `F`, `I` and `B` files, copies each `O` backup back over its original,
-//! then removes the `D` directories that are empty, in reverse order, and last the receipt.
+//! then removes the `D` directories that are empty, deepest first, and last the receipt.
+//!
+//! An install over an earlier install of the same product carries every record of the earlier
+//! receipt that it does not write again into its own (D247), so the receipt always lists everything
+//! any install of the product put there.
 
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -81,7 +85,8 @@ pub struct Progress {
 	pub free_at_start: u64,
 }
 
-fn join(dir: &str, rel: &str) -> String {
+/// `rel` below `dir`, or `rel` itself when it is a full path.
+pub(crate) fn join(dir: &str, rel: &str) -> String {
 	if rel == "." || rel.is_empty() {
 		dir.to_string()
 	} else if rel.contains(':') || rel.starts_with("\\\\") {
@@ -135,6 +140,23 @@ fn runs(project: &Project, selected: &[String], i: usize) -> bool {
 		}
 		_ => true,
 	}
+}
+
+/// The product's main program, below the install directory: the target of the first shortcut a set of
+/// components makes that starts an `.exe`. It is the icon Add/Remove Programs shows and what the
+/// finish page's "Launch" item starts (`shell-extras`).
+#[cfg(feature = "shell-extras")]
+pub fn main_program<'p>(project: &'p Project, selected: &[String]) -> Option<&'p str> {
+	project.ops.iter().enumerate().find_map(|(i, op)| match op {
+		Op::Shortcut { target, .. }
+			if runs(project, selected, i)
+				&& target.len() > 4
+				&& target.as_bytes()[target.len() - 4..].eq_ignore_ascii_case(b".exe") =>
+		{
+			Some(target.as_str())
+		}
+		_ => None,
+	})
 }
 
 /// The bytes a set of components needs on disk, with a little room for directory entries.
@@ -802,9 +824,9 @@ fn do_install<P: Platform>(
 	if !progress(p, &pr) {
 		return Err(Error::Cancelled);
 	}
-	// The first program a Start menu item starts is the product's icon in Add/Remove Programs.
+	// The product's main program is its icon in Add/Remove Programs.
 	#[cfg(feature = "shell-extras")]
-	let mut main_exe: Option<&str> = None;
+	let main_exe = main_program(project, selected);
 	let mut done_bytes = 0u64;
 	for f in files {
 		let to = target_path(p, dir, &f.dest)?;
@@ -875,13 +897,6 @@ fn do_install<P: Platform>(
 				target,
 				batch,
 			} => {
-				#[cfg(feature = "shell-extras")]
-				if main_exe.is_none()
-					&& target.len() > 4
-					&& target.as_bytes()[target.len() - 4..].eq_ignore_ascii_case(b".exe")
-				{
-					main_exe = Some(target);
-				}
 				if shell_shortcut(p, project, dir, name, target, j, made)? {
 					continue;
 				}
@@ -1035,25 +1050,88 @@ fn do_install<P: Platform>(
 		}
 		made.keys.push(key);
 	}
-	let mut lir = String::from("LIR 1\r\n");
-	lir.push_str(&format!(
-		"product={}\r\nversion={}\r\ntarget={}\r\ndir={}\r\n",
-		project.id, project.version, project.target, dir
-	));
-	let ids: Vec<&str> = project
+	let mut ids: Vec<&str> = project
 		.components
 		.iter()
 		.filter(|c| c.required || selected.contains(&c.id))
 		.map(|c| c.id.as_str())
 		.collect();
-	lir.push_str(&format!("components={}\r\n", ids.join(",")));
-	let own: Vec<&String> = j.dirs.iter().collect();
-	for d in own {
+	let mut dirs: Vec<String> = Vec::new();
+	for d in &j.dirs {
 		let rel = d
 			.strip_prefix(dir)
 			.map(|r| r.trim_start_matches('\\'))
 			.unwrap_or(d);
-		lir.push_str(&format!("D {}\r\n", if rel.is_empty() { "." } else { rel }));
+		dirs.push(if rel.is_empty() { "." } else { rel }.to_string());
+	}
+	// An install over an earlier one of the same product replaces its receipt, so the earlier records
+	// are carried into this one: what that install put there and this one did not make again (a
+	// folder that was already there, a component not chosen this time, a file type) is still this
+	// product's, and the uninstall removes it.
+	if before.product == project.id {
+		carry(&before.dirs, &mut dirs);
+		for c in &before.components {
+			if !ids.contains(&c.as_str()) {
+				ids.push(c);
+			}
+		}
+		for f in &before.files {
+			if !made.files.iter().any(|m| m.0.eq_ignore_ascii_case(&f.0)) {
+				made.files.push(f.clone());
+			}
+		}
+		for o in &before.overwritten {
+			if !made
+				.overwritten
+				.iter()
+				.any(|m| m.0.eq_ignore_ascii_case(&o.0))
+			{
+				made.overwritten.push(o.clone());
+			}
+		}
+		for x in &before.others {
+			if !made
+				.inis
+				.iter()
+				.chain(&made.batches)
+				.any(|m| m.eq_ignore_ascii_case(x))
+			{
+				// The receipt read them into one list; a launcher is the batch file.
+				let batch =
+					x.len() > 4 && x.as_bytes()[x.len() - 4..].eq_ignore_ascii_case(b".BAT");
+				if batch {
+					&mut made.batches
+				} else {
+					&mut made.inis
+				}
+				.push(x.clone());
+			}
+		}
+		carry(&before.extras, &mut made.extras);
+		carry(&before.shortcuts, &mut made.shortcuts);
+		carry(&before.keys, &mut made.keys);
+		carry(&before.groups, &mut made.groups);
+		carry(&before.made_groups, &mut made.made_groups);
+		for t in &before.file_types {
+			if !made.file_types.iter().any(|m| m.ext == t.ext) {
+				made.file_types.push(t.clone());
+			}
+		}
+		#[cfg(feature = "shell-extras")]
+		for u in &before.pre {
+			if !made.pre.iter().any(|m| m.run.eq_ignore_ascii_case(&u.run)) {
+				made.pre.push(u.clone());
+			}
+		}
+	}
+	let mut lir = String::from("LIR 1\r\n");
+	lir.push_str(&format!(
+		"product={}\r\nversion={}\r\ntarget={}\r\ndir={}\r\n",
+		project.id, project.version, project.target, dir
+	));
+	lir.push_str(&format!("components={}\r\n", ids.join(",")));
+	for d in &dirs {
+		lir.push_str(&format!("D {d}\r\n"));
 	}
 	for (dest, size, crc) in &made.files {
 		lir.push_str(&format!("F {dest} {size} {crc:08X}\r\n"));
@@ -1100,6 +1178,16 @@ fn do_install<P: Platform>(
 	j.files.push(receipt.clone());
 	write_text(p, &receipt, &lir)?;
 	Ok(())
+}
+
+/// Adds each name of an earlier receipt's list that `to` does not hold, ignoring case as Windows and
+/// DOS do.
+fn carry(from: &[String], to: &mut Vec<String>) {
+	for f in from {
+		if !to.iter().any(|t| t.eq_ignore_ascii_case(f)) {
+			to.push(f.clone());
+		}
+	}
 }
 
 /// A parsed `INSTALL.LIR`.
@@ -1368,17 +1456,21 @@ pub fn uninstall<P: Platform>(
 		}
 	}
 	p.remove_file(&join(&dir, RECEIPT))?;
-	// The directories the install made, innermost first; the install directory is listed as `.`.
-	#[cfg(feature = "shell-extras")]
-	for d in r.dirs.iter().rev() {
-		let folder = join(&dir, d);
-		if p.remove_dir(&folder).is_err() {
-			defer_folder(p, &folder, &mut pending);
+	// The directories the installs made, innermost first; the install directory is listed as `.`. A
+	// receipt carried over from an earlier install lists folders in the order they were made by more
+	// than one run, so the deepest path goes first rather than the last listed.
+	let folders: Vec<String> = r.dirs.iter().map(|d| join(&dir, d)).collect();
+	let depth = |f: &String| f.bytes().filter(|b| *b == b'\\').count();
+	let deepest = folders.iter().map(depth).max().unwrap_or(0);
+	for level in (0..=deepest).rev() {
+		for folder in folders.iter().rev().filter(|f| depth(f) == level) {
+			#[cfg(feature = "shell-extras")]
+			if p.remove_dir(folder).is_err() {
+				defer_folder(p, folder, &mut pending);
+			}
+			#[cfg(not(feature = "shell-extras"))]
+			let _ = p.remove_dir(folder);
 		}
-	}
-	#[cfg(not(feature = "shell-extras"))]
-	for d in r.dirs.iter().rev() {
-		let _ = p.remove_dir(&join(&dir, d));
 	}
 	// The install folder may have been there before the install, so the receipt does not list it.
 	// Removing a folder fails while it holds anything, so the person's own files are never touched.

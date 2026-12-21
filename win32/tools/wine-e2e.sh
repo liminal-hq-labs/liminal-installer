@@ -13,6 +13,8 @@
 # One run installs a copy of Planboard with a readme and links, and checks the window's caption, Add/Remove Programs' typed values and the two new Start menu shortcuts.
 # The last run installs examples/startup-helper (a Startup shortcut, a shortcut's command line, a program run before the uninstall), holds one of its
 # files open from another process, uninstalls, and checks that the program ran first and the locked file is left for the next restart.
+# Two runs install over an earlier install (an upgrade, and the same version again) and check that the uninstall then leaves nothing; one ticks the finish
+# page's "Launch" item and checks that the product's program started.
 # Needs wine, xvfb-run and python3; exits 0 with a note when they are missing. WINEPREFIX defaults to a scratch directory.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -480,7 +482,81 @@ PY
 	echo "wine-e2e: composite: /MODERN runs the modern program without WebView2"
 }
 
-# LI_WINE_ONLY=helper runs only that part (lt-fizz, planboard, screensaver, helper, side-image, identity, look or composite); the default runs all of them.
+# An install over an earlier one carries the earlier receipt's records into its own. `upgrade`: 1.0.0 with the bonus levels and the .FZS type, then 1.1.0 with
+# its defaults. `reinstall`: 1.0.0 twice with the same choices, so the second run finds every folder already there. Either way the uninstall that follows
+# must leave nothing of the product: no file, no folder, no Start menu folder, no .fzs type and no Add/Remove Programs entry. The uninstaller's own copy in
+# the temporary folder is left for the next restart (PendingFileRenameOperations, as Wine reports Windows NT; Windows 9x gets WININIT.INI), which Wine
+# carries out when its next session starts.
+run_over() {
+	local kind="$1" project=lt-fizz id=hq.liminal.lt-fizz name="Lieutenant Fizz — Episode One" prog=hq.liminal.lt-fizz.fzs
+	local second=1.0.0 out="$WORK/over-$kind"
+	[ "$kind" = upgrade ] && second=1.1.0
+	"$LIMINST" build -C "$ROOT/examples/$project" -t windows-x86 --version 1.0.0 -o "$out-1" --win32-runtime "$HERE/dist/SETUP.EXE" > /dev/null
+	"$LIMINST" build -C "$ROOT/examples/$project" -t windows-x86 --version "$second" -o "$out-2" --win32-runtime "$HERE/dist/SETUP.EXE" > /dev/null
+	printf 'licence choose licence.accepted yes\ncomponents toggle bonus\ncomponents toggle savegames\n' > "$out-1.play"
+	if [ "$kind" = upgrade ]; then printf 'licence choose licence.accepted yes\n' > "$out-2.play"; else cp "$out-1.play" "$out-2.play"; fi
+	win "$out-1/win32" SETUP.EXE /PLAY "$out-1.play" /DUMP "$out-1.dump" || fail "$kind: the first SETUP.EXE did not finish ok"
+	local dir="$WINEPREFIX/drive_c/Program Files (x86)/$name" wdir="C:\\Program Files (x86)\\$name"
+	[ -d "$dir" ] || { dir="$WINEPREFIX/drive_c/Program Files/$name"; wdir="C:\\Program Files\\$name"; }
+	[ -f "$dir/BONUS/BONUS1.LVL" ] || fail "$kind: the first install has no bonus level"
+	[ "$(cls .fzs)" = "$prog" ] || fail "$kind: the first install did not register .fzs"
+	cp "$dir/INSTALL.LIR" "$out-first.lir"
+	win "$out-2/win32" SETUP.EXE /PLAY "$out-2.play" /DUMP "$out-2.dump" || fail "$kind: the second SETUP.EXE did not finish ok"
+	local lir
+	lir="$(tr -d '\r' < "$dir/INSTALL.LIR")"
+	grep -q "^version=$second$" <<< "$lir" || fail "$kind: the receipt is not version $second"
+	grep -q '^F BONUS\\BONUS1.LVL ' <<< "$lir" && grep -q "^A fzs|$prog|" <<< "$lir" && grep -q '^D BONUS$' <<< "$lir" && grep -q '^D \.$' <<< "$lir" \
+		&& grep -q "^D .*Programs.$name$" <<< "$lir" || { echo "$lir"; fail "$kind: the receipt lost what the first install made"; }
+	[ "$(grep -c '^F FIZZ.EXE ' <<< "$lir")" = 1 ] || fail "$kind: the receipt lists FIZZ.EXE more than once"
+	echo "wine-e2e: $kind: the $second receipt keeps the first install's bonus level, .fzs type and folders, each once"
+	if [ -n "$SHOTS" ]; then
+		cp "$out-first.lir" "$SHOTS/$kind-first-INSTALL.LIR"
+		cp "$dir/INSTALL.LIR" "$SHOTS/$kind-second-INSTALL.LIR"
+	fi
+	printf '' > "$WORK/empty.play"
+	win "$WORK" "$wdir\\UNINST.EXE" /U "$wdir" /PLAY "$WORK/empty.play" /DUMP "$out.undump" || true
+	[ ! -d "$dir" ] || fail "$kind: the uninstall left $(cd "$dir" && find . | tr '\n' ' ')"
+	[ -z "$(find "$WINEPREFIX/drive_c/users" -path "*Programs/$name*")" ] || fail "$kind: the uninstall left the Start menu folder: $(find "$WINEPREFIX/drive_c/users" -path "*Programs/$name*")"
+	[ -z "$(cls .fzs)" ] && [ -z "$(cls "$prog")" ] || fail "$kind: the uninstall left the .fzs type ('$(cls .fzs)', '$(cls "$prog")')"
+	[ -z "$(reg "$id" /v DisplayName)" ] || fail "$kind: the registry entry is still there"
+	echo "wine-e2e: $kind: the uninstall removed the bonus level, every folder, the Start menu folder, .fzs and the entry"
+	# Wine carries out PendingFileRenameOperations when its next session starts, as Windows does at a restart, and the checks above started one.
+	[ -z "$(find "$WINEPREFIX/drive_c" -iname 'LISETUP*.EXE')" ] || fail "$kind: the uninstaller's temporary copy is still there: $(find "$WINEPREFIX/drive_c" -iname 'LISETUP*.EXE')"
+	echo "wine-e2e: $kind: the uninstaller's temporary copy was removed at the next start"
+}
+
+# The finish page's "Launch" item: a copy of Lt. Fizz whose FIZZ.EXE is a tiny program that creates C:\li-launched.txt. Left unticked nothing starts; ticked,
+# the program starts once the finish page closes.
+run_launch() {
+	local project=lt-fizz name="Lieutenant Fizz — Episode One"
+	local copy="$WORK/$project-launch" out="$WORK/$project-launch-out" marker="$WINEPREFIX/drive_c/li-launched.txt"
+	rm -rf "$copy"
+	cp -r "$ROOT/examples/$project" "$copy"
+	python3 -I "$HERE/tools/exit-code-exe.py" 0 "$copy/installer/dist/windows-x86/FIZZ.EXE" 'C:\li-launched.txt'
+	"$LIMINST" build -C "$copy" -t windows-x86 --version 1.0.0 -o "$out" --win32-runtime "$HERE/dist/SETUP.EXE" > /dev/null
+	local tick
+	for tick in no yes; do
+		printf 'licence choose licence.accepted yes\n' > "$WORK/launch.play"
+		[ "$tick" = no ] || printf 'done toggle launch\n' >> "$WORK/launch.play"
+		rm -f "$marker"
+		win "$out/win32" SETUP.EXE /PLAY "$WORK/launch.play" /DUMP "$WORK/launch-$tick.dump" || fail "launch: SETUP.EXE did not finish ok"
+		if [ "$tick" = yes ]; then
+			[ -f "$marker" ] || fail "launch: ticked, the product's program did not start"
+			echo "wine-e2e: launch: ticked, FIZZ.EXE started after the finish page"
+		else
+			[ ! -f "$marker" ] || fail "launch: unticked, the product's program started"
+			echo "wine-e2e: launch: unticked, nothing started"
+		fi
+		local dir="$WINEPREFIX/drive_c/Program Files (x86)/$name" wdir="C:\\Program Files (x86)\\$name"
+		[ -d "$dir" ] || { dir="$WINEPREFIX/drive_c/Program Files/$name"; wdir="C:\\Program Files\\$name"; }
+		printf '' > "$WORK/empty.play"
+		win "$WORK" "$wdir\\UNINST.EXE" /U "$wdir" /PLAY "$WORK/empty.play" /DUMP "$WORK/launch.undump" || true
+		[ ! -d "$dir" ] || fail "launch: the uninstall left the install folder"
+	done
+	rm -f "$marker"
+}
+
+# LI_WINE_ONLY=helper runs only that part (lt-fizz, planboard, screensaver, helper, side-image, identity, look, composite, over or launch); the default runs all of them.
 want() { [ -z "${LI_WINE_ONLY:-}" ] || [ "$LI_WINE_ONLY" = "$1" ]; }
 want lt-fizz && run_project lt-fizz hq.liminal.lt-fizz "Lieutenant Fizz — Episode One" "FIZZ.EXE INSTALL.LIR LEVELS/EP1.LVL LEVELS/EP1.PAL UNINST.DAT UNINST.EXE"
 want planboard && run_project planboard hq.liminal.planboard "Planboard" "INSTALL.LIR UNINST.DAT UNINST.EXE bin/pbcli.exe docs/GETTING-STARTED.md docs/SHORTCUTS.md planboard.exe" planboard hq.liminal.planboard.planboard
@@ -491,4 +567,7 @@ want identity && run_identity
 want look && run_look auto system 15
 want look && run_look modern theme 7
 want composite && run_composite
+want over && run_over upgrade
+want over && run_over reinstall
+want launch && run_launch
 echo "wine-e2e: ok"
