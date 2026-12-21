@@ -747,7 +747,7 @@ mod tests {
 		.unwrap();
 		assert_eq!(page.title, "Software Licence Agreement");
 		assert_eq!(page.kind, "page");
-		assert_eq!((page.number, page.total), (2, 7));
+		assert_eq!((page.number, page.total), (2, 6));
 		let radio = page.widgets.iter().find(|w| w.kind == "radio").unwrap();
 		assert_eq!(radio.text, "Licence acceptance");
 		assert!(radio.items.iter().all(|i| !i.on));

@@ -602,4 +602,53 @@ fn the_step_caption_counts_up_and_the_last_page_is_the_last_step() {
 	assert_eq!(done.1, total, "{numbered:?}");
 	let welcome = numbered.iter().find(|(s, _, _)| s == "welcome").unwrap();
 	assert_eq!(welcome.1, 1);
+	// The count follows the pages the person sees: no number is skipped on the way to the last page.
+	let mut seen: Vec<usize> = numbered.iter().map(|(_, n, _)| *n).collect();
+	seen.dedup();
+	let expected: Vec<usize> = (1..=seen.len()).collect();
+	assert_eq!(seen, expected, "{numbered:?}");
+	assert_eq!(total, seen.len(), "{numbered:?}");
+}
+
+/// The components page of the last run on `p`, as the window described it.
+fn components_page(p: &HostPlatform) -> String {
+	let pages = p.gui.as_ref().unwrap().described.clone();
+	pages
+		.into_iter()
+		.find(|d| d.contains("Bonus levels"))
+		.expect("a components page")
+}
+
+#[test]
+fn an_upgrade_starts_with_the_components_the_earlier_install_recorded() {
+	let tmp = tempfile::tempdir().unwrap();
+	let old = compile_version("1.0.0");
+	let mut p = win(&old, tmp.path(), ScriptGui::new());
+	// A fresh install offers the defaults: the optional parts are off.
+	install_over(&mut p, &old, &["bonus"]);
+	let first = components_page(&p);
+	assert!(!first.contains("[x] Bonus levels"), "{first}");
+	// 1.1.0 over it, touching nothing: the part the person chose is on, the one they never chose is off.
+	install_over(&mut p, &compile_version("1.1.0"), &[]);
+	let second = components_page(&p);
+	assert!(second.contains("[x] Bonus levels"), "{second}");
+	assert!(!second.contains("[x] Open saved games"), "{second}");
+}
+
+#[test]
+fn another_products_receipt_does_not_choose_the_components() {
+	let tmp = tempfile::tempdir().unwrap();
+	let old = compile_version("1.0.0");
+	let mut p = win(&old, tmp.path(), ScriptGui::new());
+	install_over(&mut p, &old, &["bonus"]);
+	let dir = "C:\\Program Files\\Lieutenant Fizz — Episode One\\INSTALL.LIR";
+	let path = p.host(dir);
+	let lir = std::fs::read_to_string(&path).unwrap();
+	std::fs::write(
+		&path,
+		lir.replace("product=hq.liminal.lt-fizz", "product=other.thing"),
+	)
+	.unwrap();
+	install_over(&mut p, &compile_version("1.1.0"), &[]);
+	assert!(!components_page(&p).contains("[x] Bonus levels"));
 }

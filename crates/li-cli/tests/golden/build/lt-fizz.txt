@@ -38,19 +38,19 @@ dc5bb8fd81a2edb07d89a32a7ccb759bada5d7efa85e2594401000d5363483fe     140000  dos
 09215734ca72517c3837fda250a598b29be5d88c1cc85d613f21cdf295cebeea    1474560  lt-fizz-1.2.3-dos-x86-1440.img
 3de13df090aac67a9244592bcdade2ef667e2cbc18e6a6a84c159155ca92e527     144323  lt-fizz-1.2.3-dos-x86.zip
 == build win16-x86:win16 (exit 0)
-files: <tmp>/out/win16 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 239 bytes installed from a 3012-byte pack)
+files: <tmp>/out/win16 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 239 bytes installed from a 3010-byte pack)
 warning: win16-runtime-not-stamped: the Windows 3.1 runtime was carried as it is, with its own icons (not an NE file: no MZ signature)
 warning: flow `launch` is not used by the Windows 3.1 runtime, which runs `install` and `uninstall`
 warning: flow `modify` is not used by the Windows 3.1 runtime, which runs `install` and `uninstall`
 warning: flow `update` is not used by the Windows 3.1 runtime, which runs `install` and `uninstall`
 floppy-1440: <tmp>/out/lt-fizz-1.2.3-win16-x86-1440.img
 -- files
-f9d2cc7f5f9a045ea308136b0fc3613ccfdd957b1a73cb0e20576ed4ae6d16c1    1474560  lt-fizz-1.2.3-win16-x86-1440.img
+73373921569390ea53d5911cd68115968765ed6f4d1f8deeacdc08609143da91    1474560  lt-fizz-1.2.3-win16-x86-1440.img
 d64375169a40c59a2899e09a6cb8981976e2d5521b2bd6486fecfdadb3cad46d        256  win16/README.TXT
 dc5bb8fd81a2edb07d89a32a7ccb759bada5d7efa85e2594401000d5363483fe     140000  win16/SETUP.EXE
-371712bf95fe084ff8b998a7c584b1557f9d8cd055c72284ada5155261b14952       3012  win16/SETUP.LPK
+1365f7b648f43e009f6bc80d489a415d743bc12a82958277058e0ef3ae2ba97e       3010  win16/SETUP.LPK
 == build windows-x86:win32-classic (exit 0)
-files: <tmp>/out/win32 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 177 bytes installed from a 2641-byte pack)
+files: <tmp>/out/win32 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 177 bytes installed from a 2645-byte pack)
 warning: win32-runtime-not-stamped: the Win32 runtime was carried as it is, with no icon or Version tab (not a PE file: no MZ signature)
 warning: flow install, step sound-card: `builtin:detect-sound` probes DOS sound hardware and is skipped on Windows
 warning: flow `launch` is not used by the Windows runtime, which runs `install` and `uninstall`
@@ -59,11 +59,11 @@ warning: flow `update` is not used by the Windows runtime, which runs `install` 
 floppy-1440: <tmp>/out/lt-fizz-1.2.3-windows-x86-1440.img
 zip: <tmp>/out/lt-fizz-1.2.3-windows-x86.zip
 -- files
-b73d1dfe933d4db4fee38ab14e36e50c73da925edca66d71c6f712cc78b7f689    1474560  lt-fizz-1.2.3-windows-x86-1440.img
-ba433d034db52611814188e756feab444d73ec042a926936671a5bc8b28d4ac1     143199  lt-fizz-1.2.3-windows-x86.zip
+e308e4f1db1dcab16f235074c8c9613e43ad5a521b8c56574d2bba88a2c4006a    1474560  lt-fizz-1.2.3-windows-x86-1440.img
+308561f3ddde3b36c3ecbb4bdd0ec94ee4696f5af2eab13b9a7eb349400283e8     143203  lt-fizz-1.2.3-windows-x86.zip
 0c8472425f7c8f6dc3836719bce5b90993c0cdc8180ba55c6584a16832175f06        252  win32/README.TXT
 dc5bb8fd81a2edb07d89a32a7ccb759bada5d7efa85e2594401000d5363483fe     140000  win32/SETUP.EXE
-08b4cbbe5cc0f63eedb33f32f5f451e471ec1bffea91d9fdaa324c20af2fdbb6       2641  win32/SETUP.LPK
+b722249d90db985826c95076122750f32b72468f6330ac817e3bd29cd68ecd31       2645  win32/SETUP.LPK
 == build windows-x86_64:win32-classic (exit 0)
 setup-exe: `setup-exe` is not available yet; skipped
 msix: <tmp>/out/AppxManifest.xml (wrote the manifest; package and sign with `makeappx` and `signtool`)
@@ -76,8 +76,8 @@ msix: <tmp>/out/AppxManifest.xml (wrote the manifest; package and sign with `mak
 -- files
 a0bb99f978e1342ba500e74642e2755eac0490b5dc09486e23e1d51d09906756       1272  AppxManifest.xml
 1c54f78d14d8ce322ff3638c2974978ad1ba94763ac767c708b6601023033eab        299  web/liminal-runner.placeholder
-cf07ce3f3b772276c540a2b2f36945d4093ccd37e825f4677272ef9a7d33ff71        671  web/manifest.json
-d6db590da6d89d91975b7ad36f6d1f0b0ddc7fa5bb33bfcaef1b14c288ee76de     185360  web/payload.lip
+aece8302fa837b35518723ba9bba6072493f28d4f921d385ab89510a997da0d7        671  web/manifest.json
+562f708398d646beb091d77a190270a18174dca58c8e5a480087b6e21d438b63     185376  web/payload.lip
 4526a21defbc23d9ec458fede94239d557e5158cd5a31ec3aea1f49c0512e747         65  web/project/feed.pub
 256381095feab9f85b9c3fa36391db9841d455db2f6aac87a19555673c9dea17        163  web/project/installer/LICENCE.TXT
 7c92092412f80a83873d595b82fe79f5d71afd3429ea9d250936ce98789881c4       1661  web/project/installer/components.toml
@@ -90,7 +90,7 @@ f3b020371eaa31f542f9f69bfdd2451cbadc043e7de4a1d3b84b630d64bc1fbe        509  web
 4480989f826212cf9cd2543312f3962f5a7d7709e592dcc7ff26d1f9dca019ea       1599  web/project/installer/layouts/components.layout.json
 5a0a73267305283ee4ac58035a18640c0eae72ed7d69b0461e25b6bc8fc53be3       2194  web/project/installer/layouts/confirm-uninstall.layout.json
 21d4de4891b13a9fc0ba037420b3023cd2a54d3b1ed44714d69356ccc5b1268d       3089  web/project/installer/layouts/copying.layout.json
-6b2f27a38c905b6314f27ea74682342920feca669f92058dcebeff50d5e9a655       1022  web/project/installer/layouts/done-uninstall.layout.json
+c0f0af205dace91d073a1594d5f20f3f87576a85164f037f866abfdae704d94c       1030  web/project/installer/layouts/done-uninstall.layout.json
 1dd8da39496ed4db58db1046a6891a7db72faa68c07427a0c78f0e7418e0ce70       1201  web/project/installer/layouts/done.layout.json
 f7d7338c2e306d00f8d759a6b92ca06765b5d7b7a6c3944a724eaf1eedb5e9e4       1834  web/project/installer/layouts/folder.layout.json
 c7aba6855a801978f44739a05c0fd99619798a804203f04d330acb7dd06dfc86       1613  web/project/installer/layouts/intro.layout.json
@@ -131,7 +131,7 @@ c97fd94f772517bb8f09e32566716362abb3ce4870130cf5c9af76d545c6d955       4965  web
 2858683dd465d1cfb82359fb7aa02e82dbec2c3d201b922fe8d4e35efd0aa61a         13  web/project/installer/themes/fizz-win95/assets/theme.mod
 e67cd3eded326c0ff02a25a44169fe7b845bb1705ae447fe884138f27d9e9020       3140  web/project/installer/themes/fizz-win95/layouts/components.layout.json
 fc600ac53d73b9b1ce8e1603ea46a246e9f7dbd85aabe8ab85ff9d7d05117207       3846  web/project/installer/themes/fizz-win95/layouts/copying.layout.json
-8e7d44888c65d23f925a5eb573d6647a4d1fc50956e42411c4e6c95b1264effb       2450  web/project/installer/themes/fizz-win95/layouts/done-uninstall.layout.json
+80cb34b7e1925ba7353fdb414fe1b22965b9ec4183e88102d5a2ebe451491b73       2458  web/project/installer/themes/fizz-win95/layouts/done-uninstall.layout.json
 72d918f3cc5fd0ab54f7b018667f8049ba6e437ce14ca48fb876456c4266ebf6       2629  web/project/installer/themes/fizz-win95/layouts/done.layout.json
 f14986bafd8599b139ebceaa0b63e1f5f9978a48d44a1da692b70cd1636e813e       3515  web/project/installer/themes/fizz-win95/layouts/folder.layout.json
 671697578adc403ce68b8178aaffac470acdd952b089de4c330fa42463449094       3291  web/project/installer/themes/fizz-win95/layouts/licence.layout.json

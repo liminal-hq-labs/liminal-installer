@@ -45,6 +45,23 @@ pub fn parts_for(look: &str, accent: &str) -> u32 {
 	}
 }
 
+/// The parts in `parts` by name, for the `/DUMP` file: "none" for no part.
+pub fn part_names(parts: u32) -> alloc::string::String {
+	let mut names = alloc::string::String::new();
+	for (bit, name) in [(DPI, "dpi"), (FONT, "font"), (DWM, "dwm"), (ACCENT, "accent")] {
+		if parts & bit != 0 {
+			if !names.is_empty() {
+				names.push(' ');
+			}
+			names.push_str(name);
+		}
+	}
+	if names.is_empty() {
+		names.push_str("none");
+	}
+	names
+}
+
 /// The running Windows' major version from `RtlGetVersion`, which does not lie about the version the way
 /// `GetVersion` does for a program the system thinks is old. `None` before Windows Vista, where the
 /// function is never looked for (Windows 95 to Me have no `ntdll`).

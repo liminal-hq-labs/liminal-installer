@@ -2,6 +2,14 @@
 
 What is done and what is next, newest first. Decisions are in [decisions.md](decisions.md); behaviour is in `SPEC.md`.
 
+## 2026-12-21: Win32 keyboard use and small page fixes (WP-WME-2)
+
+**Done.** Six findings from the Windows Me pass. The licence page's radio buttons can be reached and chosen from the keyboard (Tab lands on the group, the arrow keys move and tick), the page's Tab order is the page's controls then Back, Next and Cancel, and Enter presses Next, Install or Finish after a click on a box or a radio button (D250). "Step n of m" counts only the pages the person sees (6 on Windows for Lt. Fizz, no jump from 4 to 6). The uninstall's finish page says "Uninstall Complete". `/DUMP`'s `look:` line reports the parts used, with their names, and what was asked. An upgrade starts with the components the last install recorded (D251; owner decision 13, default: remember). The win32 `SETUP.EXE` grew from 157,696 to 160,768 bytes. Checked on Windows Me and Windows 11 with the keyboard, and under Wine.
+
+**Evidence.** `~/Documents/Liminal HQ/Liminal Installer/runtime-options/windows-me/fixes/WP-WME-2/` (README, screenshots, keystroke logs, `/DUMP` files).
+
+**Next.** Windows 95 and 98 keyboard checks; the Browse folder picker and the installing page from the Me pass's list of what was not verified.
+
 ## 2026-12-21: Win32 uninstall leftovers and the finish page's launch (WP-WME-1)
 
 **Done.** Three bugs from the Windows Me pass. An install over an earlier install of the same product now carries the earlier receipt's records into its own (D247), so the uninstall after an upgrade that drops an optional component, or after a second run of the same version, removes every file, folder, Start menu folder and file type; folders go deepest first. The shared code means DOS and Windows 3.1 merge too (a Windows 3.1 reinstall keeps the group the first install made). The finish page's "Launch <product>" item starts the main program in the Win32 runtime (D248). The uninstaller's temporary copy is removed at the next restart on Windows 95, 98 and Me as well, through `WININIT.INI` (D249). `wine-e2e.sh` gained an upgrade, a reinstall and a launch run; `exit-code-exe.py` can create a marker file.
