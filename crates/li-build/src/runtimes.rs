@@ -326,6 +326,51 @@ pub fn find_winui_shell(hints: &RuntimeHints) -> Result<ShellFound, BuildError> 
 	)))
 }
 
+/// The environment variable that names the canvas runner. Set but empty, it means there is none, and a
+/// checkout's build is not looked for.
+pub const CANVAS_RUNNER_ENV: &str = "LIMINST_CANVAS_RUNNER";
+/// The canvas runner's file name on Windows.
+pub const CANVAS_RUNNER_EXE: &str = "liminal-canvas.exe";
+/// Where a checkout's release build of the Windows runner is, from the repository's root.
+const CANVAS_CHECKOUT: &str = "canvas/target/x86_64-pc-windows-msvc/release";
+
+/// Finds the Windows canvas runner, in the order of [`find`]: the path named (`--canvas-runner`, or a
+/// Preferences entry), `LIMINST_CANVAS_RUNNER`, then this repository's own build of it. Nothing here
+/// builds it: it needs the MSVC cross-build and Lintel.
+pub fn find_canvas_runner(hints: &RuntimeHints) -> Result<RuntimeFound, BuildError> {
+	canvas_runner_from(hints, std::env::var_os(CANVAS_RUNNER_ENV))
+}
+
+fn canvas_runner_from(
+	hints: &RuntimeHints,
+	env: Option<std::ffi::OsString>,
+) -> Result<RuntimeFound, BuildError> {
+	let label = "canvas";
+	let missing = || {
+		BuildError::RuntimeMissing(format!(
+			"no canvas runner: pass --canvas-runner PATH to {CANVAS_RUNNER_EXE}, set {CANVAS_RUNNER_ENV}, or build one in {CANVAS_CHECKOUT}"
+		))
+	};
+	if let Some(p) = hints.named.clone() {
+		return found(p, RuntimeSource::Named, label, true);
+	}
+	match env {
+		Some(p) if p.is_empty() => return Err(missing()),
+		Some(p) => return found(PathBuf::from(p), RuntimeSource::Environment, label, true),
+		None => {}
+	}
+	hints
+		.search_from
+		.iter()
+		.flat_map(|start| start.ancestors())
+		.map(|d| d.join(CANVAS_CHECKOUT).join(CANVAS_RUNNER_EXE))
+		.find(|p| p.is_file())
+		.map_or_else(
+			|| Err(missing()),
+			|p| found(p, RuntimeSource::Checkout, label, false),
+		)
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -489,5 +534,42 @@ mod tests {
 		stage_shell(&tmp.path().join("winui/out/shell"));
 		let found = find_winui_shell(&hints(&tmp.path().join("a/b"))).unwrap();
 		assert_eq!(found.source, RuntimeSource::Checkout);
+	}
+
+	#[test]
+	fn the_canvas_runner_is_named_then_the_environments_then_the_checkouts() {
+		let tmp = tempfile::tempdir().unwrap();
+		let dir = tmp.path().join(CANVAS_CHECKOUT);
+		std::fs::create_dir_all(&dir).unwrap();
+		std::fs::write(dir.join(CANVAS_RUNNER_EXE), b"MZ-checkout").unwrap();
+		let other = tmp.path().join("other.exe");
+		std::fs::write(&other, b"MZ-other").unwrap();
+		let mut h = hints(&tmp.path().join("deeper/still"));
+		let f = canvas_runner_from(&h, None).unwrap();
+		assert_eq!(f.source, RuntimeSource::Checkout);
+		assert_eq!(f.bytes, b"MZ-checkout");
+		let f = canvas_runner_from(&h, Some(other.clone().into())).unwrap();
+		assert_eq!(f.source, RuntimeSource::Environment);
+		// Set but empty: there is none, whatever the checkout holds.
+		let e = canvas_runner_from(&h, Some("".into())).unwrap_err();
+		assert!(matches!(e, BuildError::RuntimeMissing(_)), "{e}");
+		h.named = Some(other);
+		let f = canvas_runner_from(&h, Some("".into())).unwrap();
+		assert_eq!(f.source, RuntimeSource::Named);
+		h.named = Some(tmp.path().join("nope.exe"));
+		let e = canvas_runner_from(&h, None).unwrap_err().to_string();
+		assert!(e.starts_with("cannot read the canvas runtime"), "{e}");
+	}
+
+	#[test]
+	fn a_missing_canvas_runner_names_the_ways_to_supply_one() {
+		let tmp = tempfile::tempdir().unwrap();
+		let e = canvas_runner_from(&hints(tmp.path()), None)
+			.unwrap_err()
+			.to_string();
+		assert!(
+			e.contains("--canvas-runner") && e.contains(CANVAS_RUNNER_ENV),
+			"{e}"
+		);
 	}
 }

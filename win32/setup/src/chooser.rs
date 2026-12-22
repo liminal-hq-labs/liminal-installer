@@ -3,10 +3,11 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! A Windows `web` or `winui3` target's `setup.exe` is this program with up to two packs appended and a
+//! A Windows `web`, `winui3` or `canvas` target's `setup.exe` is this program with up to two packs appended and a
 //! `LISETUP2` trailer (`li_retro::chooser`, D232). Before anything else the program looks for that
 //! trailer in its own file. With none it is the plain classic `SETUP.EXE` and nothing here changes what it
-//! does. With one it decides, from the Windows version, the architecture, WebView2 and the switches
+//! does. With one it decides, from the Windows version, the architecture, WebView2, high contrast (which
+//! the canvas runner does not draw) and the switches
 //! `/CLASSIC` and `/MODERN`, whether to unpack the modern program into a temporary folder, start it
 //! with the same arguments, wait and return its exit code, or to run the classic flow from the pack
 //! it already carries. A modern program that ends with exit code 4 (its window could not start) falls
@@ -199,7 +200,30 @@ fn machine() -> Machine {
 		build,
 		x64,
 		webview2: webview2_present(),
+		high_contrast: high_contrast_on(),
 	}
+}
+
+/// Whether Windows' high contrast is on. Windows 95 has the query; where it fails, the answer is no.
+fn high_contrast_on() -> bool {
+	const SPI_GETHIGHCONTRAST: u32 = 0x42;
+	const HCF_HIGHCONTRASTON: u32 = 1;
+	/// `HIGHCONTRASTA` for a 32-bit program.
+	#[repr(C)]
+	struct HighContrast {
+		size: u32,
+		flags: u32,
+		scheme: *mut u8,
+	}
+	let size = core::mem::size_of::<HighContrast>() as u32;
+	let mut info = HighContrast {
+		size,
+		flags: 0,
+		scheme: null_mut(),
+	};
+	// SAFETY: the query fills the structure whose size is passed.
+	let ok = unsafe { SystemParametersInfoA(SPI_GETHIGHCONTRAST, size, (&raw mut info).cast(), 0) };
+	ok != 0 && info.flags & HCF_HIGHCONTRASTON != 0
 }
 
 /// SPEC §15's rule: `pv` of the Evergreen client key, in `HKLM\SOFTWARE\WOW6432Node` and then `HKCU`, is a version

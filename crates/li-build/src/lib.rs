@@ -12,7 +12,7 @@
 //!   adds the partial folder, cancel and the [`BuildReport`].
 //! - [`check`], [`diag`]: the project checks and their findings, with an optional structured
 //!   location ([`DiagnosticAt`]).
-//! - [`dos`], [`web`], [`winui`]: the retro, web and WinUI 3 outputs.
+//! - [`dos`], [`web`], [`winui`], [`canvas`]: the retro, web, WinUI 3 and canvas outputs.
 //! - [`runtimes`]: finding a runtime's `SETUP.EXE`.
 //! - [`runtime`]: the runtime options a target can choose, their facts and the per-Windows matrix.
 //! - [`catalogue`]: the target ids and outputs as data.
@@ -21,6 +21,7 @@
 //! This crate has no UI dependency. With the `ts` feature its wire types derive `ts_rs::TS`.
 
 pub mod build;
+pub mod canvas;
 pub mod canvas_theme;
 pub mod catalogue;
 pub mod check;

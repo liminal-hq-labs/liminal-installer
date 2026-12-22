@@ -30,6 +30,7 @@ fn request<'a>(project: &'a Project, target_id: &str, out: &Path) -> BuildReques
 		web_runner: None,
 		build_web_runner: false,
 		winui_shell: None,
+		canvas_runner: None,
 		win32_runtime: None,
 		win16_runtime: None,
 		allow_runtime_build: false,
@@ -180,10 +181,19 @@ fn the_catalogue_and_the_build_agree_on_every_name() {
 			if !matches!(renderer.as_str(), "canvas" | "tui") || kind.family == "dos" {
 				continue;
 			}
-			// Build against the project's own `linux-x86_64` target, but with this id's names.
+			// Build against the project's own `linux-x86_64` target, but with this id's names, less the
+			// Windows canvas setups, which only a Windows `canvas` target writes and which need its runner
+			// (`li-cli/tests/canvas.rs` builds them).
 			let tmp = tempfile::tempdir().unwrap();
 			let mut req = request(&project, "linux-x86_64", tmp.path());
-			req.outputs = names.clone();
+			req.outputs = names
+				.iter()
+				.filter(|n| {
+					!(li_build::canvas::is_windows_canvas(&target)
+						&& li_build::canvas::is_setup_output(n))
+				})
+				.cloned()
+				.collect();
 			let built = NativeBuilder
 				.build(&req, &NoProgress, &Cancel::new())
 				.unwrap();

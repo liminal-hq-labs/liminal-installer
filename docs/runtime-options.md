@@ -110,6 +110,29 @@ A Windows `web` target's `setup-exe` is the Win32 first stage with the classic f
 
 A `winui3` target's `setup-exe` is built the same way, with the WinUI 3 shell's folder where the runner would be (D245). The first stage needs no WebView2 for it, only Windows 10 1809 and 64-bit. The build needs the folder: `--winui-shell DIR`, `LIMINST_WINUI_SHELL`, Preferences > Runtimes or a checkout's `winui/out/shell`; with none it skips `setup-exe` and says so. The pack holds the folder with its subfolders, deflated (68 MB becomes about 26 MB), `payload.lip`, `NOTICE.txt` and the product's icon; the licence page carries Microsoft's clause (D237). See [winui.md](winui.md#in-a-build).
 
+## One file for a Lintel target
+
+A `windows-x86_64:canvas` target's `setup-exe` is the same composite, with the canvas runner as the modern program:
+
+```text
+SETUP.EXE (stamped stub) | SETUP.LPK (the fallback's, when one is named) | deflated .LPK (RUN.EXE, payload.lip, manifest.json, …) | LISETUP2 trailer (runtime 3)
+```
+
+| In the modern pack | Is |
+|---|---|
+| `liminal-canvas.exe` (`RUN.EXE`) | the runner |
+| `payload.lip` | the payload with the project bundled in it |
+| `manifest.json` | product, target, look, window size, sizes and SHA-256 hashes |
+| `setup.ico` | the product's `icon`, when it names one |
+| `NOTICE.txt` | the licences of what the runner is built from |
+| `theme-light.json`, `theme-dark.json` | the theme's `canvas/light.json` and `canvas/dark.json`, when it has them |
+
+`setup-exe-raw` is the runner with the same files appended under the `LISETUP1` trailer (D151), with no first stage.
+
+**Finding the runner.** `--canvas-runner PATH`, then `LIMINST_CANVAS_RUNNER`, then a checkout's `canvas/target/x86_64-pc-windows-msvc/release/liminal-canvas.exe`; an empty `LIMINST_CANVAS_RUNNER` means there is none. A named file that cannot be read fails the build. With no runner, `setup-exe` and `setup-exe-raw` are skipped with the "not available yet" note, as before. `NOTICE.txt` is read from beside the runner, else from `canvas/NOTICE.txt` of the checkout the runner is in; with neither, the build warns (`canvas-notice-missing`) and carries none. A Linux `canvas` target, and any other `canvas` target, builds as before.
+
+**What the first stage does.** The runner needs Windows 10 1809 and 64-bit and nothing else. With Windows' high contrast on and a `fallback` named, the classic setup runs instead, since the runner does not draw high contrast; `/MODERN` overrides that, and `/CLASSIC` and exit code 4 work as for the web runner.
+
 ## What has been run
 
 One pass per option, with Lieutenant Fizz installed through a real `liminst build` output, same seven pages and the same file names for each (WP-RTO-10; the pictures and the matrix are in `~/Documents/Liminal HQ/Liminal Installer/runtime-options/`, `matrix.md` and `WP-RTO-10/`):
@@ -158,7 +181,7 @@ These are recorded, not hidden. The decisions that raised them are D229 to D246;
 - **Matrix rows.** Windows 11 and the Windows 95 to Me row are verified, the latter by runs on Windows Me and Windows 95 OSR2.5; nothing has run on Windows 98. The other rows are by reading or not verified.
 - **Payload twice.** The composite carries the product's files twice (D240). The first stage unpacks the runtime before the window; WP-RTO-12 measured the web file at about 1.0 s from launch to window on Windows 11 (the earlier 4.3 s did not reproduce), a quarter of a second of it the stage's own unpacking and most of the rest Windows scanning the freshly written runner and the runner's own start. Nothing in the stage is worth changing (`WP-RTO-12/findings-startup.md`).
 - **Classic look and an em dash.** The stock font has no em dash on Windows 11, Me and 95 (on Me and 95 it is the system's own font, which draws the same bar in the Start menu, not ours), so a product name such as "Lieutenant Fizz — Episode One" draws a bar in the banner; ReactOS and the modern look draw it.
-- **Lintel.** Nothing builds the window yet, on Windows or Linux. Its size is an estimate, no matrix row is verified, and the Studio draws a placeholder for its preview. A `titlebar` or `backdrop` left at its default is told apart from a written one only by reading `installer.toml`.
+- **Lintel.** The build carries a canvas runner on Windows, but this repository does not build one yet, on Windows or Linux. Its size is an estimate, no matrix row is verified, and the Studio draws a placeholder for its preview. A `titlebar` or `backdrop` left at its default is told apart from a written one only by reading `installer.toml`.
 
 ## Where the rules live
 

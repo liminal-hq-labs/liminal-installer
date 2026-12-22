@@ -3,7 +3,7 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! A Windows `web` or `winui3` target's `setup.exe` is the Win32 `SETUP.EXE` followed by up to two
+//! A Windows `web`, `winui3` or `canvas` target's `setup.exe` is the Win32 `SETUP.EXE` followed by up to two
 //! packs and a 48-byte trailer (D232):
 //!
 //! | Bytes | Is |
@@ -11,7 +11,7 @@
 //! | 8 | the magic `LISETUP2` |
 //! | 8 + 8 | where the classic `SETUP.LPK` starts and how long it is (0 and 0 when the target has no fallback) |
 //! | 8 + 8 | where the modern pack starts and how long it is (0 and 0 when there is none) |
-//! | 1 + 1 + 2 | what the modern program needs (1 the web runner, which needs WebView2; 2 the WinUI 3 shell), what to do when WebView2 is missing (0 run the classic setup, 1 fetch Microsoft's bootstrapper, 2 stop with a message; the target's `[target.window] webview2`), and two zero bytes |
+//! | 1 + 1 + 2 | what the modern program needs (1 the web runner, which needs WebView2; 2 the WinUI 3 shell; 3 the canvas runner), what to do when WebView2 is missing (0 run the classic setup, 1 fetch Microsoft's bootstrapper, 2 stop with a message; the target's `[target.window] webview2`), and two zero bytes |
 //! | 4 | the lowest Windows build it runs on |
 //!
 //! The classic pack is a plain `SETUP.LPK` that the Win32 runtime reads where it lies, so nothing is
@@ -36,6 +36,10 @@ pub const EXIT_NO_WINDOW: u32 = 4;
 /// The lowest Windows build the web and WinUI runtimes run on: Windows 10 1809.
 pub const MODERN_FLOOR_BUILD: u32 = 17763;
 
+/// The lowest Windows build the canvas runner runs on. Its own name, so that running it on an older
+/// Windows 10 build is a one-line change.
+pub const CANVAS_FLOOR_BUILD: u32 = MODERN_FLOOR_BUILD;
+
 /// Where a pack sits in the file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Located {
@@ -50,6 +54,9 @@ pub enum Runtime {
 	Web,
 	/// The WinUI 3 shell: it carries its own runtime.
 	WinUi,
+	/// The canvas runner: one program that draws its own window and needs nothing installed. It does
+	/// not draw Windows' high contrast.
+	Canvas,
 }
 
 /// What the first stage does when the web runner needs WebView2 and the machine has none
@@ -92,6 +99,7 @@ impl Trailer {
 		t[40] = match self.runtime {
 			Runtime::Web => 1,
 			Runtime::WinUi => 2,
+			Runtime::Canvas => 3,
 		};
 		t[41] = match self.webview2 {
 			Webview2::Fallback => 0,
@@ -121,6 +129,7 @@ impl Trailer {
 			runtime: match tail[40] {
 				1 => Runtime::Web,
 				2 => Runtime::WinUi,
+				3 => Runtime::Canvas,
 				_ => return None,
 			},
 			webview2: match tail[41] {
@@ -170,6 +179,8 @@ pub struct Machine {
 	pub x64: bool,
 	/// Microsoft Edge WebView2 is installed (SPEC §15's rule for `pv`).
 	pub webview2: bool,
+	/// Windows' high contrast is on.
+	pub high_contrast: bool,
 }
 
 /// What the person typed.
@@ -234,7 +245,9 @@ pub fn lacks(machine: &Machine, runtime: Runtime, floor: u32) -> Option<Why> {
 
 /// Which program runs. A switch is obeyed (`/MODERN` skips the machine's gate); with none, the
 /// modern program runs when the machine has what it needs and the classic one otherwise, and
-/// when there is no classic one the reason is a message.
+/// when there is no classic one the reason is a message. High contrast is a preference, not a need:
+/// it picks the classic setup, which draws in the system colours, over the canvas runner, and only
+/// when the file carries one.
 pub fn decide(machine: &Machine, offer: &Offer, switch: Switch) -> Choice {
 	match switch {
 		Switch::Classic => {
@@ -255,6 +268,9 @@ pub fn decide(machine: &Machine, offer: &Offer, switch: Switch) -> Choice {
 			None if offer.classic => Choice::Classic,
 			None => Choice::Message(Why::NoModern),
 			Some((runtime, floor)) => match lacks(machine, runtime, floor) {
+				None if runtime == Runtime::Canvas && machine.high_contrast && offer.classic => {
+					Choice::Classic
+				}
 				None => Choice::Modern,
 				// Only here is the Windows new enough, so Windows 10 and 11 are the only ones
 				// that ever fetch or demand WebView2.
@@ -309,6 +325,7 @@ mod tests {
 		build: 22621,
 		x64: true,
 		webview2: true,
+		high_contrast: false,
 	};
 	const BOTH: Offer = Offer {
 		classic: true,
@@ -337,6 +354,7 @@ mod tests {
 					build: 0,
 					x64: false,
 					webview2: false,
+					high_contrast: false,
 				},
 			),
 			(
@@ -346,6 +364,7 @@ mod tests {
 					build: 2195,
 					x64: false,
 					webview2: false,
+					high_contrast: false,
 				},
 			),
 			(
@@ -355,6 +374,7 @@ mod tests {
 					build: 2600,
 					x64: false,
 					webview2: false,
+					high_contrast: false,
 				},
 			),
 			(
@@ -364,6 +384,7 @@ mod tests {
 					build: 9600,
 					x64: true,
 					webview2: false,
+					high_contrast: false,
 				},
 			),
 			(
@@ -373,6 +394,7 @@ mod tests {
 					build: 17134,
 					x64: true,
 					webview2: true,
+					high_contrast: false,
 				},
 			),
 			("32-bit Windows 10", without(|m| m.x64 = false)),
@@ -409,6 +431,7 @@ mod tests {
 			build: 0,
 			x64: false,
 			webview2: false,
+			high_contrast: false,
 		};
 		assert_eq!(
 			decide(&old, &only, Switch::None),
@@ -447,6 +470,7 @@ mod tests {
 			build: 0,
 			x64: false,
 			webview2: false,
+			high_contrast: false,
 		};
 		assert_eq!(decide(&WIN11, &BOTH, Switch::Classic), Choice::Classic);
 		assert_eq!(decide(&old, &BOTH, Switch::Modern), Choice::Modern);
@@ -620,6 +644,7 @@ mod tests {
 			build: 9600,
 			x64: true,
 			webview2: false,
+			high_contrast: false,
 		};
 		assert_eq!(
 			decide(&w81, &offer(true, Webview2::Bootstrap), Switch::None),
@@ -657,6 +682,113 @@ mod tests {
 		assert_eq!(
 			after_bootstrap(false, &with(false)),
 			Choice::Message(Why::WebView2NotInstalled)
+		);
+	}
+
+	/// Every row of the matrix for a canvas target: what runs with a classic setup in the file and
+	/// without one, with high contrast off and on.
+	#[test]
+	fn every_row_of_the_matrix_for_a_canvas_target() {
+		use Choice::{Classic, Message, Modern};
+		let machine = |nt, build, x64, high_contrast| Machine {
+			nt,
+			build,
+			x64,
+			webview2: false,
+			high_contrast,
+		};
+		let offer = |classic| Offer {
+			classic,
+			modern: Some((Runtime::Canvas, CANVAS_FLOOR_BUILD)),
+			webview2: Webview2::Fallback,
+		};
+		// Name, Windows NT, build, 64-bit, and what a machine without the runner is told.
+		let too_old = [
+			("Windows 95 to Me", false, 0, false, Why::OldWindows),
+			("Windows 2000", true, 2195, false, Why::OldWindows),
+			("Windows XP", true, 2600, false, Why::OldWindows),
+			("Windows 7 and 8.1", true, 9600, true, Why::OldWindows),
+			("Windows 10 1803", true, 17134, true, Why::OldWindows),
+			("32-bit Windows 10", true, 19045, false, Why::Not64Bit),
+		];
+		for (name, nt, build, x64, why) in too_old {
+			for contrast in [false, true] {
+				let m = machine(nt, build, x64, contrast);
+				assert_eq!(decide(&m, &offer(true), Switch::None), Classic, "{name}");
+				assert_eq!(
+					decide(&m, &offer(false), Switch::None),
+					Message(why),
+					"{name}"
+				);
+			}
+		}
+		// Windows 10 1809 and later, Windows 11, and ARM64 (which reports 64-bit): no WebView2 is needed.
+		for (name, build) in [("Windows 10 1809", 17763), ("Windows 11", 22621)] {
+			let plain = machine(true, build, true, false);
+			assert_eq!(decide(&plain, &offer(true), Switch::None), Modern, "{name}");
+			assert_eq!(
+				decide(&plain, &offer(false), Switch::None),
+				Modern,
+				"{name}"
+			);
+			let contrast = machine(true, build, true, true);
+			assert_eq!(
+				decide(&contrast, &offer(true), Switch::None),
+				Classic,
+				"{name}"
+			);
+			assert_eq!(
+				decide(&contrast, &offer(false), Switch::None),
+				Modern,
+				"{name}"
+			);
+		}
+	}
+
+	#[test]
+	fn high_contrast_only_matters_to_the_canvas_runner() {
+		let contrast = without(|m| m.high_contrast = true);
+		for runtime in [Runtime::Web, Runtime::WinUi] {
+			let offer = Offer {
+				classic: true,
+				modern: Some((runtime, MODERN_FLOOR_BUILD)),
+				webview2: Webview2::Fallback,
+			};
+			assert_eq!(decide(&contrast, &offer, Switch::None), Choice::Modern);
+		}
+	}
+
+	#[test]
+	fn the_switches_beat_high_contrast_for_canvas() {
+		let offer = Offer {
+			classic: true,
+			modern: Some((Runtime::Canvas, CANVAS_FLOOR_BUILD)),
+			webview2: Webview2::Fallback,
+		};
+		for contrast in [false, true] {
+			let m = without(|m| m.high_contrast = contrast);
+			assert_eq!(decide(&m, &offer, Switch::Modern), Choice::Modern);
+			assert_eq!(decide(&m, &offer, Switch::Classic), Choice::Classic);
+		}
+		assert_eq!(after_modern(4, Switch::None, true), After::RunClassic);
+	}
+
+	#[test]
+	fn canvas_is_trailer_code_3() {
+		let mut t = trailer(
+			None,
+			Some(Located {
+				offset: 10,
+				len: 20,
+			}),
+		);
+		t.runtime = Runtime::Canvas;
+		assert_eq!(t.to_bytes()[40], 3);
+		let parsed = Trailer::parse(&t.to_bytes(), 30 + TRAILER_LEN as u64).unwrap();
+		assert_eq!(parsed, t);
+		assert_eq!(
+			parsed.offer().modern,
+			Some((Runtime::Canvas, CANVAS_FLOOR_BUILD))
 		);
 	}
 }

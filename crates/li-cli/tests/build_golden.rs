@@ -28,6 +28,8 @@ fn liminst(project: &Path, args: &[&str], extra: &[&Path]) -> std::process::Outp
 	let no_tools = tempfile::tempdir().unwrap();
 	Command::new(env!("CARGO_BIN_EXE_liminst"))
 		.env("PATH", no_tools.path())
+		// No canvas runner, even when this checkout has built one.
+		.env("LIMINST_CANVAS_RUNNER", "")
 		.arg("-C")
 		.arg(project)
 		.args(args)
