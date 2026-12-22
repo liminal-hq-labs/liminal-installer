@@ -179,6 +179,11 @@ describe('the Runtime screen', () => {
 		expect(group.getAttribute('aria-label')).toBe(`Runtime options for ${WEB}`);
 	});
 
+	it('does not refuse the WinUI 3 card for a theme that does not list it', async () => {
+		const { card } = await mountRuntime();
+		expect(card('winui3').textContent).not.toContain('does not list renderer');
+	});
+
 	it('offers the themes that can draw an option the target’s theme cannot, and shows the backend’s refusal', async () => {
 		const { root, card, choose, click, flush } = await mountRuntime();
 		const classic = card('win32-classic');

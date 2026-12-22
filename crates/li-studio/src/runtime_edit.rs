@@ -20,7 +20,7 @@ use li_build::catalogue::{makes_output, outputs_for};
 use li_build::check::check_runtime;
 use li_build::runtime::{
 	FieldKind, FieldSpec, OptionStatus, OsRow, RuntimeOption, SizeKind, option_id_for,
-	options_for_target_id, runtime_matrix, runtime_options,
+	options_for_target_id, runtime_matrix, runtime_options, theme_supports_renderer,
 };
 use li_build::{Diagnostic, Severity};
 use li_model::{InstallerFile, Look, Target};
@@ -178,17 +178,17 @@ fn themes_listing(project: &Project, renderer: &str) -> Vec<String> {
 	project
 		.themes
 		.values()
-		.filter(|t| t.theme.renderers.iter().any(|r| r == renderer))
+		.filter(|t| theme_supports_renderer(&t.theme, renderer))
 		.map(|t| t.theme.id.clone())
 		.collect()
 }
 
-/// Whether the theme in force lists `renderer`. A theme's `fallback` chain would draw something,
+/// Whether the theme in force can be drawn by `renderer` (`li_build::runtime::theme_supports_renderer`). A theme's `fallback` chain would draw something,
 /// but only the look of a listed renderer is the one its author made, so that is what a choice
 /// needs. No theme at all is fine: the project's shared layouts apply.
 fn theme_draws(project: &Project, theme: Option<&str>, renderer: &str) -> bool {
 	match theme.and_then(|id| project.themes.get(id)) {
-		Some(t) => t.theme.renderers.iter().any(|r| r == renderer),
+		Some(t) => theme_supports_renderer(&t.theme, renderer),
 		None => true,
 	}
 }
@@ -1119,22 +1119,8 @@ mod tests {
 	}
 
 	#[test]
-	fn choosing_winui3_needs_a_theme_that_lists_it_and_keeps_the_window_table() {
+	fn choosing_winui3_reads_any_theme_and_keeps_the_window_table() {
 		let (_d, s, root) = open_example("lt-fizz");
-		s.set_target_runtime_field(WEB, "window.backdrop", "acrylic", "x", Source::Ui)
-			.unwrap();
-		let e = s
-			.set_target_runtime(WEB, "winui3", None, None, "WinUI", Source::Ui)
-			.unwrap_err();
-		assert!(refused(e).starts_with("theme-cannot-draw: "));
-		let theme = root.join("themes/fizz-modern/theme.toml");
-		let text = std::fs::read_to_string(&theme).unwrap();
-		std::fs::write(
-			&theme,
-			text.replace("[\"web\", \"canvas\"]", "[\"web\", \"winui3\"]"),
-		)
-		.unwrap();
-		s.open(&root).unwrap();
 		s.set_target_runtime_field(WEB, "window.backdrop", "acrylic", "x", Source::Ui)
 			.unwrap();
 		let entries = s.history().entries.len();
@@ -1372,5 +1358,70 @@ mod tests {
 		let each = start.elapsed() / 3;
 		eprintln!("runtime commands: {each:?} each");
 		assert!(each < std::time::Duration::from_millis(20), "{each:?}");
+	}
+	/// The Runtime screen and `liminst check` ask one rule (D252): for every shipped theme and
+	/// every renderer in the option table, the Studio refuses a change of renderer exactly when
+	/// `check` warns `renderer-not-supported` (a theme with a `fallback` only softens `check`).
+	#[test]
+	fn studio_and_check_agree_on_which_themes_a_renderer_supports() {
+		let mut seen = 0;
+		for example in [
+			"lt-fizz",
+			"neutral",
+			"planboard",
+			"startup-helper",
+			"tauri-notes",
+		] {
+			let (_d, s, _root) = open_example(example);
+			s.with_project(|p| {
+				let eng = engine_project(p)?;
+				for (theme_id, theme) in &p.themes {
+					for option in runtime_options() {
+						if option.status == OptionStatus::Placeholder {
+							continue;
+						}
+						// The target is on another renderer, so choosing `option` changes it.
+						let mut from = Target::new("windows-x86_64", "tui");
+						from.theme = Some(theme_id.clone());
+						let refused = refusal_for(p, &from, &option)
+							.is_some_and(|r| r.code == "theme-cannot-draw");
+						let mut to = from.clone();
+						to.renderer = option.renderer.clone();
+						let mut with_target = eng.clone();
+						with_target.installer.targets = vec![to.clone()];
+						let report = li_build::check_project(
+							&with_target,
+							&[],
+							&[&li_build::DefaultChecker],
+						);
+						let warned = report
+							.diagnostics
+							.iter()
+							.any(|d| d.code == "renderer-not-supported");
+						let listed = themes_listing(p, &option.renderer).contains(theme_id);
+						let label = format!("{example}: {theme_id} x {}", option.renderer);
+						assert_eq!(refused, !listed, "{label}");
+						if theme.theme.fallback.is_none() {
+							assert_eq!(refused, warned, "{label}");
+						} else {
+							assert!(!warned, "{label}");
+						}
+						seen += 1;
+					}
+				}
+				Ok(())
+			})
+			.unwrap();
+		}
+		assert!(seen > 30, "{seen}");
+	}
+
+	#[test]
+	fn the_fizz_modern_theme_is_offered_the_winui_option() {
+		let (_d, s, _root) = open_example("lt-fizz");
+		let web = s.list_runtime_options(WEB).unwrap();
+		let winui = web.iter().find(|c| c.option.id == "winui3").unwrap();
+		assert!(winui.refusal.is_none(), "{:?}", winui.refusal);
+		assert!(winui.themes.contains(&"fizz-modern".to_owned()));
 	}
 }
