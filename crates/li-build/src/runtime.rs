@@ -584,12 +584,15 @@ pub fn runtime_matrix(project: &Project, target: &Target) -> Vec<OsRow> {
 				.map(|id| {
 					let (outcome, certainty) = match (look, id) {
 						(Look::Classic, Windows11) => (ClassicLook, Verified),
-						(Look::Classic, Windows9x | Nt4And2000) => (ClassicLook, NotVerified),
+						// The Windows 95 to Me row is verified by a run on Windows Me only; no 95 or 98 image has run it.
+						(Look::Classic, Windows9x) => (ClassicLook, Verified),
+						(Look::Classic, Nt4And2000) => (ClassicLook, NotVerified),
 						(Look::Classic, Windows10And11X86 | Windows11Arm64) => {
 							(ClassicLook, NotVerified)
 						}
 						(Look::Classic, _) => (ClassicLook, ByReading),
-						(_, Windows9x | Nt4And2000) => (ClassicLook, NotVerified),
+						(_, Windows9x) => (ClassicLook, Verified),
+						(_, Nt4And2000) => (ClassicLook, NotVerified),
 						(Look::Auto, Xp | VistaTo81) => (ThemedControlsClassicLayout, ByReading),
 						(_, Windows10And11X86 | Windows11Arm64 | Windows10Before1809) => {
 							(ModernLook, NotVerified)
@@ -620,7 +623,12 @@ pub fn runtime_matrix(project: &Project, target: &Target) -> Vec<OsRow> {
 							id,
 							outcome: RunsFallback,
 							runs: Some(name.clone()),
-							certainty: NotVerified,
+							// Only the web target's one-file setup ran on Windows Me (the 95 to Me row).
+							certainty: if id == Windows9x && target.renderer == "web" {
+								Verified
+							} else {
+								NotVerified
+							},
 						},
 						None => OsRow {
 							id,
@@ -801,6 +809,9 @@ mod tests {
 		assert!(outcomes(&rows).iter().all(|o| *o == Outcome::ClassicLook));
 		let on_11 = rows.iter().find(|r| r.id == OsRowId::Windows11).unwrap();
 		assert_eq!(on_11.certainty, Certainty::Verified);
+		let certainty = |id| rows.iter().find(|r| r.id == id).unwrap().certainty;
+		assert_eq!(certainty(OsRowId::Windows9x), Certainty::Verified);
+		assert_eq!(certainty(OsRowId::Nt4And2000), Certainty::NotVerified);
 	}
 
 	#[test]
@@ -838,12 +849,14 @@ mod tests {
 		let on_11 = rows.iter().find(|r| r.id == OsRowId::Windows11).unwrap();
 		assert_eq!(on_11.outcome, Outcome::WebWindow);
 		assert_eq!(on_11.runs.as_deref(), Some("windows-x86_64:web"));
-		// The 1809 line and the 32-bit and ARM64 rows are the ones nobody has run.
+		// Windows 11 and the Windows Me run (the 95 to Me row) are verified; the rest nobody has run.
 		let not_run = rows
 			.iter()
 			.filter(|r| r.certainty == Certainty::NotVerified)
 			.count();
-		assert_eq!(not_run, rows.len() - 1);
+		assert_eq!(not_run, rows.len() - 2);
+		let me = rows.iter().find(|r| r.id == OsRowId::Windows9x).unwrap();
+		assert_eq!(me.certainty, Certainty::Verified);
 	}
 
 	#[test]
