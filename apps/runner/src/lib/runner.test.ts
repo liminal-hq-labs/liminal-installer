@@ -59,14 +59,14 @@ describe('the run', () => {
 		expect(run.store.getState().vars['install.path']).toBe('/opt/app');
 	});
 
-	it('browses for a folder with the system chooser', async () => {
+	it('puts the folder the shell answers for a browsed one in the box', async () => {
 		const api = createTestApi([{ type: 'info', info }, page('folder', 'page', 1, welcome)]);
 		api.folder = '/mnt/games/App';
 		const run = createRunner(api);
 		await run.start();
 		run.act('browse');
 		await wait();
-		expect(run.store.getState().values['install.path']).toBe('/mnt/games/App');
+		expect(run.store.getState().values['install.path']).toBe('/mnt/games/App/Product');
 	});
 
 	it('follows the commit with progress and cancels it through the shell', async () => {

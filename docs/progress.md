@@ -2,6 +2,14 @@
 
 What is done and what is next, newest first. Decisions are in [decisions.md](decisions.md); behaviour is in `SPEC.md`.
 
+## 2026-12-22: Browse adds the product folder in the web runner and WinUI 3
+
+**Done.** A folder picked with Browse gets the product's folder name in the web runner (Linux included) and the WinUI 3 shell, as in the classic Win32 and canvas windows (D274). The rule is `li_runner::browse`; `li_setup.dll` is ABI 2.
+
+**Evidence.** `~/Documents/Liminal HQ/Liminal Installer/runtime-options/WP-RTO-11/browse-folder/` (README).
+
+**Next.** A Windows 11 check of the WinUI 3 shell's picker.
+
 ## 2026-12-22: Chosen install folder and canvas accent
 
 **Done.** The web runner and the WinUI 3 shell install to the folder picked or typed (D272), and `canvas` draws the system accent in a shade that reads rather than dropping it (D273).

@@ -94,6 +94,12 @@ impl Session {
 		self.shared.update(state)
 	}
 
+	/// The install folder a Browse dialog's answer stands for: the folder picked plus the product's
+	/// own folder.
+	pub fn browsed(&self, picked: &str) -> String {
+		self.shared.browsed(picked)
+	}
+
 	/// Waits for the run to end and returns how it ended.
 	pub fn finish(&self) -> RunnerResult<()> {
 		let handle = self.join.lock().ok().and_then(|mut j| j.take());

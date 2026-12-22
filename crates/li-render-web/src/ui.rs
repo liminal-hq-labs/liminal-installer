@@ -559,6 +559,21 @@ impl UiProvider for WebProvider {
 }
 
 impl Shared {
+	/// The install folder a Browse dialog's answer stands for in the run on show: see
+	/// [`with_product_folder`](li_runner::browse::with_product_folder). The answer is the pick
+	/// itself before the run has said where it installs.
+	pub fn browsed(&self, picked: &str) -> String {
+		let cur = self.current.lock().ok();
+		match cur.as_deref().and_then(Option::as_ref) {
+			Some(cur) => {
+				li_runner::browse::with_product_folder(picked.into(), &cur.base.info.install_dir)
+					.to_string_lossy()
+					.into_owned()
+			}
+			None => picked.to_owned(),
+		}
+	}
+
 	/// Answers a change on the page: which nodes are switched off now and the values that follow.
 	pub fn update(&self, state: &Map<String, Value>) -> PageUpdate {
 		let cur = self.current.lock().ok();
@@ -582,6 +597,25 @@ impl Shared {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn a_browsed_folder_gets_the_product_folder_and_a_typed_one_does_not() {
+		let shared = Shared::default();
+		assert_eq!(shared.browsed("/srv/games"), "/srv/games");
+		*shared.current.lock().unwrap() = Some(Current {
+			tree: None,
+			base: Arc::new(base()),
+		});
+		let picked = std::path::Path::new("/srv/games");
+		assert_eq!(
+			shared.browsed("/srv/games"),
+			picked.join("x").to_string_lossy()
+		);
+		// Typing goes through `update`, which keeps the path as it is.
+		let mut state = Map::new();
+		state.insert("install.path".into(), json!("/srv/games"));
+		assert_eq!(shared.update(&state).vars["install.path"], "/srv/games");
+	}
 
 	fn node(v: Value) -> Node {
 		serde_json::from_value(v).unwrap()

@@ -11,8 +11,8 @@ use li_engine::{Project, bundle::bundle_project, pack_payload};
 use li_pack::generate_keypair;
 use li_render_web::{PageAnswer, PageKind, PageUpdate, PageView, ProgressView, RunInfo};
 use li_setup::{
-	EXIT_BAD_ARGUMENTS, EXIT_CANCELLED, EXIT_DONE, LiCallbacks, li_cancel, li_free, li_run,
-	li_update,
+	EXIT_BAD_ARGUMENTS, EXIT_CANCELLED, EXIT_DONE, LiCallbacks, li_browsed, li_cancel, li_free,
+	li_run, li_update,
 };
 use serde_json::{Map, Value, json};
 
@@ -31,6 +31,8 @@ struct Fake {
 	/// Cancel from the progress callback after this many readings.
 	stop_after: Option<usize>,
 	updates: Vec<PageUpdate>,
+	/// What `li_browsed` answered for a pick of `/srv/games`.
+	browsed: Vec<String>,
 	released: usize,
 }
 
@@ -65,6 +67,16 @@ extern "C" fn on_page(user: *mut c_void, json: *const c_char) -> *mut c_char {
 		serde_json::from_str(unsafe { CStr::from_ptr(reply) }.to_str().unwrap()).unwrap();
 	unsafe { li_free(reply) };
 	f.updates.push(update);
+	let picked = CString::new("/srv/games").unwrap();
+	let reply = unsafe { li_browsed(picked.as_ptr()) };
+	assert!(!reply.is_null(), "a run is on, so there is an answer");
+	f.browsed.push(
+		unsafe { CStr::from_ptr(reply) }
+			.to_str()
+			.unwrap()
+			.to_owned(),
+	);
+	unsafe { li_free(reply) };
 	let action = if f.cancel_on == Some(page.step.as_str()) {
 		"cancel"
 	} else {
@@ -204,6 +216,9 @@ fn a_full_install_and_uninstall_run_through_the_c_abi() {
 		assert_eq!(f.messages, [("done".to_owned(), String::new())]);
 		assert!(f.released >= 1, "answers handed back through release");
 		assert!(!f.updates.is_empty());
+		// The product's folder name is the last part of this run's install folder.
+		let expected = Path::new("/srv/games").join("app");
+		assert_eq!(f.browsed[0], expected.to_str().unwrap());
 	}
 	assert!(app.join("FIZZ.EXE").is_file());
 	assert!(app.join(".liminal/receipt.json").is_file());

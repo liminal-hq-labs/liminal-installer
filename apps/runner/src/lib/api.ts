@@ -40,6 +40,8 @@ export interface RunnerApi {
 	update(state: Record<string, unknown>): Promise<PageUpdate>;
 	/** Asks for a folder with the system's chooser; null when the person declines. */
 	chooseFolder(current: string): Promise<string | null>;
+	/** The install folder a chooser's answer stands for: the shell adds the product's own folder. */
+	browsed(folder: string): Promise<string>;
 	setTitle(title: string): Promise<void>;
 	/** Ends the program with the run's exit code. */
 	exit(): Promise<void>;
@@ -75,6 +77,7 @@ export async function tauriApi(): Promise<RunnerApi> {
 			const picked = await open({ directory: true, multiple: false, defaultPath: current });
 			return typeof picked === 'string' ? picked : null;
 		},
+		browsed: (folder) => invoke<string>('runner_browsed', { folder }),
 		setTitle: (title) => getCurrentWindow().setTitle(title),
 		exit: () => invoke('runner_exit'),
 		effects: {

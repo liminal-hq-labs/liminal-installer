@@ -283,7 +283,9 @@ public sealed partial class SetupWindow : Window, IRunView, IPageHost
 	var picker = new Windows.Storage.Pickers.FolderPicker();
 	picker.FileTypeFilter.Add("*");
 	WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-	return (await picker.PickSingleFolderAsync())?.Path;
+	var picked = (await picker.PickSingleFolderAsync())?.Path;
+	// The engine adds the product's own folder to what was picked.
+	return picked is null ? null : run.Browsed(picked);
   }
 
   /// Asks before cancelling, as the Windows installers do, and cancels the page or the commit.
