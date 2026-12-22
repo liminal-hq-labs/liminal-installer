@@ -931,7 +931,7 @@ mod tests {
 			.collect();
 		assert_eq!(chosen, ["web-native"]);
 		let lintel = web.iter().find(|c| c.option.id == "lintel").unwrap();
-		assert_eq!(lintel.refusal.as_ref().unwrap().code, "runtime-placeholder");
+		assert_eq!(lintel.refusal, None);
 		let classic = s.list_runtime_options(CLASSIC).unwrap();
 		assert_eq!(classic.len(), 2);
 		assert!(classic[0].selected);
@@ -1072,10 +1072,6 @@ mod tests {
 			.unwrap_err();
 		assert!(refused(e).starts_with("option-not-for-target: "));
 		let e = s
-			.set_target_runtime(WEB, "lintel", None, None, "x", Source::Ui)
-			.unwrap_err();
-		assert!(refused(e).starts_with("runtime-placeholder: "));
-		let e = s
 			.set_target_runtime(WEB, "unheard-of", None, None, "x", Source::Ui)
 			.unwrap_err();
 		assert!(refused(e).starts_with("unknown-option: "));
@@ -1087,6 +1083,17 @@ mod tests {
 			.set_target_runtime(CLASSIC, "win32-modern", None, None, "x", Source::Ui)
 			.map(|_| ());
 		assert!(e.is_ok(), "the same renderer keeps its name");
+	}
+
+	#[test]
+	fn lintel_is_chosen_like_any_other_option() {
+		let (_d, s, root) = open_example("lt-fizz");
+		let r = s
+			.set_target_runtime(WEB, "lintel", None, Some(&[]), "Lintel", Source::Ui)
+			.unwrap();
+		assert_eq!(r.target, "windows-x86_64:canvas");
+		assert_eq!(r.option.as_deref(), Some("lintel"));
+		assert!(read(&root).contains("renderer = \"canvas\""));
 	}
 
 	#[test]
@@ -1332,10 +1339,10 @@ mod tests {
 		assert_eq!(check["refusal"]["code"], "value-invalid");
 		let e = call(
 			"set_target_runtime",
-			json!({"target": WEB, "option": "lintel"}),
+			json!({"target": WEB, "option": "unheard-of"}),
 		)
 		.unwrap_err();
-		assert!(e.to_string().starts_with("runtime-placeholder: "));
+		assert!(e.to_string().starts_with("unknown-option: "));
 		assert!(call("add_classic_fallback", json!({"target": WEB})).is_ok());
 		assert!(
 			call(

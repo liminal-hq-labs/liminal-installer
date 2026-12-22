@@ -60,6 +60,9 @@ const NOTE: Record<NoteCode, MessageId> = {
 	'runtime-may-outweigh-product': 'runtime.note.runtime-may-outweigh-product',
 	'size-measured-at-build': 'runtime.note.size-measured-at-build',
 	'older-windows-keeps-classic': 'runtime.note.older-windows-keeps-classic',
+	'draws-own-title-bar': 'runtime.note.draws-own-title-bar',
+	'no-backdrop': 'runtime.note.no-backdrop',
+	'linux-window-not-built': 'runtime.note.linux-window-not-built',
 };
 export const noteText = (note: NoteCode): string => t(NOTE[note]);
 
@@ -71,7 +74,7 @@ const BELOW: Record<BelowReach, MessageId> = {
 };
 export const belowText = (below: BelowReach): string => t(BELOW[below]);
 
-/** "Windows 95 and later", "Windows 10, build 17763 and later, 64-bit only". */
+/** "Windows 95 and later", "Windows 10, build 17763 and later, 64-bit only", "Linux, 64-bit only". */
 export function reachText(floor: OsFloor): string {
 	const base =
 		floor.name === 'dos'
@@ -84,7 +87,9 @@ export function reachText(floor: OsFloor): string {
 						? floor.build === null
 							? t('runtime.reach.windows10any')
 							: t('runtime.reach.windows10', { build: floor.build })
-						: t('runtime.reach.unknown');
+						: floor.name === 'linux'
+							? t('runtime.reach.linux')
+							: t('runtime.reach.unknown');
 	return floor.x64_only ? `${base}, ${t('runtime.reach.x64')}` : base;
 }
 
@@ -132,6 +137,7 @@ const OUTCOME: Record<Outcome, MessageId> = {
 	'modern-look': 'runtime.outcome.modern-look',
 	'web-window': 'runtime.outcome.web-window',
 	'winui-window': 'runtime.outcome.winui-window',
+	'canvas-window': 'runtime.outcome.canvas-window',
 	'runs-fallback': 'runtime.outcome.runs-fallback',
 	message: 'runtime.outcome.message',
 	'not-built': 'runtime.outcome.not-built',
@@ -223,6 +229,7 @@ const SPEC: Record<PreviewKind, PreviewSpec> = {
 		natural: NATURAL_WINDOW,
 		badge: true,
 	},
+	'lintel-frame': { renderer: 'canvas', placeholder: 'lintel' },
 	placeholder: { renderer: 'canvas', placeholder: 'lintel' },
 };
 
@@ -259,6 +266,8 @@ export function previewForOutcome(
 			return { renderer: 'winui3', frame, natural: NATURAL_WINDOW, badge: true };
 		case 'runs-fallback':
 			return fallbackRenderer ? previewForRenderer(fallbackRenderer) : null;
+		case 'canvas-window':
+			return previewForRenderer('canvas');
 		case 'message':
 		case 'not-built':
 			return null;

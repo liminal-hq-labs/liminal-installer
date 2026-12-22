@@ -3,4 +3,4 @@
 /**
  * A fact that is not a need, as a code the Studio words.
  */
-export type NoteCode = "ships-windows-app-sdk" | "runtime-may-outweigh-product" | "size-measured-at-build" | "older-windows-keeps-classic";
+export type NoteCode = "ships-windows-app-sdk" | "runtime-may-outweigh-product" | "size-measured-at-build" | "older-windows-keeps-classic" | "draws-own-title-bar" | "no-backdrop" | "linux-window-not-built";

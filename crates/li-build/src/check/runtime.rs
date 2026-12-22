@@ -1,4 +1,4 @@
-// Runtime checks: fallbacks, window and look settings, and the options not built yet.
+// Runtime checks: fallbacks, window and look settings, and the Lintel colour files.
 //
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
@@ -6,12 +6,13 @@
 use std::collections::BTreeSet;
 
 use li_engine::{DirPayload, Payload, expand_sources};
-use li_model::{Target, Webview2Policy};
+use li_model::{Backdrop, Target, Titlebar, Webview2Policy, WindowOptions};
 
+use crate::canvas_theme::{CANVAS_THEME_FILES, problems};
 use crate::catalogue::family_of;
 use crate::diag::{Diagnostic, DiagnosticAt};
 use crate::project::Project;
-use crate::runtime::{REFUSE_PLACEHOLDER_RUNTIME, RUNTIME_OUTWEIGHS_BYTES, reach_rank};
+use crate::runtime::{RUNTIME_OUTWEIGHS_BYTES, reach_rank};
 
 const FILE: &str = "installer/installer.toml";
 
@@ -69,9 +70,10 @@ fn payload_bytes(project: &Project, target: &Target) -> u64 {
 pub fn check_runtime(project: &Project, targets: &[&Target], d: &mut Vec<Diagnostic>) {
 	for t in targets {
 		check_fallback(project, t, d);
-		check_unused(t, d);
-		check_built(project, t, d);
+		check_unused(project, t, d);
+		check_weight(project, t, d);
 	}
+	check_canvas_themes(project, targets, d);
 }
 
 fn check_fallback(project: &Project, t: &Target, d: &mut Vec<Diagnostic>) {
@@ -131,12 +133,13 @@ fn check_fallback(project: &Project, t: &Target, d: &mut Vec<Diagnostic>) {
 			t,
 		));
 	}
-	if other.renderer == "canvas" {
+	// The Lintel window exists for Windows; elsewhere a `canvas` target has no window yet.
+	if other.renderer == "canvas" && family_of(&other.id) != "windows" {
 		d.push(finding(
 			Diagnostic::error(
 				"fallback-placeholder",
 				format!(
-					"target `{}` falls back to `{name}`, whose runtime is not built yet",
+					"target `{}` falls back to `{name}`, whose window is not built yet",
 					t.full_id()
 				),
 			),
@@ -145,36 +148,101 @@ fn check_fallback(project: &Project, t: &Target, d: &mut Vec<Diagnostic>) {
 	}
 }
 
-fn check_unused(t: &Target, d: &mut Vec<Diagnostic>) {
+/// The keys `installer.toml` writes in the target's `[target.window]`, so a warning can tell a
+/// choice from a default. Empty when the file cannot be read.
+fn written_window_keys(project: &Project, t: &Target) -> BTreeSet<String> {
+	let read = || {
+		if project.dir.as_os_str().is_empty() {
+			return None;
+		}
+		let text = std::fs::read_to_string(project.dir.join("installer.toml")).ok()?;
+		let file: toml::Table = toml::from_str(&text).ok()?;
+		let found = file.get("target")?.as_array()?.iter().find(|entry| {
+			let word = |key| entry.get(key).and_then(toml::Value::as_str);
+			word("id") == Some(t.id.as_str()) && word("renderer") == Some(t.renderer.as_str())
+		})?;
+		Some(found.get("window")?.as_table()?.keys().cloned().collect())
+	};
+	read().unwrap_or_default()
+}
+
+fn unused(t: &Target, message: String, d: &mut Vec<Diagnostic>) {
+	d.push(finding(
+		Diagnostic::warning("window-field-unused", message),
+		t,
+	));
+}
+
+/// The `[target.window]` keys the Lintel window does not read: it reads `accent` only, draws its
+/// own title bar and has no backdrop.
+fn check_canvas_window(
+	project: &Project,
+	t: &Target,
+	window: &WindowOptions,
+	d: &mut Vec<Diagnostic>,
+) {
+	let written = written_window_keys(project, t);
+	let defaults = WindowOptions::default();
+	let id = t.full_id();
+	let not_read = |key: &str| {
+		format!("target `{id}` sets `window.{key}`, which the `canvas` renderer does not read")
+	};
+	if window.webview2.is_some() {
+		unused(t, not_read("webview2"), d);
+	}
+	if window.solid_when_unfocused != defaults.solid_when_unfocused {
+		unused(t, not_read("solid_when_unfocused"), d);
+	}
+	if window.titlebar == Titlebar::Native && written.contains("titlebar") {
+		unused(
+			t,
+			format!(
+				"target `{id}` sets `window.titlebar = \"native\"`, but the `canvas` renderer draws its own title bar until Lintel can open a framed window"
+			),
+			d,
+		);
+	}
+	let asked = window.backdrop != defaults.backdrop || written.contains("backdrop");
+	if window.backdrop != Backdrop::None && asked {
+		unused(
+			t,
+			format!(
+				"target `{id}` sets `window.backdrop = \"{}\"`, but the `canvas` renderer has no backdrop yet",
+				window.backdrop.name()
+			),
+			d,
+		);
+	}
+}
+
+fn check_unused(project: &Project, t: &Target, d: &mut Vec<Diagnostic>) {
 	let renderer = t.renderer.as_str();
 	if t.win32.is_some() && renderer != "win32-classic" {
-		d.push(finding(
-			Diagnostic::warning(
-				"window-field-unused",
-				format!(
-					"target `{}` sets `[target.win32]`, which only the `win32-classic` renderer reads",
-					t.full_id()
-				),
-			),
+		unused(
 			t,
-		));
+			format!(
+				"target `{}` sets `[target.win32]`, which only the `win32-classic` renderer reads",
+				t.full_id()
+			),
+			d,
+		);
 	}
 	let Some(window) = &t.window else {
 		return;
 	};
-	if !matches!(renderer, "web" | "winui3") {
-		d.push(finding(
-			Diagnostic::warning(
-				"window-field-unused",
-				format!(
-					"target `{}` sets `[target.window]`, which only the `web` and `winui3` renderers read",
-					t.full_id()
-				),
-			),
+	if renderer == "canvas" && matches!(family_of(&t.id), "windows" | "linux") {
+		check_canvas_window(project, t, window, d);
+	} else if !matches!(renderer, "web" | "winui3") {
+		unused(
 			t,
-		));
+			format!(
+				"target `{}` sets `[target.window]`, which only the `web`, `winui3` and `canvas` renderers read",
+				t.full_id()
+			),
+			d,
+		);
 	} else if renderer == "winui3" {
-		let defaults = li_model::WindowOptions::default();
+		let defaults = WindowOptions::default();
 		for (key, set) in [
 			("webview2", window.webview2.is_some()),
 			(
@@ -183,16 +251,14 @@ fn check_unused(t: &Target, d: &mut Vec<Diagnostic>) {
 			),
 		] {
 			if set {
-				d.push(finding(
-					Diagnostic::warning(
-						"window-field-unused",
-						format!(
-							"target `{}` sets `window.{key}`, which the `winui3` renderer does not read",
-							t.full_id()
-						),
-					),
+				unused(
 					t,
-				));
+					format!(
+						"target `{}` sets `window.{key}`, which the `winui3` renderer does not read",
+						t.full_id()
+					),
+					d,
+				);
 			}
 		}
 	} else if window.webview2 == Some(Webview2Policy::Fallback) && t.fallback.is_none() {
@@ -209,43 +275,52 @@ fn check_unused(t: &Target, d: &mut Vec<Diagnostic>) {
 	}
 }
 
-fn check_built(project: &Project, t: &Target, d: &mut Vec<Diagnostic>) {
-	check_built_with(project, t, REFUSE_PLACEHOLDER_RUNTIME, d);
+fn check_weight(project: &Project, t: &Target, d: &mut Vec<Diagnostic>) {
+	if t.renderer == "winui3" && payload_bytes(project, t) < RUNTIME_OUTWEIGHS_BYTES {
+		d.push(finding(
+			Diagnostic::warning(
+				"runtime-outweighs-product",
+				format!(
+					"target `{}`: the WinUI 3 runtime (about 68 MB) is larger than this product's files",
+					t.full_id()
+				),
+			),
+			t,
+		));
+	}
 }
 
-/// [`check_built`] with the refusal of the Lintel placeholder switched by `refuse_placeholder`.
-fn check_built_with(
-	project: &Project,
-	t: &Target,
-	refuse_placeholder: bool,
-	d: &mut Vec<Diagnostic>,
-) {
-	match t.renderer.as_str() {
-		"canvas" if refuse_placeholder => {
-			d.push(finding(
-				Diagnostic::error(
-					"runtime-placeholder",
-					format!(
-						"target `{}` uses the Lintel canvas runtime, which is a placeholder: nothing builds it yet",
-						t.full_id()
-					),
-				),
-				t,
-			));
+/// The colour override files of the themes the `canvas` targets draw with, each read once.
+fn check_canvas_themes(project: &Project, targets: &[&Target], d: &mut Vec<Diagnostic>) {
+	let mut seen = BTreeSet::new();
+	for t in targets.iter().filter(|t| t.renderer == "canvas") {
+		let Some((id, theme)) = project
+			.theme_id_for(t)
+			.and_then(|id| Some((id, project.themes.get(id)?)))
+		else {
+			continue;
+		};
+		if !seen.insert(id) {
+			continue;
 		}
-		"winui3" if payload_bytes(project, t) < RUNTIME_OUTWEIGHS_BYTES => {
-			d.push(finding(
-				Diagnostic::warning(
-					"runtime-outweighs-product",
-					format!(
-						"target `{}`: the WinUI 3 runtime (about 68 MB) is larger than this product's files",
-						t.full_id()
-					),
-				),
-				t,
-			));
+		for name in CANVAS_THEME_FILES {
+			let found = match std::fs::read_to_string(theme.dir.join(name)) {
+				Ok(text) => problems(&text),
+				Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+				Err(e) => vec![format!("it cannot be read: {e}")],
+			};
+			let folder = theme.dir.file_name().unwrap_or_default().to_string_lossy();
+			for problem in found {
+				d.push(
+					Diagnostic::error(
+						"canvas-theme-invalid",
+						format!("theme `{id}`, `{name}`: {problem}"),
+					)
+					.in_file(format!("installer/themes/{folder}/{name}"))
+					.at(DiagnosticAt::target(t.id.clone())),
+				);
+			}
 		}
-		_ => {}
 	}
 }
 
@@ -363,14 +438,19 @@ mod tests {
 	}
 
 	#[test]
-	fn a_fallback_that_is_a_placeholder_is_refused() {
+	fn a_canvas_fallback_is_refused_only_where_there_is_no_window_yet() {
+		let mut web = Target::new("linux-x86_64", "web");
+		web.fallback = Some("linux-x86_64:canvas".into());
+		let found = codes(vec![web, Target::new("linux-x86_64", "canvas")]);
+		assert_eq!(found, ["fallback-placeholder"]);
+		// On Windows the Lintel window is real, so only the reach is judged.
 		let mut web = Target::new("windows-x86_64", "web");
 		web.fallback = Some("windows-x86_64:canvas".into());
 		let found = codes(vec![web, Target::new("windows-x86_64", "canvas")]);
-		assert!(
-			found.iter().any(|c| c == "fallback-placeholder"),
-			"{found:?}"
-		);
+		assert_eq!(found, ["fallback-not-lower"]);
+		let mut lintel = Target::new("windows-x86_64", "canvas");
+		lintel.fallback = Some("windows-x86:win32-classic".into());
+		assert!(codes(vec![classic(), lintel]).is_empty());
 	}
 
 	#[test]
@@ -428,18 +508,132 @@ mod tests {
 	}
 
 	#[test]
-	fn lintel_is_refused_only_when_the_switch_is_on() {
-		let p = project(vec![Target::new("windows-x86_64", "canvas")]);
-		let mut off = Vec::new();
-		check_built_with(&p, &p.installer.targets[0], false, &mut off);
-		assert!(off.is_empty());
-		let mut on = Vec::new();
-		check_built_with(&p, &p.installer.targets[0], true, &mut on);
-		assert_eq!(on.len(), 1);
-		assert_eq!(on[0].code, "runtime-placeholder");
-		assert_eq!(on[0].severity, crate::diag::Severity::Error);
-		// Today's canvas projects are not refused: every example keeps building.
-		assert!(codes(vec![Target::new("windows-x86_64", "canvas")]).is_empty());
+	fn a_canvas_target_is_quiet_without_a_window_table() {
+		for id in ["windows-x86_64", "linux-x86_64"] {
+			assert!(codes(vec![Target::new(id, "canvas")]).is_empty(), "{id}");
+		}
+	}
+
+	#[test]
+	fn a_canvas_window_reads_the_accent_only() {
+		for id in ["windows-x86_64", "linux-x86_64"] {
+			let mut t = Target::new(id, "canvas");
+			let quiet = WindowOptions {
+				accent: li_model::Accent::Theme,
+				..WindowOptions::default()
+			};
+			for window in [
+				quiet,
+				WindowOptions {
+					titlebar: Titlebar::Custom,
+					backdrop: Backdrop::None,
+					..quiet
+				},
+			] {
+				t.window = Some(window);
+				assert!(codes(vec![t.clone()]).is_empty(), "{id} {window:?}");
+			}
+			t.window = Some(WindowOptions {
+				webview2: Some(Webview2Policy::Require),
+				solid_when_unfocused: false,
+				backdrop: Backdrop::Acrylic,
+				..WindowOptions::default()
+			});
+			assert_eq!(codes(vec![t]), ["window-field-unused"; 3], "{id}");
+		}
+		let mut mac = Target::new("macos-aarch64", "canvas");
+		mac.window = Some(WindowOptions::default());
+		assert_eq!(codes(vec![mac]), ["window-field-unused"]);
+	}
+
+	#[test]
+	fn a_written_default_the_canvas_window_cannot_honour_warns() {
+		let dir = tempfile::tempdir().unwrap();
+		std::fs::write(
+			dir.path().join("installer.toml"),
+			"[[target]]\nid = \"windows-x86_64\"\nrenderer = \"canvas\"\n[target.window]\ntitlebar = \"native\"\nbackdrop = \"mica\"\n",
+		)
+		.unwrap();
+		let mut t = Target::new("windows-x86_64", "canvas");
+		t.window = Some(WindowOptions::default());
+		let mut p = project(vec![t]);
+		p.dir = dir.path().to_path_buf();
+		let mut d = Vec::new();
+		check_runtime(&p, &[&p.installer.targets[0]], &mut d);
+		let messages: Vec<&str> = d.iter().map(|d| d.message.as_str()).collect();
+		assert_eq!(messages.len(), 2, "{messages:?}");
+		assert!(messages[0].contains("draws its own title bar"));
+		assert!(messages[1].contains("no backdrop"));
+	}
+
+	#[test]
+	fn a_bad_canvas_theme_file_is_an_error_for_canvas_targets_only() {
+		let dir = tempfile::tempdir().unwrap();
+		let theme = dir.path().join("themes/mine");
+		std::fs::create_dir_all(theme.join("canvas")).unwrap();
+		std::fs::write(
+			theme.join("theme.toml"),
+			"[theme]\nid = \"mine\"\nname = \"Mine\"\nrenderers = [\"canvas\"]\n",
+		)
+		.unwrap();
+		std::fs::write(
+			dir.path().join("installer.toml"),
+			"[product]\nid = \"a.b\"\nname = \"Thing\"\npublisher = \"Pub\"\nversion = \"1.0\"\n",
+		)
+		.unwrap();
+		let check = |light: &str, t: &Target| {
+			std::fs::write(theme.join("canvas/light.json"), light).unwrap();
+			let p = li_engine::Project::load_installer_dir(dir.path()).unwrap();
+			let mut d = Vec::new();
+			check_runtime(&p, &[t, t], &mut d);
+			d.retain(|d| d.code == "canvas-theme-invalid");
+			d
+		};
+		let mut lintel = Target::new("windows-x86_64", "canvas");
+		lintel.theme = Some("mine".into());
+		assert!(check(r##"{"roles": {"surface.app": "#000000"}}"##, &lintel).is_empty());
+		for bad in [
+			"{",
+			r#"{"roles": {"surface.app": "red"}}"#,
+			r##"{"roles": {"surface.nope": "#000000"}}"##,
+		] {
+			let found = check(bad, &lintel);
+			assert_eq!(found.len(), 1, "{bad}: {found:?}");
+			assert_eq!(found[0].severity, crate::diag::Severity::Error);
+			assert_eq!(
+				found[0].file.as_deref(),
+				Some("installer/themes/mine/canvas/light.json")
+			);
+		}
+		let mut web = Target::new("windows-x86_64", "web");
+		web.theme = Some("mine".into());
+		assert!(check("{", &web).is_empty());
+	}
+
+	#[test]
+	fn every_bundled_example_stays_quiet_about_its_canvas_targets() {
+		let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+		let mut canvas = 0;
+		for name in [
+			"neutral",
+			"tauri-notes",
+			"planboard",
+			"startup-helper",
+			"lt-fizz",
+		] {
+			let p = li_engine::Project::load(&examples.join(name)).unwrap();
+			let targets: Vec<&Target> = p
+				.installer
+				.targets
+				.iter()
+				.filter(|t| t.renderer == "canvas")
+				.collect();
+			canvas += targets.len();
+			let mut d = Vec::new();
+			check_runtime(&p, &targets, &mut d);
+			assert!(d.is_empty(), "{name}: {d:?}");
+		}
+		assert!(canvas > 0);
 	}
 
 	#[test]

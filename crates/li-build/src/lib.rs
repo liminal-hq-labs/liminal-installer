@@ -7,6 +7,7 @@
 //! crate, so there is one set of outputs, one set of checks that a build refuses on, and one
 //! way to find a runtime.
 //!
+//! - [`canvas_theme`]: the colour overrides a theme carries for the Lintel window.
 //! - [`build`]: [`Builder`] and [`NativeBuilder`] write a target's outputs; [`report::build_target`]
 //!   adds the partial folder, cancel and the [`BuildReport`].
 //! - [`check`], [`diag`]: the project checks and their findings, with an optional structured
@@ -20,6 +21,7 @@
 //! This crate has no UI dependency. With the `ts` feature its wire types derive `ts_rs::TS`.
 
 pub mod build;
+pub mod canvas_theme;
 pub mod catalogue;
 pub mod check;
 pub mod composite;

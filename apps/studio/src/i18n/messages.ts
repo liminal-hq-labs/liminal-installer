@@ -2226,6 +2226,7 @@ export const enMessages = {
 	'runtime.reach.windows95': 'Windows 95 and later',
 	'runtime.reach.windows10': 'Windows 10, build {build} and later',
 	'runtime.reach.windows10any': 'Windows 10 and later',
+	'runtime.reach.linux': 'Linux',
 	'runtime.reach.unknown': 'Not known yet',
 	'runtime.reach.x64': '64-bit only',
 	'runtime.below.not-applicable': 'Not applicable: nothing older is supported',
@@ -2240,6 +2241,10 @@ export const enMessages = {
 	'runtime.note.size-measured-at-build': 'The size is read when a build finds the runtime file.',
 	'runtime.note.older-windows-keeps-classic':
 		'Windows 95 to 2000 keep the classic look; Windows XP to 8.1 get themed controls with the classic layout.',
+	'runtime.note.draws-own-title-bar': 'Lintel draws its own title bar.',
+	'runtime.note.no-backdrop': 'No Mica or Acrylic yet.',
+	'runtime.note.linux-window-not-built':
+		'The window is not built for Linux yet: a Linux build installs through the terminal engine.',
 	'runtime.checks.title': 'Checks for this target',
 	'runtime.settings.title': 'Settings for {name}',
 	'runtime.settings.none': 'This option has no settings.',
@@ -2305,6 +2310,7 @@ export const enMessages = {
 	'runtime.outcome.modern-look': 'The modern look',
 	'runtime.outcome.web-window': 'The web window',
 	'runtime.outcome.winui-window': 'The WinUI 3 window',
+	'runtime.outcome.canvas-window': 'The Lintel window',
 	'runtime.outcome.runs-fallback': 'The fallback target runs',
 	'runtime.outcome.message': 'A message says what is needed, and setup stops',
 	'runtime.outcome.not-built': 'Nothing: this runtime is not built',
