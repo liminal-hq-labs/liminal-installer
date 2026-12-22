@@ -251,6 +251,7 @@ pub unsafe extern "C" fn li_run(args_json: *const c_char, callbacks: *const LiCa
 		&& let Ok(exe) = std::env::current_exe()
 		&& let Some(shell) = exe.parent()
 	{
+		let dir = session.install_dir().unwrap_or(dir);
 		keep_shell(shell, Path::new(&dir));
 	}
 	code_of(&result)

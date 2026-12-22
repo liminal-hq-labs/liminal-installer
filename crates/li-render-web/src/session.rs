@@ -82,6 +82,13 @@ impl Session {
 		});
 	}
 
+	/// The install folder the person's answers have left, once a page has been answered: the one
+	/// chosen on the folder page, which [`RunInfo::install_dir`](crate::wire::RunInfo) (the
+	/// default the run started with) does not follow.
+	pub fn install_dir(&self) -> Option<String> {
+		self.shared.install_dir.lock().ok()?.clone()
+	}
+
 	/// What changed on the page when its values became `state`.
 	pub fn update(&self, state: &Map<String, Value>) -> PageUpdate {
 		self.shared.update(state)

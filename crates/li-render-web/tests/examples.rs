@@ -10,7 +10,8 @@ use li_engine::{Project, bundle::bundle_project, pack_payload};
 use li_model::Receipt;
 use li_model::{Accent, Backdrop, Titlebar};
 use li_pack::{SigningKey, generate_keypair};
-use li_render_web::{PageKind, RunEvent};
+use li_render_web::cli::parse_args;
+use li_render_web::{PageAnswer, PageKind, RunEvent, Session};
 use predicates::prelude::*;
 use tempfile::TempDir;
 
@@ -427,4 +428,77 @@ fn a_one_file_setup_installs_from_its_own_pack_and_cleans_up() {
 		Vec::<String>::new(),
 		"the temporary copy is removed"
 	);
+}
+
+/// Set for the child process that plays the person, to the scratch folder it installs in.
+const PLAY: &str = "LI_TEST_PLAY_FOLDER";
+
+/// A window's front end answers each page with every value it was shown, the flow's `install_dir`
+/// beside the `install.path` the folder field binds, so the new folder has to win over the echo.
+#[test]
+fn a_folder_chosen_on_the_page_is_where_it_installs() {
+	let Some(root) = std::env::var_os(PLAY).map(PathBuf::from) else {
+		// The run writes shortcuts under the home folder, so it gets a process of its own.
+		let s = Scratch::new();
+		std::fs::create_dir_all(s.path("home/data")).unwrap();
+		std::fs::create_dir_all(s.path("tmp")).unwrap();
+		let status = std::process::Command::new(std::env::current_exe().unwrap())
+			.args([
+				"--exact",
+				"a_folder_chosen_on_the_page_is_where_it_installs",
+			])
+			.env(PLAY, s.dir.path())
+			.env("HOME", s.path("home"))
+			.env("XDG_DATA_HOME", s.path("home/data"))
+			.env("TMPDIR", s.path("tmp"))
+			.status()
+			.unwrap();
+		assert!(status.success());
+		return;
+	};
+	let (key, _) = generate_keypair().unwrap();
+	let payload = root.join("payload.lip");
+	std::fs::write(
+		&payload,
+		lip("lt-fizz", "windows-x86_64:web", "1.0.0", &key),
+	)
+	.unwrap();
+	let chosen = root.join("chosen").to_string_lossy().into_owned();
+	let cli = parse_args([
+		"liminal-runner".into(),
+		"install".into(),
+		"--install-dir".into(),
+		root.join("app").into_os_string(),
+		"--lip".into(),
+		payload.into_os_string(),
+	])
+	.unwrap();
+	let session = Session::spawn(cli.runner);
+	let mut picked = false;
+	while let Some(event) = session.recv() {
+		match event {
+			RunEvent::Page { page } if page.kind != PageKind::Commit => {
+				if picked {
+					assert_eq!(page.vars["install.path"], chosen, "{}", page.step);
+				}
+				let mut state = page.state;
+				state.insert("licence.accepted".into(), "yes".into());
+				if page.step == "folder" {
+					state.insert("install.path".into(), chosen.clone().into());
+					picked = true;
+				}
+				session.answer(PageAnswer {
+					action: "next".into(),
+					state,
+				});
+			}
+			RunEvent::Failed { message } => panic!("{message}"),
+			_ => {}
+		}
+	}
+	assert_eq!(session.install_dir().as_deref(), Some(chosen.as_str()));
+	session.finish().unwrap();
+	assert!(picked, "the flow has a folder page");
+	assert!(Path::new(&chosen).join("FIZZ.EXE").is_file());
+	assert!(!root.join("app").exists());
 }
