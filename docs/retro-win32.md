@@ -189,7 +189,7 @@ The compiled project is `li-retro`'s `Project`, format version 5 (4, 3 and 2 are
 
 ## Follow-ups
 
-- Run it on the Windows Me machine, on Windows 95 and 98 if a machine or image is available, and on 64-bit Windows 11.
+- Run it on Windows 98 and retail Windows 95 if an image becomes available (Windows Me, Windows 95 OSR2.5 and 64-bit Windows 11 have run it; see [runtime-options.md](runtime-options.md#what-has-been-run)).
 - The launch-after-setup box, a repair command and `launch`, URL schemes and the shell verbs beyond `open`, and a per-machine install with an administrator prompt.
 - A Unicode path for Windows NT: `...W` imports behind a runtime check, so a name outside the ANSI code page survives.
 - Draw the theme's art in the banner from the compiled layout.
