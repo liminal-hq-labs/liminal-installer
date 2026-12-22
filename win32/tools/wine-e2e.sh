@@ -516,6 +516,60 @@ PY
 	unset LISETUP_WEBVIEW2_URL
 }
 
+# The one-file setup of a `canvas` target (WP-RTO-11e), with stand-ins for the canvas runner as above. It needs no WebView2, so on Wine's 64-bit Windows 10 or
+# later the first stage starts the modern program; `/CLASSIC` runs the pack in the file and exit code 4 falls back. High contrast is not tested here (Wine does
+# not answer the query with a setting a test can change); `li-retro`'s host tests cover the choice.
+run_composite_canvas() {
+	local project=lt-fizz name="Lieutenant Fizz — Episode One"
+	local copy="$WORK/$project-canvas" cmd="$WINEPREFIX/drive_c/windows/system32/cmd.exe"
+	win "$WORK" cmd /c exit 0 || true
+	[ -f "$cmd" ] || fail "canvas: no cmd.exe in the prefix"
+	rm -rf "$copy"
+	cp -r "$ROOT/examples/$project" "$copy"
+	printf '\n[[target]]\nid = "windows-x86_64"\nrenderer = "canvas"\ntheme = "fizz-modern"\nfallback = "windows-x86:win32-classic"\noutputs = ["setup-exe"]\n' >> "$copy/installer/installer.toml"
+	python3 -I "$HERE/tools/exit-code-exe.py" 4 "$WORK/exit4.exe"
+	local variant exe out
+	for variant in cmd exit4; do
+		[ "$variant" = cmd ] && exe="$cmd" || exe="$WORK/exit4.exe"
+		out="$WORK/canvas-$variant"
+		"$LIMINST" build -C "$copy" -t windows-x86_64:canvas --version 1.0.0 -o "$out" --canvas-runner "$exe" --win32-runtime "$HERE/dist/SETUP.EXE" > /dev/null
+		[ -f "$out/lt-fizz-1.0.0-setup.exe" ] || fail "canvas: no setup.exe was built"
+	done
+	python3 -I - "$WORK/canvas-cmd/lt-fizz-1.0.0-setup.exe" << 'PY' || fail "canvas: the trailer does not say runtime 3"
+import sys
+d = open(sys.argv[1], "rb").read()
+sys.exit(0 if d[-48:-40] == b"LISETUP2" and d[-8] == 3 else 1)
+PY
+	local dir="$WINEPREFIX/drive_c/Program Files (x86)/$name" code=0
+	left() { find "$WINEPREFIX/drive_c/users" -name 'liminal-setup-*' | head -1; }
+	(cd "$WORK/canvas-cmd" && timeout 120 xvfb-run -a wine lt-fizz-1.0.0-setup.exe /ELEVATED /c exit 7 > /dev/null 2>&1) || code=$?
+	[ "$code" = 7 ] || fail "canvas: the runner's exit code 7 came back as $code"
+	[ -z "$(left)" ] || fail "canvas: the unpacked folder was left: $(left)"
+	echo "wine-e2e: canvas: with no WebView2 the first stage runs the modern program, returns its exit code (7) and removes its folder"
+	printf 'licence choose licence.accepted yes\n' > "$WORK/composite.play"
+	printf '' > "$WORK/empty.play"
+	local how setup_dir
+	for how in classic exit4; do
+		local switch=/CLASSIC
+		setup_dir="$WORK/canvas-cmd"
+		[ "$how" = exit4 ] && switch="" setup_dir="$WORK/canvas-exit4"
+		code=0
+		(cd "$setup_dir" && timeout 120 xvfb-run -a -s "-screen 0 1024x768x24" bash -c 'wine lt-fizz-1.0.0-setup.exe /ELEVATED $3 /PLAY "$1" /DUMP "$2"; rc=$?; wineserver -w; exit $rc' bash "$WORK/composite.play" "$WORK/canvas-$how.dump" "$switch" > /dev/null 2>&1) || code=$?
+		dir="$WINEPREFIX/drive_c/Program Files (x86)/$name"
+		[ -d "$dir" ] || dir="$WINEPREFIX/drive_c/Program Files/$name"
+		[ "$code" = 0 ] && [ -f "$dir/FIZZ.EXE" ] || fail "canvas: $how did not install with the classic setup (rc $code)"
+		local wdir="C:\\Program Files (x86)\\$name"
+		[ -d "$WINEPREFIX/drive_c/Program Files (x86)/$name" ] || wdir="C:\\Program Files\\$name"
+		win "$WORK" "$wdir\\UNINST.EXE" /U "$wdir" /PLAY "$WORK/empty.play" /DUMP "$WORK/canvas.undump" || true
+		[ ! -d "$dir" ] || fail "canvas: the uninstall after $how left the install folder"
+	done
+	echo "wine-e2e: canvas: /CLASSIC, and a modern program that ends with exit code 4, run the classic setup from the file"
+	code=0
+	(cd "$WORK/canvas-exit4" && timeout 120 xvfb-run -a wine lt-fizz-1.0.0-setup.exe /ELEVATED /MODERN > /dev/null 2>&1) || code=$?
+	[ "$code" = 4 ] || fail "canvas: /MODERN with exit code 4 returned $code, not 4"
+	echo "wine-e2e: canvas: /MODERN does not fall back"
+}
+
 # An install over an earlier one carries the earlier receipt's records into its own. `upgrade`: 1.0.0 with the bonus levels and the .FZS type, then 1.1.0 with
 # its defaults. `reinstall`: 1.0.0 twice with the same choices, so the second run finds every folder already there. Either way the uninstall that follows
 # must leave nothing of the product: no file, no folder, no Start menu folder, no .fzs type and no Add/Remove Programs entry. The uninstaller's own copy in
@@ -658,6 +712,7 @@ want identity && run_identity
 want look && run_look auto system 15
 want look && run_look modern theme 7
 want composite && run_composite
+want composite && run_composite_canvas
 want over && run_over upgrade
 want over && run_over reinstall
 want over && run_over read-only

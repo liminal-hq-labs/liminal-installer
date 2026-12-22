@@ -2,6 +2,14 @@
 
 What is done and what is next, newest first. Decisions are in [decisions.md](decisions.md); behaviour is in `SPEC.md`.
 
+## 2026-12-22: Canvas in the one-file setup (WP-RTO-11e)
+
+**Done.** A `windows-x86_64:canvas` target's `setup-exe` is the Win32 first stage, the classic fallback, and a deflated pack of the canvas runner and what it reads; `setup-exe-raw` is the runner with the same files appended (D266). The first stage knows runtime code 3 and runs the classic setup when Windows' high contrast is on. The runner is found by `--canvas-runner`, `LIMINST_CANVAS_RUNNER` or a checkout's build; with none, builds are what they were. `SETUP.EXE` gains 88 bytes of code and no bytes on disk (166,400).
+
+**Evidence.** `~/Documents/Liminal HQ/Liminal Installer/runtime-options/WP-RTO-11/e/` (README; a real Lintel window from the S4 spike, carried in the composite and drawn under Wine).
+
+**Next.** The canvas runner (WP-RTO-11d), its licence notice (11g), the Studio card and its Preferences entry (11f), and the Windows 11 pass (11h). High contrast and the unpack time have not been run on Windows.
+
 ## 2026-12-22: A silent uninstall stays silent (WP-W95-2)
 
 **Done.** `UNINST.EXE /U /S` now passes `/S` (and `/COMPONENTS=`) to its temporary copy, so the copy shows no confirm page and the first program returns the real exit code (0 on success) instead of blocking until someone clicks Remove (D256). The arguments are built by `li_retro::app::temp_copy_args` (host-tested). `wine-e2e.sh`'s `uninstall-wait` silent run now scripts a Cancel click on the confirm page: a copy that showed the page would end with 3; it ends with 0 and everything removed. `SETUP.EXE` is 166,400 bytes (was 165,888), same 114 imports.

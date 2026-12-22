@@ -273,6 +273,24 @@ const WINUI_WINDOWS: &[Row] = &[Row {
 	families: &["windows"],
 }];
 
+/// The one-file setups a `windows-x86_64` `canvas` target can write.
+const CANVAS_WINDOWS: &[Row] = &[
+	Row {
+		names: &["setup-exe"],
+		description: "One setup.exe: the Win32 first stage, the canvas runner and the payload, with the classic fallback inside",
+		tool: None,
+		built: true,
+		families: &["windows"],
+	},
+	Row {
+		names: &["setup-exe-raw"],
+		description: "The canvas runner with the payload appended, with no first stage",
+		tool: None,
+		built: true,
+		families: &["windows"],
+	},
+];
+
 /// Whether `name` is on `PATH`.
 pub fn tool_present(name: &str) -> bool {
 	std::env::var_os("PATH").is_some_and(|paths| {
@@ -318,6 +336,9 @@ fn tables_for(target: &Target) -> Vec<&'static Row> {
 			.chain(NATIVE.iter())
 			.collect(),
 		"winui3" => WINUI_WINDOWS.iter().chain(NATIVE.iter()).collect(),
+		_ if crate::canvas::is_windows_canvas(target) => {
+			CANVAS_WINDOWS.iter().chain(NATIVE.iter()).collect()
+		}
 		_ => NATIVE.iter().collect(),
 	}
 }
@@ -405,10 +426,12 @@ mod tests {
 			}
 		}
 		assert!(!is_native_output("setup-exe"));
-		assert!(!makes_output(
-			&target("windows-x86_64", "canvas"),
-			"setup-exe"
-		));
+		for name in ["setup-exe", "setup-exe-raw"] {
+			assert!(makes_output(&target("windows-x86_64", "canvas"), name));
+			for id in ["linux-x86_64", "windows-x86"] {
+				assert!(!makes_output(&target(id, "canvas"), name), "{id}");
+			}
+		}
 		assert!(makes_output(&target("dos-x86", "tui-retro"), "floppy-1440"));
 		assert!(!makes_output(&target("dos-x86", "tui-retro"), "deb"));
 		assert!(makes_output(&target("linux-x86_64", "web"), "web"));

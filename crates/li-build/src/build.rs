@@ -55,6 +55,9 @@ pub struct BuildRequest<'a> {
 	/// without it one is looked for as `crate::runtimes::find_winui_shell` says, and `setup-exe` is skipped when
 	/// there is none.
 	pub winui_shell: Option<PathBuf>,
+	/// The canvas runner to carry in a Windows `canvas` target's `setup-exe`; without it one is looked for as
+	/// `crate::runtimes::find_canvas_runner` says, and `setup-exe` is skipped when there is none.
+	pub canvas_runner: Option<PathBuf>,
 	/// The `SETUP.EXE` to carry in a `win32-classic` target's outputs (see `crate::dos`).
 	pub win32_runtime: Option<PathBuf>,
 	/// The `SETUP.EXE` to carry in a `win16` target's outputs (see `crate::dos`).
@@ -202,6 +205,33 @@ impl Builder for NativeBuilder {
 					built.extend(NativeBuilder.build(&again, progress, cancel)?);
 				}
 				return Ok(built);
+			}
+		}
+		if crate::canvas::is_windows_canvas(req.target) {
+			let outputs = if !req.outputs.is_empty() {
+				req.outputs.clone()
+			} else {
+				req.target.outputs.clone()
+			};
+			if outputs.iter().any(|o| crate::canvas::is_setup_output(o)) {
+				std::fs::create_dir_all(&req.out_dir)
+					.map_err(|e| PackageError::io(&req.out_dir, e))?;
+				// With no runner the setup outputs fall through and are skipped like any other output
+				// this build cannot write.
+				if let Some(mut built) = crate::canvas::build(req, &outputs, progress, cancel)? {
+					let rest: Vec<String> = outputs
+						.into_iter()
+						.filter(|o| !crate::canvas::is_setup_output(o))
+						.collect();
+					if !rest.is_empty() {
+						let again = BuildRequest {
+							outputs: rest,
+							..req.clone()
+						};
+						built.extend(NativeBuilder.build(&again, progress, cancel)?);
+					}
+					return Ok(built);
+				}
 			}
 		}
 		let info = PackageInfo::from_project(

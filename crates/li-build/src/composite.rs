@@ -1,4 +1,4 @@
-// The one-file `setup.exe` of a Windows `web` target: the Win32 first stage with its packs appended.
+// The one-file `setup.exe` of a Windows target: the Win32 first stage with its packs appended.
 //
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
@@ -10,8 +10,8 @@
 //! The layout and the trailer are `li_retro::chooser`'s, read by the stub (`win32/setup/src/chooser.rs`)
 //! at run time (D232). The classic pack is the fallback target's own `SETUP.LPK`, and the modern pack
 //! holds the web runner with the payload beside it (stored, since the payload is compressed already), or
-//! the WinUI 3 shell's folder with its subfolders (deflated, `crate::winui`), so the project's files are
-//! carried twice (D240).
+//! the WinUI 3 shell's folder with its subfolders (deflated, `crate::winui`), or the canvas runner and
+//! what it reads (deflated, `crate::canvas`), so the project's files are carried twice (D240).
 //! The stub is stamped with the product's icons, Version tab and a manifest whose execution level
 //! follows the modern target's scope (D233), and the x64 runner itself is not stamped (D234).
 
@@ -19,7 +19,9 @@ use std::path::Path;
 
 use li_model::Scope;
 use li_package::{PackageError, PackageInfo};
-use li_retro::chooser::{Located, MODERN_FLOOR_BUILD, RUN, Runtime, Trailer, Webview2};
+use li_retro::chooser::{
+	CANVAS_FLOOR_BUILD, Located, MODERN_FLOOR_BUILD, RUN, Runtime, Trailer, Webview2,
+};
 use li_stamp::ExecutionLevel;
 
 use crate::build::{BuildError, BuildRequest, BuiltArtefact};
@@ -45,7 +47,7 @@ pub struct Parts<'a> {
 	/// What the first stage does when WebView2 is missing (`[target.window] webview2`).
 	pub webview2: Webview2,
 	/// Whether the pack deflates its chunks. The web runner's files are compressed already; the
-	/// WinUI 3 shell's folder is not.
+	/// WinUI 3 shell's folder and the canvas runner are not.
 	pub deflate: bool,
 }
 
@@ -90,22 +92,31 @@ fn short_path(
 
 /// The pack of the modern program's files: `RUN.EXE` (named by its long name) first.
 fn modern_pack(parts: &Parts) -> Result<Vec<u8>, String> {
-	use li_lpk::writer::{FileSpec, Options, pack};
-	let mut specs = Vec::new();
+	use li_lpk::writer::FileSpec;
 	let mut run = FileSpec::new(
 		String::from_utf8_lossy(RUN).into_owned(),
 		parts.run.1.to_vec(),
 	);
 	run.long_name = parts.run.0.to_owned();
-	specs.push(run);
+	pack_files(Some(run), &parts.files, parts.deflate)
+}
+
+/// One volume holding `first`, when there is one, and `files` under legal short names.
+fn pack_files(
+	first: Option<li_lpk::writer::FileSpec>,
+	files: &[(&str, &[u8])],
+	deflate: bool,
+) -> Result<Vec<u8>, String> {
+	use li_lpk::writer::{FileSpec, Options, pack};
+	let mut specs: Vec<FileSpec> = first.into_iter().collect();
 	let mut folders = std::collections::BTreeMap::new();
-	for (i, (name, bytes)) in parts.files.iter().enumerate() {
+	for (i, (name, bytes)) in files.iter().enumerate() {
 		let mut f = FileSpec::new(short_path(name, i, &mut folders), bytes.to_vec());
 		f.long_name = (*name).to_owned();
 		specs.push(f);
 	}
 	// Level 0 stores every chunk: a payload is compressed already, and the stub copies it back out.
-	let opts = if parts.deflate {
+	let opts = if deflate {
 		Options::default()
 	} else {
 		Options {
@@ -118,6 +129,24 @@ fn modern_pack(parts: &Parts) -> Result<Vec<u8>, String> {
 		[volume] => Ok(volume.clone()),
 		_ => Err("the modern pack came out in more than one volume".to_owned()),
 	}
+}
+
+/// `runner` with `files` appended under a `LISETUP1` trailer (`li_runner::appended`): the one-file
+/// setup with no first stage, which any program built on `li-runner` unpacks and reads.
+pub fn append_to_runner(
+	runner: &[u8],
+	files: &[(&str, &[u8])],
+	deflate: bool,
+) -> Result<Vec<u8>, String> {
+	let pack = pack_files(None, files, deflate)?;
+	let mut out = Vec::with_capacity(runner.len() + pack.len() + li_runner::appended::TRAILER_LEN);
+	out.extend_from_slice(runner);
+	out.extend_from_slice(&pack);
+	out.extend_from_slice(&li_runner::appended::trailer(
+		runner.len() as u64,
+		pack.len() as u64,
+	));
+	Ok(out)
 }
 
 /// The composite file's bytes.
@@ -145,7 +174,10 @@ pub fn compose(parts: &Parts) -> Result<Vec<u8>, String> {
 		modern: Some(modern_at),
 		runtime: parts.runtime,
 		webview2: parts.webview2,
-		floor: MODERN_FLOOR_BUILD,
+		floor: match parts.runtime {
+			Runtime::Canvas => CANVAS_FLOOR_BUILD,
+			Runtime::Web | Runtime::WinUi => MODERN_FLOOR_BUILD,
+		},
 	};
 	out.extend_from_slice(&trailer.to_bytes());
 	Ok(out)

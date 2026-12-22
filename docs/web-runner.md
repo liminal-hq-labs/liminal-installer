@@ -95,6 +95,8 @@ bun run runner:dev                    # the shell against the Vite dev server on
 
 ## One file for Windows
 
+A `windows-x86_64:canvas` target builds the same file with the canvas runner as the modern program (see [runtime-options.md](runtime-options.md#one-file-for-a-lintel-target)); what differs is the modern pack and runtime code 3.
+
 A Windows `web` target built with a runner writes `<slug>-<version>-setup.exe` beside `web/` when its outputs name `setup-exe`. It is not the runner: it is the Win32 `SETUP.EXE`, which starts on Windows 95 and later and chooses (D231, D232):
 
 ```text
@@ -106,7 +108,7 @@ SETUP.EXE (stamped stub) | SETUP.LPK (the fallback's, when one is named) | store
 | 8 | the magic `LISETUP2` |
 | 8 + 8 | the classic pack's offset (from the start of the file) and length, little-endian; zeros with no fallback |
 | 8 + 8 | the modern pack's offset and length |
-| 1 | what the modern program needs: 1 the web runner (WebView2), 2 the WinUI 3 shell (nothing; it carries its own runtime) |
+| 1 | what the modern program needs: 1 the web runner (WebView2), 2 the WinUI 3 shell (nothing; it carries its own runtime), 3 the canvas runner (nothing; high contrast prefers the classic setup) |
 | 1 | what to do when WebView2 is missing, the target's `[target.window] webview2` (D253): 0 `fallback`, 1 `bootstrap`, 2 `require` |
 | 2 | zero (a trailer with anything here is not read) |
 | 4 | the lowest Windows build the modern program runs on (17763, Windows 10 1809) |
@@ -121,6 +123,7 @@ The trailer counts only when the packs follow each other and the last ends where
 | Windows 10 1809 or later, 64-bit, no WebView2 | what `webview2` says (below) |
 | Anything lower (Windows 95 to 8.1, Windows 10 before 1809, 32-bit Windows 10 or 11) with a fallback | the classic setup inside the file |
 | The same with no fallback | a message box that names the first missing thing (Windows, 64-bit) |
+| A canvas runner (code 3) where it can run, with Windows high contrast on and a fallback | the classic setup inside the file, which draws in the system colours; with no fallback the canvas runner runs |
 | `/CLASSIC` | the classic setup, whatever the machine; a message when the file has none |
 | `/MODERN` | the runner, whatever the machine says |
 
