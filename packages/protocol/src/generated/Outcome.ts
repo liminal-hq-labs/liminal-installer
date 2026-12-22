@@ -3,4 +3,4 @@
 /**
  * What a person sees on a kind of Windows.
  */
-export type Outcome = "classic-look" | "themed-controls-classic-layout" | "modern-look" | "web-window" | "winui-window" | "runs-fallback" | "message" | "not-built";
+export type Outcome = "classic-look" | "themed-controls-classic-layout" | "modern-look" | "web-window" | "winui-window" | "canvas-window" | "runs-fallback" | "message" | "not-built";

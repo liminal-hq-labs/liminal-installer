@@ -24,9 +24,11 @@ A project chooses, per Windows target, how its setup program is built, what it c
 | `win32-modern` | Windows, modern look | `win32-classic`, `look = "auto"` or `"modern"` | `windows-x86`, `windows-x86_64` | Ready |
 | `web-native` | Web window, native fit | `web` | `windows-x86_64` | Ready |
 | `winui3` | WinUI 3 | `winui3` | `windows-x86_64` | Experimental |
-| `lintel` | Lintel canvas | `canvas` | `windows-x86_64`, `linux-x86_64` | Placeholder |
+| `lintel` | Lintel canvas | `canvas` | `windows-x86_64`, `linux-x86_64` | Experimental |
 
-`win32-classic` keeps its renderer id although it can now look modern: renaming it would break projects, receipts and goldens (D227). A target with the `tui` renderer, or on another operating system, has no option.
+`win32-classic` keeps its renderer id although it can now look modern: renaming it would break projects, receipts and goldens (D227). A target with the `tui` renderer, or on a system no option lists, has no option.
+
+The `lintel` option is described and checked, and nothing builds its window yet: a `canvas` target builds what a `canvas` target builds without it, on Windows and on Linux, and a Windows `setup-exe` is skipped with a note.
 
 ## In installer.toml
 
@@ -42,7 +44,7 @@ fallback = "windows-x86:win32-classic"
 look   = "auto"            # auto | classic | modern
 accent = "system"          # system | theme
 
-[target.window]            # web and winui3 only
+[target.window]            # web and winui3; canvas reads accent only
 titlebar             = "native"    # native | custom
 backdrop             = "mica"      # mica | acrylic | none
 solid_when_unfocused = true
@@ -71,15 +73,30 @@ Every key is optional, and a table that is missing stays missing when the file i
 | Windows, modern look | 221 KB stamped | Nothing | Windows 95 and later | Windows 95 to 2000 keep the classic look |
 | Web window, native fit | 14.1 MB runner | Microsoft Edge WebView2 | Windows 10 1809 and later, 64-bit | The fallback target, or a message |
 | WinUI 3 | 68 MB in 240 files, 26 MB zipped | Nothing; it carries its own runtime | Windows 10 1809 and later, 64-bit | The fallback target, or a message |
-| Lintel canvas | Unknown | Unknown | Unknown | Unknown |
+| Lintel canvas, Windows | 12.5 MB in one file | Nothing | Windows 10 1809 and later, 64-bit | The fallback target, or a message |
+| Lintel canvas, Linux | Unknown | Nothing | 64-bit Linux | Not applicable |
+
+The Lintel estimate is the Lintel spike's CPU build (7.8 MB) plus the engine as `li_setup.dll` measures it (4.6 MB). `runtime_options()` states the Windows facts, and `options_for_target_id("linux-x86_64")` gives the Linux ones.
 
 DOS and Windows 3.1 have no estimate: the runtime file the build finds is measured at build time.
 
 ## What runs where
 
-`runtime_matrix(project, target)` gives one row for each kind of Windows: Windows 95 to Me, NT 4 and 2000, XP, Vista to 8.1, Windows 10 before 1809, Windows 10 1809 and later, Windows 11, 32-bit Windows 10 and 11, and ARM64 Windows 11. A row says what the person sees (`classic-look`, `themed-controls-classic-layout`, `modern-look`, `web-window`, `winui-window`, `runs-fallback`, `message` or `not-built`), which target runs it, and how sure that is: `verified` (run on that Windows), `by-reading` (worked out from the code and documentation) or `not-verified`. Rows nobody has run are shown, not hidden. A DOS, Windows 3.1 or non-Windows target has no rows.
+`runtime_matrix(project, target)` gives one row for each kind of Windows: Windows 95 to Me, NT 4 and 2000, XP, Vista to 8.1, Windows 10 before 1809, Windows 10 1809 and later, Windows 11, 32-bit Windows 10 and 11, and ARM64 Windows 11. A row says what the person sees (`classic-look`, `themed-controls-classic-layout`, `modern-look`, `web-window`, `winui-window`, `canvas-window`, `runs-fallback`, `message` or `not-built`), which target runs it, and how sure that is: `verified` (run on that Windows), `by-reading` (worked out from the code and documentation) or `not-verified`. Rows nobody has run are shown, not hidden. A DOS, Windows 3.1 or non-Windows target has no rows.
 
-With `look = "auto"`, Windows 95 to 2000 keep the classic look, XP to 8.1 get themed controls with the classic layout and font, and Windows 10 and later get the modern look. With `modern`, everything from XP up is modern and Windows 95 to 2000, which have no themes, stay classic. A `web` or `winui3` target runs its `fallback` on every Windows below its reach, or shows a message when it has none.
+With `look = "auto"`, Windows 95 to 2000 keep the classic look, XP to 8.1 get themed controls with the classic layout and font, and Windows 10 and later get the modern look. With `modern`, everything from XP up is modern and Windows 95 to 2000, which have no themes, stay classic. A `web`, `winui3` or `canvas` target runs its `fallback` on every Windows below its reach, or shows a message when it has none. Every `canvas` row is `not-verified`.
+
+## A Lintel target
+
+A `canvas` target on `windows-x86_64` or `linux-x86_64` is the `lintel` option (D257). Its window draws its own title bar and reads one `[target.window]` key, `accent` (D258).
+
+A theme may carry `canvas/light.json` and `canvas/dark.json`, which change colour roles for the Lintel window and nothing else (D259):
+
+```json
+{ "name": "Mine", "base": "afterglow-light", "roles": { "surface.app": "#f3f3f3" } }
+```
+
+`roles` is required, `name` and `base` are optional, and no other key is read. A role is `group.field` from `CANVAS_ROLES`, a base is one of `CANVAS_BASES` (both in `li-build`'s `canvas_theme.rs`) and a colour is `#rrggbb`. `liminst check` reads the files of the theme each `canvas` target draws with and reports `canvas-theme-invalid`.
 
 ## One file for a web target
 
@@ -114,10 +131,10 @@ On ReactOS a second install from the same read-only CD now works: the "Windows e
 | `fallback-cycle` | Error | Following `fallback` leads back to the target |
 | `fallback-family` | Error | The fallback is another operating system family |
 | `fallback-not-lower` | Error | The fallback does not reach any lower than the target |
-| `fallback-placeholder` | Error | The fallback's runtime is not built yet |
-| `window-field-unused` | Warning | A `[target.win32]` or `[target.window]` table, or a `winui3` key, that the renderer does not read |
+| `fallback-placeholder` | Error | The fallback is a `canvas` target outside Windows, which has no window yet |
+| `window-field-unused` | Warning | A `[target.win32]` or `[target.window]` table, or a `winui3` or `canvas` key, that the renderer does not read. For `canvas`: `webview2`, `solid_when_unfocused`, `titlebar = "native"` and any `backdrop` but `none` |
 | `webview2-no-fallback` | Warning | `webview2 = "fallback"` with no `fallback` named |
-| `runtime-placeholder` | Error | A `canvas` target, when `REFUSE_PLACEHOLDER_RUNTIME` is on; off today because the examples and the `tauri-app` template build `canvas` targets (D238) |
+| `canvas-theme-invalid` | Error | A `canvas/light.json` or `canvas/dark.json` of a theme a `canvas` target draws with is not JSON of that shape, or names a colour, role or base that is not one |
 | `runtime-outweighs-product` | Warning | A `winui3` target whose files total under 50 MB |
 
 ## The title bar
@@ -141,11 +158,12 @@ These are recorded, not hidden. The decisions that raised them are D229 to D246;
 - **Matrix rows.** Windows 11 and the Windows 95 to Me row are verified, the latter by runs on Windows Me and Windows 95 OSR2.5; nothing has run on Windows 98. The other rows are by reading or not verified.
 - **Payload twice.** The composite carries the product's files twice (D240). The first stage unpacks the runtime before the window; WP-RTO-12 measured the web file at about 1.0 s from launch to window on Windows 11 (the earlier 4.3 s did not reproduce), a quarter of a second of it the stage's own unpacking and most of the rest Windows scanning the freshly written runner and the runner's own start. Nothing in the stage is worth changing (`WP-RTO-12/findings-startup.md`).
 - **Classic look and an em dash.** The stock font has no em dash on Windows 11, Me and 95 (on Me and 95 it is the system's own font, which draws the same bar in the Start menu, not ours), so a product name such as "Lieutenant Fizz — Episode One" draws a bar in the banner; ReactOS and the modern look draw it.
-- **Lintel.** A placeholder; `runtime-placeholder` is built but off while examples use `canvas` (D238).
+- **Lintel.** Nothing builds the window yet, on Windows or Linux. Its size is an estimate, no matrix row is verified, and the Studio draws a placeholder for its preview. A `titlebar` or `backdrop` left at its default is told apart from a written one only by reading `installer.toml`.
 
 ## Where the rules live
 
 - `crates/li-model/src/runtime.rs`: the types and their defaults.
-- `crates/li-build/src/runtime.rs`: `runtime_options()`, `runtime_matrix()`, `option_id_for()` and the constants that switch the placeholder and the not-built refusals.
+- `crates/li-build/src/runtime.rs`: `runtime_options()`, `runtime_matrix()`, `option_id_for()` and `options_for_target_id()`.
+- `crates/li-build/src/canvas_theme.rs`: the Lintel colour files, their roles, bases and check.
 - `crates/li-build/src/check/runtime.rs`: the checks.
 - `packages/protocol`: the generated TypeScript of the wire types, never edited by hand.

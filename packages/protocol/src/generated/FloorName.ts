@@ -3,4 +3,4 @@
 /**
  * The lowest Windows an option runs on.
  */
-export type FloorName = "dos" | "windows31" | "windows95" | "windows10" | "unknown";
+export type FloorName = "dos" | "windows31" | "windows95" | "windows10" | "linux" | "unknown";

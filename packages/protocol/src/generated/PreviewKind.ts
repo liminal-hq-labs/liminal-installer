@@ -3,4 +3,4 @@
 /**
  * What the Studio draws for an option's preview (WP-RTO-4).
  */
-export type PreviewKind = "dos-text" | "win31" | "win95" | "win32-modern" | "native-fit" | "winui-approximate" | "placeholder";
+export type PreviewKind = "dos-text" | "win31" | "win95" | "win32-modern" | "native-fit" | "winui-approximate" | "lintel-frame" | "placeholder";

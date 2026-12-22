@@ -28,12 +28,6 @@ use crate::project::Project;
 /// download (owner decision 14: 50 MB, decimal).
 pub const RUNTIME_OUTWEIGHS_BYTES: u64 = 50_000_000;
 
-/// Whether `check` and `build` refuse a `canvas` target for the Lintel runtime, which does not
-/// exist yet (`runtime-placeholder`, D238). It is off because the bundled examples and the
-/// `tauri-app` template build `canvas` targets for Linux and macOS packages and name `setup-exe`
-/// on Windows, which the build already skips with a note; turning it on refuses them all.
-pub const REFUSE_PLACEHOLDER_RUNTIME: bool = false;
-
 /// How ready an option is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -99,6 +93,13 @@ pub enum NoteCode {
 	SizeMeasuredAtBuild,
 	/// The look needs Windows to have a feature, so older Windows keeps the classic one.
 	OlderWindowsKeepsClassic,
+	/// The window draws its own title bar.
+	DrawsOwnTitleBar,
+	/// No Mica or Acrylic behind the window.
+	NoBackdrop,
+	/// A Linux build of this option still installs through the terminal engine: the window is
+	/// not built for Linux yet.
+	LinuxWindowNotBuilt,
 }
 
 /// The lowest Windows an option runs on.
@@ -110,6 +111,8 @@ pub enum FloorName {
 	Windows31,
 	Windows95,
 	Windows10,
+	/// 64-bit Linux. It has no place among the Windows floors.
+	Linux,
 	Unknown,
 }
 
@@ -132,7 +135,7 @@ impl OsFloor {
 			FloorName::Windows31 => Some(1),
 			FloorName::Windows95 => Some(2),
 			FloorName::Windows10 => Some(3),
-			FloorName::Unknown => None,
+			FloorName::Linux | FloorName::Unknown => None,
 		}
 	}
 }
@@ -162,6 +165,8 @@ pub enum PreviewKind {
 	Win32Modern,
 	NativeFit,
 	WinuiApproximate,
+	/// A frame the Lintel runner drew.
+	LintelFrame,
 	Placeholder,
 }
 
@@ -411,31 +416,61 @@ pub fn runtime_options() -> Vec<RuntimeOption> {
 			fields: window_fields(false),
 		},
 		RuntimeOption {
-			id: "lintel".into(),
+			id: LINTEL.into(),
 			renderer: "canvas".into(),
 			look: None,
-			status: OptionStatus::Placeholder,
-			target_ids: strings(&["windows-x86_64", "linux-x86_64"]),
-			size: unknown("the Lintel spike has not reported"),
-			needs: vec![NeedCode::Unknown],
-			notes: vec![],
-			reach: OsFloor {
-				name: FloorName::Unknown,
-				build: None,
-				x64_only: false,
-			},
-			below_reach: BelowReach::Unknown,
-			preview: PreviewKind::Placeholder,
-			fields: vec![],
+			status: OptionStatus::Experimental,
+			target_ids: strings(&[LINTEL_WINDOWS, LINTEL_LINUX]),
+			size: estimate(
+				12_500_000,
+				Some(1),
+				None,
+				"the Lintel spike's CPU build, 7.8 MB, plus the engine as `li_setup.dll` measures it, 4.6 MB",
+			),
+			needs: vec![],
+			notes: vec![NoteCode::DrawsOwnTitleBar, NoteCode::NoBackdrop],
+			reach: win10,
+			below_reach: BelowReach::FallbackOrMessage,
+			preview: PreviewKind::LintelFrame,
+			fields: vec![choice("window.accent", &["system", "theme"], "system")],
 		},
 	]
 }
 
-/// The options a target id may choose, in display order.
+/// The Lintel option's id and the target ids that may choose it.
+const LINTEL: &str = "lintel";
+const LINTEL_WINDOWS: &str = "windows-x86_64";
+const LINTEL_LINUX: &str = "linux-x86_64";
+
+/// The Lintel option as a Linux target sees it. Nothing of the Windows facts carries over: the
+/// window is not built for Linux yet, so there is no size, no Windows reach and no fallback.
+fn lintel_on_linux(option: RuntimeOption) -> RuntimeOption {
+	RuntimeOption {
+		size: unknown("the Linux runner is not built yet"),
+		notes: vec![NoteCode::LinuxWindowNotBuilt, NoteCode::DrawsOwnTitleBar],
+		reach: OsFloor {
+			name: FloorName::Linux,
+			build: None,
+			x64_only: true,
+		},
+		below_reach: BelowReach::NotApplicable,
+		..option
+	}
+}
+
+/// The options a target id may choose, in display order, each with the facts that hold on that
+/// system: [`runtime_options`] states an option's Windows facts where it has several systems.
 pub fn options_for_target_id(target_id: &str) -> Vec<RuntimeOption> {
 	runtime_options()
 		.into_iter()
 		.filter(|o| o.target_ids.iter().any(|t| t == target_id))
+		.map(|o| {
+			if o.id == LINTEL && target_id == LINTEL_LINUX {
+				lintel_on_linux(o)
+			} else {
+				o
+			}
+		})
 		.collect()
 }
 
@@ -453,7 +488,8 @@ pub fn theme_supports_renderer(theme: &ThemeMeta, renderer: &str) -> bool {
 }
 
 /// The option a target has chosen, from its renderer and its `[target.win32] look`. A renderer
-/// with no option (`tui`) has none.
+/// with no option (`tui`) has none, and neither has a `canvas` target on a system the Lintel
+/// option is not offered for.
 pub fn option_id_for(target: &Target) -> Option<&'static str> {
 	Some(match target.renderer.as_str() {
 		"tui-retro" => "dos-text",
@@ -464,7 +500,7 @@ pub fn option_id_for(target: &Target) -> Option<&'static str> {
 		},
 		"web" => "web-native",
 		"winui3" => "winui3",
-		"canvas" => "lintel",
+		"canvas" if [LINTEL_WINDOWS, LINTEL_LINUX].contains(&target.id.as_str()) => LINTEL,
 		_ => return None,
 	})
 }
@@ -533,6 +569,8 @@ pub enum Outcome {
 	WebWindow,
 	/// The WinUI 3 window.
 	WinuiWindow,
+	/// The Lintel window.
+	CanvasWindow,
 	/// The project's fallback target runs instead.
 	RunsFallback,
 	/// A plain message says what is needed and the setup stops.
@@ -619,18 +657,24 @@ pub fn runtime_matrix(project: &Project, target: &Target) -> Vec<OsRow> {
 				})
 				.collect()
 		}
-		"web" | "winui3" => {
-			let window = if target.renderer == "web" {
-				WebWindow
+		"web" | "winui3" | "canvas" => {
+			let window = match target.renderer.as_str() {
+				"web" => WebWindow,
+				"winui3" => WinuiWindow,
+				_ => CanvasWindow,
+			};
+			// No Lintel window has been run through a build on any Windows.
+			let on_11 = if window == CanvasWindow {
+				NotVerified
 			} else {
-				WinuiWindow
+				Verified
 			};
 			let fallback = fallback_of(project, target).map(Target::full_id);
 			OsRowId::ALL
 				.into_iter()
 				.map(|id| match id {
 					Windows10From1809 => row(id, window, NotVerified),
-					Windows11 => row(id, window, Verified),
+					Windows11 => row(id, window, on_11),
 					Windows11Arm64 => row(id, window, NotVerified),
 					_ => match &fallback {
 						Some(name) => OsRow {
@@ -654,15 +698,6 @@ pub fn runtime_matrix(project: &Project, target: &Target) -> Vec<OsRow> {
 				})
 				.collect()
 		}
-		"canvas" => OsRowId::ALL
-			.into_iter()
-			.map(|id| OsRow {
-				id,
-				outcome: NotBuilt,
-				runs: None,
-				certainty: NotVerified,
-			})
-			.collect(),
 		_ => Vec::new(),
 	}
 }
@@ -751,7 +786,27 @@ mod tests {
 		assert_eq!(by_id("win32-classic").size.compressed_bytes, Some(82 * KB));
 		assert_eq!(by_id("winui3").size.files, Some(240));
 		assert_eq!(by_id("winui3").status, OptionStatus::Experimental);
-		assert_eq!(by_id("lintel").status, OptionStatus::Placeholder);
+		let lintel = by_id("lintel");
+		assert_eq!(lintel.status, OptionStatus::Experimental);
+		assert_eq!(lintel.target_ids, ["windows-x86_64", "linux-x86_64"]);
+		assert_eq!(
+			(lintel.size.kind, lintel.size.bytes, lintel.size.files),
+			(SizeKind::Estimate, Some(12_500_000), Some(1))
+		);
+		assert!(lintel.needs.is_empty());
+		assert_eq!(
+			lintel.notes,
+			[NoteCode::DrawsOwnTitleBar, NoteCode::NoBackdrop]
+		);
+		assert_eq!(lintel.reach.name, FloorName::Windows10);
+		assert_eq!(
+			(lintel.reach.build, lintel.reach.x64_only),
+			(Some(17763), true)
+		);
+		assert_eq!(lintel.below_reach, BelowReach::FallbackOrMessage);
+		assert_eq!(lintel.preview, PreviewKind::LintelFrame);
+		let keys: Vec<&str> = lintel.fields.iter().map(|f| f.key.as_str()).collect();
+		assert_eq!(keys, ["window.accent"]);
 	}
 
 	#[test]
@@ -780,6 +835,13 @@ mod tests {
 			Some("dos-text")
 		);
 		assert_eq!(option_id_for(&Target::new("linux-x86_64", "tui")), None);
+		assert_eq!(
+			option_id_for(&Target::new("linux-x86_64", "canvas")),
+			Some("lintel")
+		);
+		for id in ["macos-aarch64", "windows-x86", "linux-aarch64"] {
+			assert_eq!(option_id_for(&Target::new(id, "canvas")), None, "{id}");
+		}
 	}
 
 	#[test]
@@ -802,7 +864,20 @@ mod tests {
 				"lintel"
 			]
 		);
+		assert_eq!(ids("linux-x86_64"), ["lintel"]);
 		assert!(ids("freebsd-x86_64").is_empty());
+	}
+
+	#[test]
+	fn a_linux_target_reads_linux_facts_for_lintel() {
+		let lintel = options_for_target_id("linux-x86_64").remove(0);
+		assert_eq!(lintel.reach.name, FloorName::Linux);
+		assert_eq!(lintel.reach.build, None);
+		assert_eq!(lintel.below_reach, BelowReach::NotApplicable);
+		assert_eq!(lintel.size.kind, SizeKind::Unknown);
+		assert!(lintel.notes.contains(&NoteCode::LinuxWindowNotBuilt));
+		assert!(!lintel.notes.contains(&NoteCode::NoBackdrop));
+		assert_eq!(lintel.fields.len(), 1);
 	}
 
 	#[test]
@@ -811,7 +886,11 @@ mod tests {
 		assert!(rank("dos-x86", "tui-retro") < rank("win16-x86", "win16"));
 		assert!(rank("win16-x86", "win16") < rank("windows-x86", "win32-classic"));
 		assert!(rank("windows-x86", "win32-classic") < rank("windows-x86_64", "web"));
-		assert_eq!(rank("windows-x86_64", "canvas"), None);
+		assert_eq!(
+			rank("windows-x86_64", "canvas"),
+			rank("windows-x86_64", "web")
+		);
+		assert_eq!(rank("linux-x86_64", "canvas"), None);
 		assert_eq!(rank("linux-x86_64", "web"), None);
 	}
 
@@ -896,14 +975,41 @@ mod tests {
 	}
 
 	#[test]
-	fn a_winui_target_draws_its_own_window_and_a_placeholder_nothing() {
+	fn a_winui_target_draws_its_own_window() {
 		let winui = Target::new("windows-x86_64", "winui3");
 		let rows = runtime_matrix(&project(vec![winui.clone()]), &winui);
 		let on_11 = rows.iter().find(|r| r.id == OsRowId::Windows11).unwrap();
 		assert_eq!(on_11.outcome, Outcome::WinuiWindow);
-		let lintel = Target::new("windows-x86_64", "canvas");
-		let rows = runtime_matrix(&project(vec![lintel.clone()]), &lintel);
-		assert!(outcomes(&rows).iter().all(|o| *o == Outcome::NotBuilt));
+	}
+
+	#[test]
+	fn a_canvas_target_shows_the_lintel_window_within_reach_and_nothing_is_verified() {
+		let classic = Target::new("windows-x86", "win32-classic");
+		let mut lintel = Target::new("windows-x86_64", "canvas");
+		for fallback in [Some("windows-x86:win32-classic"), None] {
+			lintel.fallback = fallback.map(Into::into);
+			let p = project(vec![classic.clone(), lintel.clone()]);
+			let rows = runtime_matrix(&p, &lintel);
+			assert_eq!(rows.len(), OsRowId::ALL.len());
+			assert!(rows.iter().all(|r| r.certainty == Certainty::NotVerified));
+			for r in rows {
+				let own = matches!(
+					r.id,
+					OsRowId::Windows10From1809 | OsRowId::Windows11 | OsRowId::Windows11Arm64
+				);
+				let (outcome, runs) = match (own, fallback) {
+					(true, _) => (Outcome::CanvasWindow, Some("windows-x86_64:canvas")),
+					(false, Some(name)) => (Outcome::RunsFallback, Some(name)),
+					(false, None) => (Outcome::Message, None),
+				};
+				assert_eq!(
+					(r.outcome, r.runs.as_deref()),
+					(outcome, runs),
+					"{:?}",
+					r.id
+				);
+			}
+		}
 	}
 
 	#[test]
@@ -912,6 +1018,7 @@ mod tests {
 			("dos-x86", "tui-retro"),
 			("win16-x86", "win16"),
 			("linux-x86_64", "web"),
+			("linux-x86_64", "canvas"),
 		] {
 			let t = Target::new(id, renderer);
 			assert!(
