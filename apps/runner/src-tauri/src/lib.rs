@@ -9,8 +9,8 @@
 //!    `install` when none is given. With `--headless` it never opens a window.
 //! 2. Starts a [`Session`] when the page asks (`runner_start`), so no event is sent before the page
 //!    is listening, and forwards each [`RunEvent`] to the page as `runner://event`.
-//! 3. Takes the page's answers, cancel and changes (`runner_answer`, `runner_cancel`,
-//!    `runner_update`) and hands them to the session.
+//! 3. Takes the page's answers, cancel, changes and browsed folder (`runner_answer`,
+//!    `runner_cancel`, `runner_update`, `runner_browsed`) and hands them to the session.
 //! 4. Sizes and shows the window from the run's first event, and exits with the run's code. Closing
 //!    the window mid-run cancels it and waits for the rollback. A window that cannot start ends the
 //!    program with exit code 4.
@@ -173,6 +173,11 @@ fn runner_update(shell: State<Shell>, state: Map<String, Value>) -> Res<PageUpda
 }
 
 #[tauri::command]
+fn runner_browsed(shell: State<Shell>, folder: String) -> Res<String> {
+	Ok(session(&shell)?.browsed(&folder))
+}
+
+#[tauri::command]
 fn runner_exit(app: tauri::AppHandle, shell: State<Shell>) -> Res<()> {
 	let code = shell.snapshot.lock().map_err(internal)?.exit_code();
 	app.exit(code);
@@ -211,6 +216,7 @@ pub fn run() -> ExitCode {
 			runner_answer,
 			runner_cancel,
 			runner_update,
+			runner_browsed,
 			runner_exit
 		])
 		.on_window_event(|window, event| {

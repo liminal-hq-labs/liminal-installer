@@ -21,13 +21,14 @@
 //!   ◄─── exit code ─────────────────────────  0 done, 1 failed, 2 bad arguments, 3 cancelled
 //! shell UI thread
 //!   li_update(state) ───────────────────────►  which nodes are off now, and the new values
+//!   li_browsed(folder) ─────────────────────►  the install folder a picked folder stands for
 //!   li_cancel() ────────────────────────────►  cancel the page or the commit
 //! ```
 //!
 //! Every string crossing the boundary is UTF-8, NUL-terminated JSON. Strings the library passes to a
 //! callback are valid only during that call. A string a callback returns is the shell's, and the library
 //! hands it back through `release` once it has copied it. A string the library returns
-//! ([`li_update`]) is released with [`li_free`].
+//! ([`li_update`], [`li_browsed`]) is released with [`li_free`].
 //!
 //! One run per process: the shell is a program that runs one setup.
 
@@ -43,7 +44,7 @@ use serde_json::{Map, Value};
 
 /// The version of the callback table and the functions below; the shell checks it with
 /// [`li_abi_version`].
-pub const ABI_VERSION: u32 = 1;
+pub const ABI_VERSION: u32 = 2;
 
 /// Exit codes: the runner's, and 4 for a shell that could not show its window (the shell's, listed
 /// here so the table is in one place).
@@ -147,6 +148,17 @@ fn tell(callbacks: &LiCallbacks, kind: &str, text: &str) {
 			c_string(kind).as_ptr(),
 			c_string(text).as_ptr(),
 		);
+	}
+}
+
+/// The install folder a folder picker's answer `folder` stands for: the folder picked plus the
+/// product's own folder (plain UTF-8, not JSON). Null when there is no run or `folder` is not
+/// readable. Free the result with [`li_free`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn li_browsed(folder: *const c_char) -> *mut c_char {
+	match (current(), read(folder)) {
+		(Some(session), Some(folder)) => c_string(&session.browsed(folder)).into_raw(),
+		_ => std::ptr::null_mut(),
 	}
 }
 
@@ -391,7 +403,7 @@ mod tests {
 	}
 
 	#[test]
-	fn the_abi_version_is_one() {
-		assert_eq!(li_abi_version(), 1);
+	fn the_abi_version_is_two() {
+		assert_eq!(li_abi_version(), 2);
 	}
 }

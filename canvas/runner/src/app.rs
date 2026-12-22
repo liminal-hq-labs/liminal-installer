@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use li_canvas_view::theme::{self, Look, Resolved};
 use li_canvas_view::view::Chrome;
 use li_canvas_view::{Effect, Msg, Overrides, Page, PageApp, Scheme};
+pub use li_render_web::with_product_folder;
 use li_render_web::{PageAnswer, PageKind, PageView, RunEvent, RunInfo, Session};
 use lintel_core::app::App;
 use lintel_core::appearance::Appearance;
@@ -209,24 +210,6 @@ pub fn opening(session: &Session, mode: li_render_web::RunMode) -> Opening {
 		rest,
 		silent: None,
 	}
-}
-
-/// The install folder a chooser's answer stands for: the folder picked plus the product's own folder
-/// name (the last part of the default install folder), so a pick of `Apps` does not spill the
-/// product's files into it. A pick that already ends with that name is kept. The classic Win32
-/// setup's Browse does the same.
-pub fn with_product_folder(picked: PathBuf, default_dir: &str) -> PathBuf {
-	let Some(name) = Path::new(default_dir).file_name() else {
-		return picked;
-	};
-	let same = picked.file_name().is_some_and(|last| {
-		if cfg!(windows) {
-			last.eq_ignore_ascii_case(name)
-		} else {
-			last == name
-		}
-	});
-	if same { picked } else { picked.join(name) }
 }
 
 /// The setup window as a Lintel app.

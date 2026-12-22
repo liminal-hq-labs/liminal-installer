@@ -81,6 +81,8 @@ export function createTestApi(initial: RunEvent[] = []): TestApi {
 			return api.nextUpdate;
 		},
 		chooseFolder: async () => api.folder,
+		// Stands in for the shell's rule, which the Rust tests cover.
+		browsed: async (folder) => `${folder}/Product`,
 		setTitle: async (title) => {
 			api.titles.push(title);
 		},

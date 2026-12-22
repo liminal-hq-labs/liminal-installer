@@ -25,9 +25,10 @@ li_run(args_json, callbacks) -> exit code      blocks; call it from a worker thr
   callbacks.message(user, kind, text)          "done", "cancelled" or "failed" (with the text)
   callbacks.release(user, text)                frees what `page` returned
 li_update(state_json) -> PageUpdate            from the UI thread: the nodes switched off now and the new {placeholder} values
+li_browsed(folder) -> folder                   the install folder a picked folder stands for (plain text): the pick plus the product's folder
 li_cancel()                                    from any thread
-li_free(text)                                  frees what li_update returned
-li_abi_version() -> 1
+li_free(text)                                  frees what li_update and li_browsed returned
+li_abi_version() -> 2
 ```
 
 `args_json` is a JSON array of the runner's arguments without the program name (`["install", "--install-dir", "C:\\Quill"]`; none means `install`). `--headless` runs with no callbacks, answering from `--answer`, and `--events FILE` records the events as the web runner does. Exit codes: 0 done, 1 failed (rolled back), 2 bad arguments, 3 cancelled, and 4 from the shell when it cannot start its window (so a first stage can fall back to the classic setup program).

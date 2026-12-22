@@ -28,7 +28,7 @@ internal interface IPageHost
   /// A button was pressed.
   void Act(string action);
 
-  /// Shows the folder picker, returns the folder or null.
+  /// Shows the folder picker, returns the install folder the pick stands for, or null.
   Task<string?> PickFolder();
 }
 

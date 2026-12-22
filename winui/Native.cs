@@ -25,7 +25,7 @@ internal unsafe struct LiCallbacks
 
 internal static unsafe partial class Native
 {
-  public const uint AbiVersion = 1;
+  public const uint AbiVersion = 2;
 
   [LibraryImport("li_setup")]
   public static partial uint li_abi_version();
@@ -35,6 +35,9 @@ internal static unsafe partial class Native
 
   [LibraryImport("li_setup")]
   public static partial byte* li_update(byte* stateJson);
+
+  [LibraryImport("li_setup")]
+  public static partial byte* li_browsed(byte* folder);
 
   [LibraryImport("li_setup")]
   public static partial void li_free(byte* text);
@@ -101,6 +104,28 @@ internal sealed unsafe class Run
 	  try
 	  {
 		return JsonSerializer.Deserialize(Marshal.PtrToStringUTF8((nint)reply)!, WireJson.Default.PageUpdate);
+	  }
+	  finally
+	  {
+		Native.li_free(reply);
+	  }
+	}
+  }
+
+  /// The install folder a picked folder stands for; the pick itself when the library has no run.
+  public string Browsed(string picked)
+  {
+	var bytes = Utf8(picked);
+	fixed (byte* folder = bytes)
+	{
+	  var reply = Native.li_browsed(folder);
+	  if (reply is null)
+	  {
+		return picked;
+	  }
+	  try
+	  {
+		return Marshal.PtrToStringUTF8((nint)reply)!;
 	  }
 	  finally
 	  {

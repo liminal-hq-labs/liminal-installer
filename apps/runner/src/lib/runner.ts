@@ -134,9 +134,12 @@ export function createRunner(api: RunnerApi): Runner {
 			void api.exit();
 		} else if (action === 'browse') {
 			const current = String(s.values['install.path'] ?? s.info?.install_dir ?? '');
-			void api.chooseFolder(current).then((folder) => {
-				if (folder) change('install.path', folder);
-			});
+			void api
+				.chooseFolder(current)
+				.then(async (folder) => {
+					if (folder) change('install.path', await api.browsed(folder));
+				})
+				.catch((e) => store.setState({ message: describeError(e) }));
 		} else if (action === 'cancel') {
 			if (s.page?.kind === 'commit' || !s.page) void api.cancel();
 			else answer('cancel');

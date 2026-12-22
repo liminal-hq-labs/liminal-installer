@@ -273,7 +273,7 @@ Nodes read these properties, all optional. A renderer ignores any it does not kn
 | `key`, `text` | `text` in a `hints` region | One hint: `key` (shown in red on the DOS hint bar) and its `text`. |
 | `role`, `state`, `key` | `text` | Roles are `heading`, `body`, `caption`, `error`, `document`, `summary`, `title`, `subtitle`, `note`, `step-item` and `task`; `state` is `done`, `current` or `todo`; `key` marks a hint-bar key. |
 | `items` or `options`, `cards`, `sunken` | `checklist`, `radio` | A list of `{id, label, description, required, checked, badges}`, or the name of a list: `"components"` or a state field such as `"sound.cards"`. |
-| `hotkey`, `browse` | `button`, `path` | The access key underlined (classic) or coloured (DOS), and the label of a Browse button. |
+| `hotkey`, `browse` | `button`, `path` | The access key underlined (classic) or coloured (DOS), and the label of a Browse button. Browse in a setup window puts the folder picked plus the product's folder name (the last part of the default install folder) in the field, not added twice (D255, D268, D274); a folder typed by hand is used as typed. |
 | `variant` | `button`, `image` | A `button` with `variant = "link"` draws as a hyperlink (an “Open README” line); an `image` with `variant = "hero"` draws as a wide banner card that fills the width of the content. Other renderers draw both as before. |
 | `control` | `checklist` | `"toggle"` draws each item as a switch on a settings-style row, for optional components; the default is a checkbox. Looks without switches draw a checkbox. |
 
