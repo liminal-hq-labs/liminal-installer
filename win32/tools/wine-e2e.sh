@@ -617,6 +617,8 @@ run_uninstall_wait() {
 		fi
 		extra=""
 		[ "$mode" != silent ] || extra="/S"
+		# A read-only UNINST.EXE (a setup that ran from a CD) still gives a writable temporary copy.
+		[ "$mode" != remove ] || chmod a-w "$dir/UNINST.EXE"
 		if [ "$mode" = cancel ]; then printf 'confirm click cancel\n' > "$WORK/uwait-un.play"; want=3; else printf '' > "$WORK/uwait-un.play"; want=0; fi
 		timeout 240 xvfb-run -a -s "-screen 0 1024x768x24" bash -c 'wine "$1\\UNINST.EXE" /U "$1" /PLAY "$2" /DUMP "$3" $6; rc=$?; [ -f "$4/INSTALL.LIR" ] && a=kept || a=removed; [ -d "$4" ] && b=folder || b=nofolder; echo "$rc $a $b" > "$5"; wineserver -w; [ -d "$4" ] && echo folder >> "$5" || echo nofolder >> "$5"' \
 			bash "$wdir" "$WORK/uwait-un.play" "$WORK/uwait.undump" "$dir" "$WORK/uwait.state" "$extra" > /dev/null 2>&1 || true
@@ -629,6 +631,12 @@ run_uninstall_wait() {
 		else
 			[ "$state_at_exit" = "$want removed nofolder" ] || [ "$state_at_exit" = "$want removed folder" ] || fail "uninstall wait: removing, the first program ended with '$state_at_exit'"
 			[ -z "$(reg "$id" /v DisplayName)" ] || fail "uninstall wait: the registry entry was still there when UNINST.EXE returned"
+			if [ "$mode" = remove ]; then
+				local copy
+				copy="$(find "$WINEPREFIX/drive_c/users" -iname 'LISETUP*.EXE' | head -1)"
+				[ -z "$copy" ] || [ -w "$copy" ] || fail "uninstall wait: the temporary copy of a read-only UNINST.EXE is read-only"
+				echo "wine-e2e: uninstall wait (remove): UNINST.EXE was read-only and the temporary copy was writable"
+			fi
 			[ "$state_after" = nofolder ] || fail "uninstall wait: the install folder is still there after the helper ran"
 			echo "wine-e2e: uninstall wait ($mode): when UNINST.EXE returned the receipt and the Add/Remove Programs entry were gone and the exit code was 0; the folder (UNINST.EXE ran from it until then) is removed by the helper a moment later"
 		fi

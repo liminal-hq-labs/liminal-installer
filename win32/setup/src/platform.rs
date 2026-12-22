@@ -109,7 +109,7 @@ fn read_whole(path: &str) -> Result<Vec<u8>, Error> {
 /// (or a read-only ISO, as on a ReactOS or Windows test machine) is read-only, so its copy would be too, and the next `CopyFile`
 /// over that copy fails with error 5. A read-only file already at `to`, from an earlier install, is made writable first. On failure
 /// the thread's last error is `CopyFile`'s.
-fn copy_writable(from: &str, to: &str) -> bool {
+pub fn copy_writable(from: &str, to: &str) -> bool {
 	let (a, b) = (ansi(from), ansi(to));
 	// SAFETY: attribute and copy calls on NUL-ended paths.
 	unsafe {

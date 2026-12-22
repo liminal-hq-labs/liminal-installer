@@ -151,8 +151,9 @@ fn relaunch_from_temp(dir: &str, flags: &Flags) -> Option<i32> {
 	unsafe {
 		let n = GetTempPathA(tmp.len() as u32, tmp.as_mut_ptr()) as usize;
 		let copy = format!("{}LISETUP{:X}.EXE", utf8(&tmp[..n]), GetTickCount());
-		let (from, to) = (ansi(&exe_path()), ansi(&copy));
-		if CopyFileA(from.as_ptr(), to.as_ptr(), 0) == 0 {
+		// The copy is writable even when this file is read-only (a setup run from a CD), so it can be removed.
+		let to = ansi(&copy);
+		if !crate::platform::copy_writable(&exe_path(), &copy) {
 			return None;
 		}
 		let mut cmd = format!("\"{copy}\" /U \"{dir}\" /X /DAT \"{}UNINST.DAT\"", exe_dir());
