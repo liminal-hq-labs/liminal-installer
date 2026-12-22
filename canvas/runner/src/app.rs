@@ -248,7 +248,6 @@ pub struct RunnerApp<D: Desktop> {
 	asking: bool,
 	picking: bool,
 	saw_finish: bool,
-	install_dir: String,
 	sidecars: Sidecars,
 }
 
@@ -267,7 +266,6 @@ impl<D: Desktop> RunnerApp<D> {
 		} = opening;
 		RunnerApp {
 			pages: PageApp::new(Page::new(page, info.clone()), chrome),
-			install_dir: info.install_dir.clone(),
 			info,
 			session,
 			post: Post::default(),
@@ -337,7 +335,7 @@ impl<D: Desktop> RunnerApp<D> {
 	fn quit(&mut self, code: u8) -> Task<Msg> {
 		self.outcome.set(code);
 		if code == DONE {
-			self.sidecars.keep(Path::new(&self.install_dir));
+			self.keep_sidecars();
 		}
 		Task::command(Command::Quit)
 	}
@@ -345,7 +343,7 @@ impl<D: Desktop> RunnerApp<D> {
 	fn end(&mut self, code: u8, screen: Screen) -> Task<Msg> {
 		self.ended = Some(code);
 		if code == DONE {
-			self.sidecars.keep(Path::new(&self.install_dir));
+			self.keep_sidecars();
 		}
 		self.outcome.set(code);
 		let page = screens::page(&screen, &self.info);
@@ -408,19 +406,20 @@ impl<D: Desktop> RunnerApp<D> {
 		Task::none()
 	}
 
-	fn answer(&mut self, mut answer: PageAnswer) {
+	/// Keeps what the setup carries beside the install, in the folder the person chose.
+	fn keep_sidecars(&self) {
+		let dir = self
+			.session
+			.install_dir()
+			.unwrap_or_else(|| self.info.install_dir.clone());
+		self.sidecars.keep(Path::new(&dir));
+	}
+
+	fn answer(&mut self, answer: PageAnswer) {
 		if self.answered || self.pages.page().view().kind == PageKind::Commit {
 			return;
 		}
 		self.answered = true;
-		// The session takes the folder from `install.path`, but a page's state also carries the
-		// flow's `install_dir`, which it reads after and would put the old folder back.
-		if let Some(path) = answer.state.get("install.path").cloned() {
-			answer.state.insert("install_dir".into(), path);
-		}
-		if let Some(dir) = answer.state.get("install_dir").and_then(Value::as_str) {
-			self.install_dir = dir.to_owned();
-		}
 		self.session.answer(answer);
 	}
 

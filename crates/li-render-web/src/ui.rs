@@ -32,6 +32,8 @@ const PROGRESS_EVERY: Duration = Duration::from_millis(30);
 pub struct Shared {
 	pub cancel: AtomicBool,
 	pub current: Mutex<Option<Current>>,
+	/// The install folder as the last answered page left it.
+	pub install_dir: Mutex<Option<String>>,
 }
 
 /// The page on show, kept so a change can be answered without asking the flow.
@@ -265,18 +267,30 @@ fn page_state(base: &Base, state: &State) -> Map<String, Value> {
 }
 
 /// Takes the person's answers back into the engine's state.
+///
+/// A page is answered with every value it was shown, so the install folder comes back under both
+/// `install.path`, which the folder field binds, and the flow's own `install_dir`. The one that
+/// differs from what was shown is the choice, `install.path` before `install_dir`. A blank folder
+/// chooses nothing.
 fn absorb(answer: &Map<String, Value>, state: &mut State) {
+	let shown = state.get("install_dir").cloned();
+	let chosen = ["install.path", "install_dir"]
+		.iter()
+		.filter_map(|key| answer.get(*key))
+		.find(|dir| {
+			Some(*dir) != shown.as_ref() && dir.as_str().is_none_or(|d| !d.trim().is_empty())
+		});
 	for (k, v) in answer {
-		match k.as_str() {
-			"install.path" => {
-				state.insert("install_dir".into(), v.clone());
-			}
-			"components.selected" => {
-				state.insert("components".into(), v.clone());
-			}
-			_ => {}
+		if k == "install_dir" {
+			continue;
+		}
+		if k == "components.selected" {
+			state.insert("components".into(), v.clone());
 		}
 		state.insert(k.clone(), v.clone());
+	}
+	if let Some(dir) = chosen {
+		state.insert("install_dir".into(), dir.clone());
 	}
 }
 
@@ -368,6 +382,11 @@ impl Ui for WebUi {
 		match self.answers.recv() {
 			Ok(answer) => {
 				absorb(&answer.state, state);
+				if let Some(dir) = state.get("install_dir").and_then(Value::as_str)
+					&& let Ok(mut last) = self.shared.install_dir.lock()
+				{
+					*last = Some(dir.to_owned());
+				}
 				action_for(&answer.action)
 			}
 			Err(_) => Action::Cancel,
@@ -647,6 +666,30 @@ mod tests {
 		assert_eq!(action_for("back"), Action::Back);
 		assert_eq!(action_for("finish"), Action::Next);
 		assert_eq!(action_for("cancel"), Action::Cancel);
+	}
+
+	#[test]
+	fn the_folder_that_changed_wins_over_the_echo() {
+		let after = |answers: &[(&str, &str)]| {
+			let mut state = State::new();
+			state.insert("install_dir".into(), json!("/default"));
+			let answer = answers
+				.iter()
+				.map(|(k, v)| ((*k).to_owned(), json!(v)))
+				.collect();
+			absorb(&answer, &mut state);
+			state["install_dir"].as_str().unwrap().to_owned()
+		};
+		let echo = ("install_dir", "/default");
+		assert_eq!(after(&[echo, ("install.path", "/opt/x")]), "/opt/x");
+		assert_eq!(after(&[echo, ("install.path", "/default")]), "/default");
+		assert_eq!(after(&[echo, ("install.path", "  ")]), "/default");
+		// `--answer install_dir=` over the values a page was shown.
+		assert_eq!(
+			after(&[("install.path", "/default"), ("install_dir", "/opt/y")]),
+			"/opt/y"
+		);
+		assert_eq!(after(&[("install_dir", "/opt/y")]), "/opt/y");
 	}
 
 	#[test]

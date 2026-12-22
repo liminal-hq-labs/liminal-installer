@@ -58,6 +58,5 @@ bash tools/check.sh runner                          # lints, tests and the gates
 
 - Narrator, an input method, Windows text scaling, high contrast, Windows 10 and ARM64 have not been run.
 - Access keys, the default-button role, automation ids and heading levels wait on Lintel and accesskit ([the view's README](../canvas/view/README.md#what-waits-on-lintel-wp-rto-11b)).
-- The system accent is left out wherever it reads below Lintel's contrast floor, which includes Windows' default blue on the light Windows 11 look.
 - The runner's own words are English only.
 - The window shows before its first frame is drawn.
