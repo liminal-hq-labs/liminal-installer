@@ -619,7 +619,11 @@ run_uninstall_wait() {
 		[ "$mode" != silent ] || extra="/S"
 		# A read-only UNINST.EXE (a setup that ran from a CD) still gives a writable temporary copy.
 		[ "$mode" != remove ] || chmod a-w "$dir/UNINST.EXE"
-		if [ "$mode" = cancel ]; then printf 'confirm click cancel\n' > "$WORK/uwait-un.play"; want=3; else printf '' > "$WORK/uwait-un.play"; want=0; fi
+		# A silent uninstall must not show the confirm page in the temporary copy: the script that would cancel there is never reached,
+		# so the exit code is 0 and everything is removed (a copy that showed the page would end with 3).
+		want=0
+		if [ "$mode" = cancel ] || [ "$mode" = silent ]; then printf 'confirm click cancel\n' > "$WORK/uwait-un.play"; else printf '' > "$WORK/uwait-un.play"; fi
+		[ "$mode" != cancel ] || want=3
 		timeout 240 xvfb-run -a -s "-screen 0 1024x768x24" bash -c 'wine "$1\\UNINST.EXE" /U "$1" /PLAY "$2" /DUMP "$3" $6; rc=$?; [ -f "$4/INSTALL.LIR" ] && a=kept || a=removed; [ -d "$4" ] && b=folder || b=nofolder; echo "$rc $a $b" > "$5"; wineserver -w; [ -d "$4" ] && echo folder >> "$5" || echo nofolder >> "$5"' \
 			bash "$wdir" "$WORK/uwait-un.play" "$WORK/uwait.undump" "$dir" "$WORK/uwait.state" "$extra" > /dev/null 2>&1 || true
 		[ -f "$WORK/uwait.state" ] || fail "uninstall wait: the $mode run wrote no state"

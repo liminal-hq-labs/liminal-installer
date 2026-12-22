@@ -99,6 +99,41 @@ impl Switches {
 	}
 }
 
+/// The command tail of the temporary copy an uninstall runs from (`UNINST.EXE /U` starts it, D256): the copy's own
+/// marker and data file, the switches that must survive (`/S`, `/COMPONENTS=`, so a scripted uninstall stays silent in the
+/// copy, whatever the first program was given) and the testing flags. `rest` is the first program's tail without the
+/// testing flags; `kept` is the folder's `UNINST.DAT` path.
+pub fn temp_copy_args(
+	dir: &str,
+	kept: &str,
+	rest: &str,
+	play: Option<&str>,
+	dump: Option<&str>,
+	look: Option<u32>,
+) -> String {
+	let mut out = format!("/U \"{dir}\" /X /DAT \"{kept}\"");
+	for w in words_of(rest) {
+		if Switches::word(&w).is_some() {
+			out.push(' ');
+			if w.contains(' ') {
+				out.push_str(&format!("\"{w}\""));
+			} else {
+				out.push_str(&w);
+			}
+		}
+	}
+	if let Some(p) = play {
+		out.push_str(&format!(" /PLAY \"{p}\""));
+	}
+	if let Some(d) = dump {
+		out.push_str(&format!(" /DUMP \"{d}\""));
+	}
+	if let Some(l) = look {
+		out.push_str(&format!(" /LOOK {l}"));
+	}
+	out
+}
+
 /// The words of a command tail; a word in double quotes may hold spaces.
 pub fn words_of(args: &str) -> Vec<String> {
 	let mut out = Vec::new();
@@ -909,4 +944,49 @@ enum Action {
 	Next,
 	Back,
 	Cancel,
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn the_copy_keeps_the_silent_switch() {
+		assert_eq!(
+			temp_copy_args(
+				"C:\\P\\F",
+				"C:\\P\\F\\UNINST.DAT",
+				"/U \"C:\\P\\F\" /S",
+				None,
+				None,
+				None
+			),
+			"/U \"C:\\P\\F\" /X /DAT \"C:\\P\\F\\UNINST.DAT\" /S"
+		);
+		// The switch may stand before /U, in any case.
+		let args = temp_copy_args("D", "K", "/s /U", None, None, None);
+		assert!(args.ends_with(" /s"), "{args}");
+	}
+
+	#[test]
+	fn the_copy_keeps_the_component_list_and_testing_flags() {
+		assert_eq!(
+			temp_copy_args(
+				"D",
+				"K",
+				"/U /COMPONENTS=a,b",
+				Some("p"),
+				Some("d"),
+				Some(7)
+			),
+			"/U \"D\" /X /DAT \"K\" /COMPONENTS=a,b /PLAY \"p\" /DUMP \"d\" /LOOK 7"
+		);
+	}
+
+	#[test]
+	fn the_copy_is_not_silent_unless_the_first_program_was() {
+		let args = temp_copy_args("D", "K", "/U \"D\"", None, None, None);
+		assert!(!Switches::of(&args).silent);
+		assert!(Switches::of(&temp_copy_args("D", "K", "/U /S", None, None, None)).silent);
+	}
 }
