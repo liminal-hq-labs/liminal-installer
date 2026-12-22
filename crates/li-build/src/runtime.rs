@@ -18,6 +18,7 @@
 //! The sizes are the spikes' numbers and are `Estimate` until a build finds the runtime file
 //! itself; a size nobody has measured is `Unknown`, never a guess.
 
+use li_model::theme::ThemeMeta;
 use li_model::{Look, Target};
 use serde::Serialize;
 
@@ -438,6 +439,19 @@ pub fn options_for_target_id(target_id: &str) -> Vec<RuntimeOption> {
 		.collect()
 }
 
+/// Renderers that read a theme's renderer-independent look (its stage, layouts, colours and
+/// pages) and draw it themselves, so a theme need not list them (D252). The WinUI 3 shell
+/// composes the page tree and takes its colours from the theme the way the web renderer does, and
+/// draws the controls with WinUI, so a theme written for another window renderer still reads.
+const READS_ANY_THEME: &[&str] = &["winui3"];
+
+/// Whether `theme` can be drawn by `renderer`: it lists it, or the renderer reads any theme
+/// (D252). The one rule `liminst check` (`renderer-not-supported`), `build` and the Studio's
+/// Runtime screen (`theme-cannot-draw`) all ask, so they cannot disagree.
+pub fn theme_supports_renderer(theme: &ThemeMeta, renderer: &str) -> bool {
+	theme.renderers.iter().any(|r| r == renderer) || READS_ANY_THEME.contains(&renderer)
+}
+
 /// The option a target has chosen, from its renderer and its `[target.win32] look`. A renderer
 /// with no option (`tui`) has none.
 pub fn option_id_for(target: &Target) -> Option<&'static str> {
@@ -812,6 +826,20 @@ mod tests {
 		let certainty = |id| rows.iter().find(|r| r.id == id).unwrap().certainty;
 		assert_eq!(certainty(OsRowId::Windows9x), Certainty::Verified);
 		assert_eq!(certainty(OsRowId::Nt4And2000), Certainty::NotVerified);
+	}
+
+	#[test]
+	fn a_theme_supports_the_renderers_it_lists_and_winui_reads_any() {
+		let theme = ThemeMeta {
+			id: "t".into(),
+			name: "T".into(),
+			renderers: vec!["web".into(), "canvas".into()],
+			fallback: None,
+		};
+		assert!(theme_supports_renderer(&theme, "web"));
+		assert!(theme_supports_renderer(&theme, "winui3"));
+		assert!(!theme_supports_renderer(&theme, "win32-classic"));
+		assert!(!theme_supports_renderer(&theme, "tui-retro"));
 	}
 
 	#[test]

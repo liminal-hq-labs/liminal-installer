@@ -473,7 +473,7 @@ fn check_themes(project: &Project, targets: &[&Target], d: &mut Vec<Diagnostic>)
 		if let Some(theme) = project
 			.theme_id_for(t)
 			.and_then(|id| project.themes.get(id))
-			&& !theme.file.theme.renderers.contains(&t.renderer)
+			&& !crate::runtime::theme_supports_renderer(&theme.file.theme, &t.renderer)
 			&& theme.file.theme.fallback.is_none()
 		{
 			d.push(

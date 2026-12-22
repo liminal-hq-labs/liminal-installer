@@ -272,14 +272,17 @@ export function fakeRuntime(host: FakeRuntimeHost): RuntimeCalls {
 	};
 	const optionOf = (id: string | null) => FAKE_OPTIONS.find((o) => o.id === id) ?? null;
 	const themeIn = (t: TargetInfo) => t.theme ?? host.defaultTheme();
+	// Mirrors `li_build::runtime::theme_supports_renderer`: listed, or a renderer that reads any theme (D252).
+	const themeSupports = (listed: string[], renderer: string) =>
+		listed.includes(renderer) || renderer === 'winui3';
 	const themesFor = (renderer: string) =>
 		host
 			.themes()
-			.filter((x) => x.renderers.includes(renderer))
+			.filter((x) => themeSupports(x.renderers, renderer))
 			.map((x) => x.id);
 	const themeDraws = (theme: string | null, renderer: string) => {
 		const found = host.themes().find((x) => x.id === theme);
-		return found ? found.renderers.includes(renderer) : true;
+		return found ? themeSupports(found.renderers, renderer) : true;
 	};
 
 	const refusalFor = (t: TargetInfo, option: RuntimeOption): RuntimeRefusal | null => {

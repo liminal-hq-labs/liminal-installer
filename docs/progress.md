@@ -2,6 +2,12 @@
 
 What is done and what is next, newest first. Decisions are in [decisions.md](decisions.md); behaviour is in `SPEC.md`.
 
+## 2026-12-22: One answer on which themes a renderer supports (WP-RTO-13)
+
+**Done.** The Runtime screen refused the WinUI 3 card for Lt. Fizz's `fizz-modern` while `check` only warned and `build` went on. Both now ask `theme_supports_renderer` in `li-build`: a theme supports a renderer it lists, and the WinUI 3 shell draws any theme (D252, owner decision: the docs were silent, default taken, one constant to swap). A test makes the Studio and `check` agree for every theme of every example against every option's renderer. The browser demo's copy of the rule follows.
+
+**Next.** None from this package.
+
 ## 2026-12-21: Win32 keyboard use and small page fixes (WP-WME-2)
 
 **Done.** Six findings from the Windows Me pass. The licence page's radio buttons can be reached and chosen from the keyboard (Tab lands on the group, the arrow keys move and tick), the page's Tab order is the page's controls then Back, Next and Cancel, and Enter presses Next, Install or Finish after a click on a box or a radio button (D250). "Step n of m" counts only the pages the person sees (6 on Windows for Lt. Fizz, no jump from 4 to 6). The uninstall's finish page says "Uninstall Complete". `/DUMP`'s `look:` line reports the parts used, with their names, and what was asked. An upgrade starts with the components the last install recorded (D251; owner decision 13, default: remember). The win32 `SETUP.EXE` grew from 157,696 to 160,768 bytes. Checked on Windows Me and Windows 11 with the keyboard, and under Wine.
