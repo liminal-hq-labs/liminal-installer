@@ -76,7 +76,7 @@ Every key is optional, and a table that is missing stays missing when the file i
 | Lintel canvas, Windows | 12.5 MB in one file | Nothing | Windows 10 1809 and later, 64-bit | The fallback target, or a message |
 | Lintel canvas, Linux | Unknown | Nothing | 64-bit Linux | Not applicable |
 
-The Lintel estimate is the Lintel spike's CPU build (7.8 MB) plus the engine as `li_setup.dll` measures it (4.6 MB). `runtime_options()` states the Windows facts, and `options_for_target_id("linux-x86_64")` gives the Linux ones.
+The Lintel estimate is the Lintel spike's CPU build (7.8 MB) plus the engine as `li_setup.dll` measures it (4.6 MB). A first probe of the real view (`li-canvas-view` in a Lintel window with the engine linked, cross-built for `x86_64-pc-windows-msvc` in release with the static C runtime) measured 12,329,984 bytes, 5.1 MB with `gzip -9`, importing only system DLLs; the estimate stands until the runner is built. `runtime_options()` states the Windows facts, and `options_for_target_id("linux-x86_64")` gives the Linux ones.
 
 DOS and Windows 3.1 have no estimate: the runtime file the build finds is measured at build time.
 

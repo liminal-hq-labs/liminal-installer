@@ -1,0 +1,39 @@
+# cargo-deny for the canvas workspace: the licence allowlist, and where crates may come from.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+# Run with `cargo deny check licenses bans sources`. Advisories need the network and are left out of
+# the gate. A first cut: Lintel's policy (its deny.toml, UIK-19) plus what the installer crates bring.
+
+[graph]
+all-features = true
+
+[licenses]
+allow = [
+	"Apache-2.0",
+	"MIT",
+	"BSD-3-Clause",
+	"OFL-1.1",
+	"Unicode-3.0",
+	"Zlib",
+]
+# Lintel's exception for libloading (ISC), through fontique's optional host fonts. Lintel's BSL-1.0
+# exceptions (clipboard-win and error-code, through arboard) join with the shell, in the runner.
+exceptions = [{ allow = ["ISC"], crate = "libloading" }]
+confidence-threshold = 0.9
+unused-allowed-license = "allow"
+
+[bans]
+multiple-versions = "warn"
+# The installer crates depend on each other by bare path and do not say `publish = false`, so
+# cargo-deny counts their path dependencies as wildcards. A warning until they say so.
+wildcards = "warn"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# Lintel, pinned by full SHA in Cargo.toml (PROVENANCE.md), and its winit patch from the same commit.
+allow-git = ["https://github.com/liminal-hq-labs/lintel"]

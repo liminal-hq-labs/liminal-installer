@@ -38,3 +38,4 @@ __pycache__/
 # .NET build output
 winui/bin/
 winui/obj/
+/canvas/target/

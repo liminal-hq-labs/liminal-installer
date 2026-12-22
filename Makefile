@@ -3,7 +3,7 @@
 # (c) Copyright 2026 Liminal HQ, Scott Morris
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 
-.PHONY: validate fmt clippy test headers js i18n bindings markdown e2e-linux dos win32 win16
+.PHONY: validate fmt clippy test headers js i18n bindings markdown e2e-linux dos win32 win16 canvas
 
 validate: fmt clippy test headers js bindings
 
@@ -64,3 +64,9 @@ win16:
 	cargo test --locked -p li-retro -p li-retro-build
 	bash retro/win16/check.sh
 	bash retro/win16/tools/e2e-wine.sh
+
+# The canvas renderer, its own workspace over Lintel (canvas/PROVENANCE.md): format, lints, the view's tests (PNG and accessibility
+# goldens, keyboard scripts, every node kind, the themes and the CANVAS_ROLES drift), cargo-deny when installed, and the captured pages
+# against the session. Not part of `validate`: the first build fetches Lintel.
+canvas:
+	bash canvas/tools/check.sh

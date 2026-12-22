@@ -1,0 +1,99 @@
+# The canvas renderer's view: its own workspace over Lintel, checked on Linux where it is tested.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+name: Canvas
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'canvas/**'
+      - 'crates/li-render-web/**'
+      - 'crates/li-runner/**'
+      - 'crates/li-engine/**'
+      - 'crates/li-build/**'
+      - 'examples/**'
+      - '.github/workflows/canvas.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'canvas/**'
+      - 'crates/li-render-web/**'
+      - 'crates/li-runner/**'
+      - 'crates/li-engine/**'
+      - 'crates/li-build/**'
+      - 'examples/**'
+      - '.github/workflows/canvas.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canvas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  view:
+    name: Canvas view
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      # canvas/rust-toolchain.toml pins the same Rust as the root workspace; both are installed here.
+      - name: Install the pinned Rust toolchain
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          (cd canvas && (rustup show active-toolchain || rustup toolchain install))
+
+      - name: Cache Rust build output
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: |
+            canvas -> target
+            . -> target
+
+      - name: Install cargo-nextest and cargo-deny
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest,cargo-deny
+
+      # Format, clippy -D warnings, the view's tests (PNG and accessibility goldens, keyboard scripts, every node kind, the themes and
+      # the CANVAS_ROLES drift against li-build), cargo-deny, and the captured pages against what the session produces now.
+      - name: Check the canvas workspace
+        env:
+          NEXTEST_PROFILE: ci
+          LI_GOLDEN_FAILURES: ${{ runner.temp }}/golden-failures
+        run: bash canvas/tools/check.sh
+
+      - name: Upload the frames of failed goldens
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: canvas-golden-failures
+          path: ${{ runner.temp }}/golden-failures
+          if-no-files-found: ignore
+
+      # `publish-test-results.yml` reads these after the run, with the permissions a fork's pull request lacks.
+      - name: Upload the JUnit report
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: canvas-test-results
+          path: canvas/target/nextest/ci/junit.xml
+          if-no-files-found: warn
+
+      - name: Upload the event file
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: event-file
+          path: ${{ github.event_path }}
