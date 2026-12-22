@@ -156,17 +156,17 @@ fn relaunch_from_temp(dir: &str, flags: &Flags) -> Option<i32> {
 		if !crate::platform::copy_writable(&exe_path(), &copy) {
 			return None;
 		}
-		let mut cmd = format!("\"{copy}\" /U \"{dir}\" /X /DAT \"{}UNINST.DAT\"", exe_dir());
-		// The testing flags go along, so a scripted run is scripted in the copy too.
-		if let Some(p) = &flags.play {
-			cmd.push_str(&format!(" /PLAY \"{p}\""));
-		}
-		if let Some(d) = &flags.dump {
-			cmd.push_str(&format!(" /DUMP \"{d}\""));
-		}
-		if let Some(l) = flags.look {
-			cmd.push_str(&format!(" /LOOK {l}"));
-		}
+		let kept = format!("{}UNINST.DAT", exe_dir());
+		// `/S` and the component list go along, and so do the testing flags, so a scripted run is scripted in the copy too.
+		let args = app::temp_copy_args(
+			dir,
+			&kept,
+			&flags.rest,
+			flags.play.as_deref(),
+			flags.dump.as_deref(),
+			flags.look,
+		);
+		let cmd = format!("\"{copy}\" {args}");
 		let mut cmd = ansi(&cmd);
 		let si = core::mem::zeroed::<StartupInfoA>();
 		let si = StartupInfoA {
