@@ -74,18 +74,47 @@ fn exe_name(exe: &Path) -> std::ffi::OsString {
 		.map_or_else(|| BINARY.into(), ToOwned::to_owned)
 }
 
-/// Copies a program, leaving off a pack appended to it: the copy kept in an install is the runner
-/// alone.
-fn copy_program(exe: &Path, dest: &Path) -> RunnerResult<()> {
-	use std::io::{Read, Write};
-	let Some(located) = crate::appended::locate(exe) else {
-		std::fs::copy(exe, dest).map_err(|e| io(dest, e))?;
+/// Lets the owner write the file at `path` again; a file that is not there is left alone. A copy
+/// carries its source's read-only attribute (Windows) or mode (unix), and a setup run from a CD or a
+/// read-only ISO is read-only, so its copy would be too, and the next copy over it fails with access
+/// denied (Windows error 5). Copies into an install or the temporary folder go through this.
+pub fn make_writable(path: &Path) -> std::io::Result<()> {
+	let Ok(meta) = std::fs::metadata(path) else {
 		return Ok(());
 	};
-	let src = std::fs::File::open(exe).map_err(|e| io(exe, e))?;
-	let mut out = std::fs::File::create(dest).map_err(|e| io(dest, e))?;
-	std::io::copy(&mut src.take(located.offset), &mut out).map_err(|e| io(dest, e))?;
-	out.flush().map_err(|e| io(dest, e))
+	let mut perms = meta.permissions();
+	if !perms.readonly() {
+		return Ok(());
+	}
+	#[cfg(unix)]
+	{
+		use std::os::unix::fs::PermissionsExt;
+		perms.set_mode(perms.mode() | 0o200);
+	}
+	// On Windows this clears only the read-only attribute: there is no world-writable mode to fear.
+	#[cfg(not(unix))]
+	#[allow(clippy::permissions_set_readonly_false)]
+	perms.set_readonly(false);
+	std::fs::set_permissions(path, perms)
+}
+
+/// Copies a program, leaving off a pack appended to it: the copy kept in an install is the runner
+/// alone. A read-only copy from an earlier install is replaced, and the new copy is writable.
+fn copy_program(exe: &Path, dest: &Path) -> RunnerResult<()> {
+	use std::io::{Read, Write};
+	make_writable(dest).map_err(|e| io(dest, e))?;
+	match crate::appended::locate(exe) {
+		None => {
+			std::fs::copy(exe, dest).map_err(|e| io(dest, e))?;
+		}
+		Some(located) => {
+			let src = std::fs::File::open(exe).map_err(|e| io(exe, e))?;
+			let mut out = std::fs::File::create(dest).map_err(|e| io(dest, e))?;
+			std::io::copy(&mut src.take(located.offset), &mut out).map_err(|e| io(dest, e))?;
+			out.flush().map_err(|e| io(dest, e))?;
+		}
+	}
+	make_writable(dest).map_err(|e| io(dest, e))
 }
 
 /// Copies this binary into the stash and writes the `.lip` and the pinned key beside it.
@@ -171,5 +200,36 @@ pub fn remove_after_exit(install_dir: &Path) {
 	#[cfg(not(windows))]
 	{
 		remove(install_dir);
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// A setup run from a CD is read-only, and so is the copy an older runner kept: the copy over it
+	/// works and leaves a writable file (Windows error 5 on the second install before).
+	#[cfg(unix)]
+	#[test]
+	fn a_read_only_program_is_copied_over_a_read_only_copy() {
+		use std::os::unix::fs::PermissionsExt;
+		let scratch = tempfile::tempdir().unwrap();
+		let exe = scratch.path().join("setup.exe");
+		let dest = scratch.path().join("liminal-engine");
+		std::fs::write(&exe, b"runner, second build").unwrap();
+		std::fs::write(&dest, b"runner, first build").unwrap();
+		for p in [&exe, &dest] {
+			std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o555)).unwrap();
+		}
+		copy_program(&exe, &dest).unwrap();
+		assert_eq!(std::fs::read(&dest).unwrap(), b"runner, second build");
+		assert!(!std::fs::metadata(&dest).unwrap().permissions().readonly());
+		copy_program(&exe, &dest).unwrap();
+	}
+
+	#[test]
+	fn making_a_missing_file_writable_is_a_no_op() {
+		let scratch = tempfile::tempdir().unwrap();
+		make_writable(&scratch.path().join("absent")).unwrap();
 	}
 }

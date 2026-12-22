@@ -2,6 +2,14 @@
 
 What is done and what is next, newest first. Decisions are in [decisions.md](decisions.md); behaviour is in `SPEC.md`.
 
+## 2026-12-22: A second install from a CD no longer fails with Windows error 5 (WP-ROS-1)
+
+**Done.** The ReactOS finding G4 ("cannot copy the uninstaller to <folder> (Windows error 5)" on an install over an earlier one) was the uninstaller copy keeping the read-only attribute of a setup run from a CD or ISO: `CopyFile` carries attributes, so the first install left a read-only `UNINST.EXE` and the next `CopyFile` over it was refused. Windows does the same; the Windows 11 and Me runs had started the setup from a writable folder. The Win32 runtime now clears the read-only attribute before and after its copies, and `li-runner` does the same for its stash, its temporary uninstaller and the WinUI shell folder (D254). Reproduced and fixed on ReactOS from a read-only ISO and under Wine; `wine-e2e.sh` gained a `read-only` reinstall run, and `li-runner` a host test.
+
+**Evidence.** `~/Documents/Liminal HQ/Liminal Installer/runtime-options/WP-ROS-1/` (README, ReactOS screenshots of main failing and the fix passing, the Wine repro script).
+
+**Next.** None from this package.
+
 ## 2026-12-22: One answer on which themes a renderer supports (WP-RTO-13)
 
 **Done.** The Runtime screen refused the WinUI 3 card for Lt. Fizz's `fizz-modern` while `check` only warned and `build` went on. Both now ask `theme_supports_renderer` in `li-build`: a theme supports a renderer it lists, and the WinUI 3 shell draws any theme (D252, owner decision: the docs were silent, default taken, one constant to swap). A test makes the Studio and `check` agree for every theme of every example against every option's renderer. The browser demo's copy of the rule follows.

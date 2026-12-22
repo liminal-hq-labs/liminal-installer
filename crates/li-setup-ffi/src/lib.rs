@@ -331,6 +331,7 @@ fn copy_folder(from: &Path, to: &Path, top: bool, skip: Option<&Path>) -> std::i
 			copy_folder(&entry.path(), &target, false, skip)?;
 		} else if !target.exists() {
 			std::fs::copy(entry.path(), &target)?;
+			li_runner::stash::make_writable(&target)?;
 		}
 	}
 	Ok(())

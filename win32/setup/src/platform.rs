@@ -105,6 +105,35 @@ fn read_whole(path: &str) -> Result<Vec<u8>, Error> {
 	}
 }
 
+/// Copies `from` over `to` and leaves the copy writable. `CopyFile` carries the source's attributes, and a setup run from a CD
+/// (or a read-only ISO, as on a ReactOS or Windows test machine) is read-only, so its copy would be too, and the next `CopyFile`
+/// over that copy fails with error 5. A read-only file already at `to`, from an earlier install, is made writable first. On failure
+/// the thread's last error is `CopyFile`'s.
+fn copy_writable(from: &str, to: &str) -> bool {
+	let (a, b) = (ansi(from), ansi(to));
+	// SAFETY: attribute and copy calls on NUL-ended paths.
+	unsafe {
+		clear_read_only(&b);
+		if CopyFileA(a.as_ptr(), b.as_ptr(), 0) == 0 {
+			return false;
+		}
+		clear_read_only(&b);
+	}
+	true
+}
+
+/// Takes the read-only attribute off the file at `path` (NUL-ended), keeping its other attributes; a file that is not there is left alone.
+fn clear_read_only(path: &[u8]) {
+	// SAFETY: attribute calls on a NUL-ended path.
+	unsafe {
+		let a = GetFileAttributesA(path.as_ptr());
+		if a != INVALID_FILE_ATTRIBUTES && a & FILE_ATTRIBUTE_READONLY != 0 {
+			let rest = a & !FILE_ATTRIBUTE_READONLY;
+			SetFileAttributesA(path.as_ptr(), if rest == 0 { FILE_ATTRIBUTE_NORMAL } else { rest });
+		}
+	}
+}
+
 /// Cuts the file at `path` to its first `len` bytes.
 fn cut_to(path: &str, len: u64) -> Result<(), ()> {
 	let p = ansi(path);
@@ -449,9 +478,7 @@ impl Shell for Win32 {
 	}
 
 	fn copy_file(&mut self, from: &str, to: &str) -> Result<(), Error> {
-		let (a, b) = (ansi(from), ansi(to));
-		// SAFETY: copies one file between NUL-ended paths, replacing the destination.
-		if unsafe { CopyFileA(a.as_ptr(), b.as_ptr(), 0) } == 0 {
+		if !copy_writable(from, to) {
 			// SAFETY: reads the thread's last error.
 			let code = unsafe { GetLastError() };
 			return Err(Error::Io(format!("cannot copy {from} to {to} (Windows error {code})")));
@@ -598,10 +625,7 @@ impl Shell for Win32 {
 	}
 
 	fn install_uninstaller(&mut self, dir: &str, project: &[u8]) -> Result<Vec<String>, Error> {
-		let me = ansi(&exe_path());
-		let to = ansi(&format!("{dir}\\UNINST.EXE"));
-		// SAFETY: copies one file between NUL-ended paths.
-		if unsafe { CopyFileA(me.as_ptr(), to.as_ptr(), 0) } == 0 {
+		if !copy_writable(&exe_path(), &format!("{dir}\\UNINST.EXE")) {
 			return Err(io("cannot copy the uninstaller to", dir));
 		}
 		// A one-file setup keeps only its stub: the packs after it are not the uninstaller's.
