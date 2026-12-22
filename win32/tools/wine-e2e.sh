@@ -520,7 +520,8 @@ PY
 # its defaults. `reinstall`: 1.0.0 twice with the same choices, so the second run finds every folder already there. Either way the uninstall that follows
 # must leave nothing of the product: no file, no folder, no Start menu folder, no .fzs type and no Add/Remove Programs entry. The uninstaller's own copy in
 # the temporary folder is left for the next restart (PendingFileRenameOperations, as Wine reports Windows NT; Windows 9x gets WININIT.INI), which Wine
-# carries out when its next session starts.
+# carries out when its next session starts. `read-only`: the reinstall with both setups' files read-only, as on a CD or an ISO; the first install's UNINST.EXE
+# must be writable, and is then made read-only, as an older setup left it, before the second install copies over it (Windows error 5 before the fix).
 run_over() {
 	local kind="$1" project=lt-fizz id=hq.liminal.lt-fizz name="Lieutenant Fizz — Episode One" prog=hq.liminal.lt-fizz.fzs
 	local second=1.0.0 out="$WORK/over-$kind"
@@ -529,12 +530,18 @@ run_over() {
 	"$LIMINST" build -C "$ROOT/examples/$project" -t windows-x86 --version "$second" -o "$out-2" --win32-runtime "$HERE/dist/SETUP.EXE" > /dev/null
 	printf 'licence choose licence.accepted yes\ncomponents toggle bonus\ncomponents toggle savegames\n' > "$out-1.play"
 	if [ "$kind" = upgrade ]; then printf 'licence choose licence.accepted yes\n' > "$out-2.play"; else cp "$out-1.play" "$out-2.play"; fi
+	[ "$kind" != read-only ] || chmod a-w "$out-1/win32/SETUP.EXE" "$out-1/win32/SETUP.LPK" "$out-2/win32/SETUP.EXE" "$out-2/win32/SETUP.LPK"
 	win "$out-1/win32" SETUP.EXE /PLAY "$out-1.play" /DUMP "$out-1.dump" || fail "$kind: the first SETUP.EXE did not finish ok"
 	local dir="$WINEPREFIX/drive_c/Program Files (x86)/$name" wdir="C:\\Program Files (x86)\\$name"
 	[ -d "$dir" ] || { dir="$WINEPREFIX/drive_c/Program Files/$name"; wdir="C:\\Program Files\\$name"; }
 	[ -f "$dir/BONUS/BONUS1.LVL" ] || fail "$kind: the first install has no bonus level"
 	[ "$(cls .fzs)" = "$prog" ] || fail "$kind: the first install did not register .fzs"
 	cp "$dir/INSTALL.LIR" "$out-first.lir"
+	if [ "$kind" = read-only ]; then
+		[ -w "$dir/UNINST.EXE" ] || fail "$kind: the uninstaller copied from a read-only setup is read-only"
+		chmod a-w "$dir/UNINST.EXE"
+		echo "wine-e2e: $kind: the uninstaller copied from a read-only setup is writable (made read-only again for the second install)"
+	fi
 	win "$out-2/win32" SETUP.EXE /PLAY "$out-2.play" /DUMP "$out-2.dump" || fail "$kind: the second SETUP.EXE did not finish ok"
 	local lir
 	lir="$(tr -d '\r' < "$dir/INSTALL.LIR")"
@@ -603,5 +610,6 @@ want look && run_look modern theme 7
 want composite && run_composite
 want over && run_over upgrade
 want over && run_over reinstall
+want over && run_over read-only
 want launch && run_launch
 echo "wine-e2e: ok"

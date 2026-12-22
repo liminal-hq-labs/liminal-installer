@@ -118,6 +118,7 @@ pub const GENERIC_WRITE: u32 = 0x4000_0000;
 pub const FILE_SHARE_READ: u32 = 1;
 pub const CREATE_ALWAYS: u32 = 2;
 pub const OPEN_EXISTING: u32 = 3;
+pub const FILE_ATTRIBUTE_READONLY: u32 = 1;
 pub const FILE_ATTRIBUTE_NORMAL: u32 = 0x80;
 pub const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
 pub const ERROR_ALREADY_EXISTS: u32 = 183;
