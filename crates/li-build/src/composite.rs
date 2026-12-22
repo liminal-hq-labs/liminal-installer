@@ -19,7 +19,7 @@ use std::path::Path;
 
 use li_model::Scope;
 use li_package::{PackageError, PackageInfo};
-use li_retro::chooser::{Located, MODERN_FLOOR_BUILD, RUN, Runtime, Trailer};
+use li_retro::chooser::{Located, MODERN_FLOOR_BUILD, RUN, Runtime, Trailer, Webview2};
 use li_stamp::ExecutionLevel;
 
 use crate::build::{BuildError, BuildRequest, BuiltArtefact};
@@ -42,6 +42,8 @@ pub struct Parts<'a> {
 	/// The other files the program reads, by name; a `/` in a name is a folder.
 	pub files: Vec<(&'a str, &'a [u8])>,
 	pub runtime: Runtime,
+	/// What the first stage does when WebView2 is missing (`[target.window] webview2`).
+	pub webview2: Webview2,
 	/// Whether the pack deflates its chunks. The web runner's files are compressed already; the
 	/// WinUI 3 shell's folder is not.
 	pub deflate: bool,
@@ -142,10 +144,26 @@ pub fn compose(parts: &Parts) -> Result<Vec<u8>, String> {
 		classic,
 		modern: Some(modern_at),
 		runtime: parts.runtime,
+		webview2: parts.webview2,
 		floor: MODERN_FLOOR_BUILD,
 	};
 	out.extend_from_slice(&trailer.to_bytes());
 	Ok(out)
+}
+
+/// The `[target.window] webview2` setting as the first stage reads it. Only the web runner needs
+/// WebView2, so a WinUI 3 target writes the default.
+fn webview2_for(req: &BuildRequest, has_fallback: bool, runtime: Runtime) -> Webview2 {
+	use li_model::Webview2Policy;
+	if runtime != Runtime::Web {
+		return Webview2::Fallback;
+	}
+	let window = req.target.window.unwrap_or_default();
+	match window.webview2_for(has_fallback) {
+		Webview2Policy::Fallback => Webview2::Fallback,
+		Webview2Policy::Bootstrap => Webview2::Bootstrap,
+		Webview2Policy::Require => Webview2::Require,
+	}
 }
 
 /// What the stub's manifest asks for: administrator rights only when the modern target installs for the machine;
@@ -281,6 +299,7 @@ pub fn build_with(
 		run: modern.run,
 		files: modern.files.clone(),
 		runtime: modern.runtime,
+		webview2: webview2_for(req, classic.is_some(), modern.runtime),
 		deflate: modern.deflate,
 	};
 	let file = compose(&parts).map_err(other)?;
@@ -324,6 +343,7 @@ mod tests {
 			run: ("liminal-runner.exe", b"MZ-runner"),
 			files: vec![("payload.lip", b"payload"), ("manifest.json", b"{}")],
 			runtime: Runtime::Web,
+			webview2: Webview2::Fallback,
 			deflate: false,
 		}
 	}

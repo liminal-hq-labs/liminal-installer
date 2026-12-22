@@ -480,6 +480,40 @@ PY
 	(cd "$WORK/composite-cmd" && timeout 120 xvfb-run -a wine lt-fizz-1.0.0-setup.exe /ELEVATED /MODERN /c exit 9 > /dev/null 2>&1) || code=$?
 	[ "$code" = 9 ] || fail "composite: /MODERN without WebView2 returned $code, not 9"
 	echo "wine-e2e: composite: /MODERN runs the modern program without WebView2"
+	# `[target.window] webview2` (WP-RTO-12): the setting rides in the trailer's byte 41. Wine has no WebView2 and no curl.exe, and the address is
+	# one that cannot be fetched, so no test touches the network.
+	export LISETUP_WEBVIEW2_URL="file:///no/such/bootstrapper.exe"
+	local word fallback_line='fallback = "windows-x86:win32-classic"'
+	for word in require bootstrap bootstrap-alone; do
+		local wcopy="$WORK/$project-$word" wout="$WORK/composite-$word"
+		rm -rf "$wcopy"
+		cp -r "$ROOT/examples/$project" "$wcopy"
+		case "$word" in
+			bootstrap-alone) sed -i 's/^renderer = "web"$/renderer = "web"\nwindow.webview2 = "bootstrap"/' "$wcopy/installer/installer.toml" ;;
+			*) sed -i "s/^renderer = \"web\"\$/renderer = \"web\"\n$fallback_line\nwindow.webview2 = \"$word\"/" "$wcopy/installer/installer.toml" ;;
+		esac
+		"$LIMINST" build -C "$wcopy" -t windows-x86_64:web --version 1.0.0 -o "$wout" --web-runner "$cmd" --win32-runtime "$HERE/dist/SETUP.EXE" --output web --output setup-exe > /dev/null
+		[ -f "$wout/lt-fizz-1.0.0-setup.exe" ] || fail "composite: no $word setup.exe was built"
+	done
+	code=0
+	(cd "$WORK/composite-require" && timeout 120 xvfb-run -a wine lt-fizz-1.0.0-setup.exe /ELEVATED /DUMP "$WORK/require.dump" > /dev/null 2>&1) || code=$?
+	[ "$code" = 1 ] || fail "composite: webview2 = require ended with $code, not 1"
+	grep -q 'requires Microsoft Edge WebView2' "$WORK/require.dump" || fail "composite: webview2 = require did not name WebView2: $(cat "$WORK/require.dump" 2>&1)"
+	[ ! -f "$dir/FIZZ.EXE" ] || fail "composite: webview2 = require ran the classic setup"
+	echo "wine-e2e: composite: webview2 = require names WebView2, exits 1 and does not run the classic setup although the file carries one"
+	code=0
+	(cd "$WORK/composite-bootstrap" && timeout 120 xvfb-run -a -s "-screen 0 1024x768x24" bash -c 'wine lt-fizz-1.0.0-setup.exe /ELEVATED /PLAY "$1" /DUMP "$2"; rc=$?; wineserver -w; exit $rc' bash "$WORK/composite.play" "$WORK/bootstrap.dump" > /dev/null 2>&1) || code=$?
+	[ "$code" = 0 ] && [ -f "$dir/FIZZ.EXE" ] || fail "composite: webview2 = bootstrap with no way to fetch did not fall back to the classic setup (rc $code)"
+	[ -z "$(find "$WINEPREFIX/drive_c/users" -name 'liminal-webview2-*' | head -1)" ] || fail "composite: a fetched bootstrapper was left in the temporary folder"
+	echo "wine-e2e: composite: webview2 = bootstrap that cannot fetch it runs the classic setup and leaves nothing behind"
+	win "$WORK" "$wdir\\UNINST.EXE" /U "$wdir" /PLAY "$WORK/empty.play" /DUMP "$WORK/composite.undump" || true
+	[ ! -d "$dir" ] || fail "composite: the uninstall after the bootstrap run left the install folder"
+	code=0
+	(cd "$WORK/composite-bootstrap-alone" && timeout 120 xvfb-run -a wine lt-fizz-1.0.0-setup.exe /ELEVATED /DUMP "$WORK/alone.dump" > /dev/null 2>&1) || code=$?
+	[ "$code" = 1 ] || fail "composite: webview2 = bootstrap with no fallback and no fetch ended with $code, not 1"
+	grep -q 'could not install Microsoft Edge WebView2' "$WORK/alone.dump" || fail "composite: the failed bootstrap did not say so: $(cat "$WORK/alone.dump" 2>&1)"
+	echo "wine-e2e: composite: webview2 = bootstrap with no fallback and no fetch says so and exits 1"
+	unset LISETUP_WEBVIEW2_URL
 }
 
 # An install over an earlier one carries the earlier receipt's records into its own. `upgrade`: 1.0.0 with the bonus levels and the .FZS type, then 1.1.0 with

@@ -11,7 +11,7 @@
 //! | 8 | the magic `LISETUP2` |
 //! | 8 + 8 | where the classic `SETUP.LPK` starts and how long it is (0 and 0 when the target has no fallback) |
 //! | 8 + 8 | where the modern pack starts and how long it is (0 and 0 when there is none) |
-//! | 4 | what the modern program needs: 1 the web runner (WebView2), 2 the WinUI 3 shell |
+//! | 1 + 1 + 2 | what the modern program needs (1 the web runner, which needs WebView2; 2 the WinUI 3 shell), what to do when WebView2 is missing (0 run the classic setup, 1 fetch Microsoft's bootstrapper, 2 stop with a message; the target's `[target.window] webview2`), and two zero bytes |
 //! | 4 | the lowest Windows build it runs on |
 //!
 //! The classic pack is a plain `SETUP.LPK` that the Win32 runtime reads where it lies, so nothing is
@@ -52,12 +52,27 @@ pub enum Runtime {
 	WinUi,
 }
 
+/// What the first stage does when the web runner needs WebView2 and the machine has none
+/// (`[target.window] webview2`). It reads this from the trailer, so it works with no classic pack.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Webview2 {
+	/// Run the classic setup, or name the missing thing when there is none.
+	#[default]
+	Fallback,
+	/// Fetch and run Microsoft's Evergreen bootstrapper, then look again.
+	Bootstrap,
+	/// Name WebView2 in a message and stop with a failure; the classic setup is not run.
+	Require,
+}
+
 /// The two packs a one-file setup carries, and what the modern one needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Trailer {
 	pub classic: Option<Located>,
 	pub modern: Option<Located>,
 	pub runtime: Runtime,
+	/// What to do when WebView2 is missing.
+	pub webview2: Webview2,
 	/// The lowest Windows build the modern program runs on.
 	pub floor: u32,
 }
@@ -74,11 +89,15 @@ impl Trailer {
 		};
 		put(8, self.classic);
 		put(24, self.modern);
-		let runtime: u32 = match self.runtime {
+		t[40] = match self.runtime {
 			Runtime::Web => 1,
 			Runtime::WinUi => 2,
 		};
-		t[40..44].copy_from_slice(&runtime.to_le_bytes());
+		t[41] = match self.webview2 {
+			Webview2::Fallback => 0,
+			Webview2::Bootstrap => 1,
+			Webview2::Require => 2,
+		};
 		t[44..].copy_from_slice(&self.floor.to_le_bytes());
 		t
 	}
@@ -99,13 +118,22 @@ impl Trailer {
 		let t = Trailer {
 			classic: read(8)?,
 			modern: read(24)?,
-			runtime: match u32::from_le_bytes(tail[40..44].try_into().ok()?) {
+			runtime: match tail[40] {
 				1 => Runtime::Web,
 				2 => Runtime::WinUi,
 				_ => return None,
 			},
+			webview2: match tail[41] {
+				0 => Webview2::Fallback,
+				1 => Webview2::Bootstrap,
+				2 => Webview2::Require,
+				_ => return None,
+			},
 			floor: u32::from_le_bytes(tail[44..].try_into().ok()?),
 		};
+		if tail[42..44] != [0, 0] {
+			return None;
+		}
 		let mut at = None::<u64>;
 		for p in [t.classic, t.modern].into_iter().flatten() {
 			if at.is_some_and(|end| p.offset != end) {
@@ -126,6 +154,7 @@ impl Trailer {
 		Offer {
 			classic: self.classic.is_some(),
 			modern: self.modern.map(|_| (self.runtime, self.floor)),
+			webview2: self.webview2,
 		}
 	}
 }
@@ -159,6 +188,8 @@ pub enum Switch {
 pub struct Offer {
 	pub classic: bool,
 	pub modern: Option<(Runtime, u32)>,
+	/// What to do when the web runner needs WebView2 and it is missing.
+	pub webview2: Webview2,
 }
 
 /// Why nothing runs.
@@ -167,6 +198,10 @@ pub enum Why {
 	OldWindows,
 	Not64Bit,
 	NoWebView2,
+	/// WebView2 is missing and the project asked to stop (`webview2 = "require"`).
+	WebView2Required,
+	/// WebView2 is still missing after Microsoft's bootstrapper ran, or could not be fetched.
+	WebView2NotInstalled,
 	/// `/CLASSIC` was given and the setup has no classic part.
 	NoClassic,
 	/// `/MODERN` was given and the setup has no modern part.
@@ -177,6 +212,9 @@ pub enum Why {
 pub enum Choice {
 	Modern,
 	Classic,
+	/// WebView2 is missing and the project asked for Microsoft's bootstrapper: run it, then
+	/// [`after_bootstrap`].
+	Bootstrap,
 	Message(Why),
 }
 
@@ -218,10 +256,30 @@ pub fn decide(machine: &Machine, offer: &Offer, switch: Switch) -> Choice {
 			None => Choice::Message(Why::NoModern),
 			Some((runtime, floor)) => match lacks(machine, runtime, floor) {
 				None => Choice::Modern,
+				// Only here is the Windows new enough, so Windows 10 and 11 are the only ones
+				// that ever fetch or demand WebView2.
+				Some(Why::NoWebView2) => match offer.webview2 {
+					Webview2::Fallback if offer.classic => Choice::Classic,
+					Webview2::Fallback => Choice::Message(Why::NoWebView2),
+					Webview2::Bootstrap => Choice::Bootstrap,
+					Webview2::Require => Choice::Message(Why::WebView2Required),
+				},
 				Some(_) if offer.classic => Choice::Classic,
 				Some(why) => Choice::Message(why),
 			},
 		},
+	}
+}
+
+/// What follows the bootstrapper: the runner when WebView2 is there now, otherwise the classic
+/// setup, or a message when there is none.
+pub fn after_bootstrap(webview2_now: bool, offer: &Offer) -> Choice {
+	if webview2_now {
+		Choice::Modern
+	} else if offer.classic {
+		Choice::Classic
+	} else {
+		Choice::Message(Why::WebView2NotInstalled)
 	}
 }
 
@@ -255,6 +313,7 @@ mod tests {
 	const BOTH: Offer = Offer {
 		classic: true,
 		modern: Some((Runtime::Web, MODERN_FLOOR_BUILD)),
+		webview2: Webview2::Fallback,
 	};
 
 	fn without(f: impl FnOnce(&mut Machine)) -> Machine {
@@ -343,6 +402,7 @@ mod tests {
 		let only = Offer {
 			classic: false,
 			modern: Some((Runtime::Web, MODERN_FLOOR_BUILD)),
+			webview2: Webview2::Fallback,
 		};
 		let old = Machine {
 			nt: false,
@@ -374,6 +434,7 @@ mod tests {
 		let offer = Offer {
 			classic: true,
 			modern: Some((Runtime::WinUi, MODERN_FLOOR_BUILD)),
+			webview2: Webview2::Fallback,
 		};
 		let no_edge = without(|m| m.webview2 = false);
 		assert_eq!(decide(&no_edge, &offer, Switch::None), Choice::Modern);
@@ -422,6 +483,7 @@ mod tests {
 			classic,
 			modern,
 			runtime: Runtime::Web,
+			webview2: Webview2::Fallback,
 			floor: MODERN_FLOOR_BUILD,
 		}
 	}
@@ -464,6 +526,12 @@ mod tests {
 		let mut bad = t.to_bytes();
 		bad[40] = 9;
 		assert_eq!(Trailer::parse(&bad, file_len), None);
+		let mut bad = t.to_bytes();
+		bad[41] = 3;
+		assert_eq!(Trailer::parse(&bad, file_len), None);
+		let mut bad = t.to_bytes();
+		bad[42] = 1;
+		assert_eq!(Trailer::parse(&bad, file_len), None);
 		assert_eq!(Trailer::parse(&t.to_bytes()[..10], file_len), None);
 	}
 
@@ -480,5 +548,115 @@ mod tests {
 		t.floor = 19041;
 		let parsed = Trailer::parse(&t.to_bytes(), 30 + TRAILER_LEN as u64).unwrap();
 		assert_eq!(parsed.offer().modern, Some((Runtime::WinUi, 19041)));
+	}
+
+	#[test]
+	fn the_webview2_setting_is_read_back() {
+		for policy in [Webview2::Fallback, Webview2::Bootstrap, Webview2::Require] {
+			let mut t = trailer(
+				None,
+				Some(Located {
+					offset: 10,
+					len: 20,
+				}),
+			);
+			t.webview2 = policy;
+			let parsed = Trailer::parse(&t.to_bytes(), 30 + TRAILER_LEN as u64).unwrap();
+			assert_eq!(parsed.webview2, policy);
+			assert_eq!(parsed.offer().webview2, policy);
+		}
+		// The first 41 bytes of a trailer made before the setting are what `fallback` writes.
+		let t = trailer(
+			None,
+			Some(Located {
+				offset: 10,
+				len: 20,
+			}),
+		);
+		assert_eq!(&t.to_bytes()[40..44], &[1, 0, 0, 0]);
+	}
+
+	#[test]
+	fn a_missing_webview2_follows_the_setting() {
+		let no_edge = without(|m| m.webview2 = false);
+		let offer = |classic, webview2| Offer {
+			classic,
+			modern: Some((Runtime::Web, MODERN_FLOOR_BUILD)),
+			webview2,
+		};
+		// fallback: today's behaviour.
+		assert_eq!(
+			decide(&no_edge, &offer(true, Webview2::Fallback), Switch::None),
+			Choice::Classic
+		);
+		assert_eq!(
+			decide(&no_edge, &offer(false, Webview2::Fallback), Switch::None),
+			Choice::Message(Why::NoWebView2)
+		);
+		// bootstrap: fetch it, with or without a classic setup behind it.
+		for classic in [true, false] {
+			assert_eq!(
+				decide(&no_edge, &offer(classic, Webview2::Bootstrap), Switch::None),
+				Choice::Bootstrap
+			);
+		}
+		// require: a message, even with a classic setup.
+		for classic in [true, false] {
+			assert_eq!(
+				decide(&no_edge, &offer(classic, Webview2::Require), Switch::None),
+				Choice::Message(Why::WebView2Required)
+			);
+		}
+		// A machine that has WebView2 never sees the setting.
+		for policy in [Webview2::Fallback, Webview2::Bootstrap, Webview2::Require] {
+			assert_eq!(
+				decide(&WIN11, &offer(true, policy), Switch::None),
+				Choice::Modern
+			);
+		}
+		// Older Windows and 32-bit Windows are not asked for WebView2 at all.
+		let w81 = Machine {
+			nt: true,
+			build: 9600,
+			x64: true,
+			webview2: false,
+		};
+		assert_eq!(
+			decide(&w81, &offer(true, Webview2::Bootstrap), Switch::None),
+			Choice::Classic
+		);
+		assert_eq!(
+			decide(&w81, &offer(false, Webview2::Require), Switch::None),
+			Choice::Message(Why::OldWindows)
+		);
+		let w10_32 = without(|m| {
+			m.x64 = false;
+			m.webview2 = false;
+		});
+		assert_eq!(
+			decide(&w10_32, &offer(false, Webview2::Bootstrap), Switch::None),
+			Choice::Message(Why::Not64Bit)
+		);
+		// The switches go first.
+		assert_eq!(
+			decide(&no_edge, &offer(true, Webview2::Require), Switch::Classic),
+			Choice::Classic
+		);
+		assert_eq!(
+			decide(&no_edge, &offer(true, Webview2::Bootstrap), Switch::Modern),
+			Choice::Modern
+		);
+	}
+
+	#[test]
+	fn after_the_bootstrapper_the_machine_is_asked_again() {
+		let with = |classic| Offer { classic, ..BOTH };
+		assert_eq!(after_bootstrap(true, &with(true)), Choice::Modern);
+		assert_eq!(after_bootstrap(true, &with(false)), Choice::Modern);
+		assert_eq!(after_bootstrap(false, &with(true)), Choice::Classic);
+		assert_eq!(
+			after_bootstrap(false, &with(false)),
+			Choice::Message(Why::WebView2NotInstalled)
+		);
 	}
 }
