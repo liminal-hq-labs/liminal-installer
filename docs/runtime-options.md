@@ -103,7 +103,7 @@ One pass per option, with Lieutenant Fizz installed through a real `liminst buil
 | Web window, native fit | all pages, light and dark; about 4.3 s from start to window for a 3-file product | not run (no WebView2) | the first stage chose the classic setup; all seven pages ran |
 | WinUI 3 | all pages, light and dark; about 3.7 s to window; Microsoft's clause on the licence page | not run | not run |
 
-A Windows 11 run proves the Windows 11 row of `runtime_matrix()`; the Windows Me run is the first real run of a web target's fallback chain on a Windows 95 family system, though the matrix still lists those rows as not verified (a one-line change in `li-build`, outside the package that ran it). Not run anywhere: Windows 10, 32-bit Windows, ARM64, Windows 95 and 98 (no 98 image exists), high contrast, Narrator, right to left, signed files, and a Windows without WebView2.
+A Windows 11 run proves the Windows 11 row of `runtime_matrix()`; the Windows Me run is the first real run of a web target's fallback chain on a Windows 95 family system, and the Windows 95 to Me row of `runtime_matrix()` is `verified` for what that run proved on Windows Me: the classic setup (install, launch, upgrade, reinstall, uninstall, keyboard use), the one-file web `setup.exe` choosing classic, `/CLASSIC`, `/MODERN` failing cleanly (exit 4), and `look = "auto"`, `"modern"` and accent settings drawing classic. The row spans three Windows versions and only Me has run; Windows 95 and 98 are not verified (the Browse picker and a machine-wide install were not run either). A WinUI 3 target's row on Me stays not verified. Not run anywhere: Windows 10, 32-bit Windows, ARM64, Windows 95 and 98 (no 98 image exists), high contrast, Narrator, right to left, signed files, and a Windows without WebView2.
 
 ## Checks
 
@@ -137,10 +137,10 @@ These are recorded, not hidden. The decisions that raised them are D229 to D246;
 - **Sizes over budget.** The first stage is 8.5 KiB over its 8 KiB budget; the WinUI shell's working set at its welcome page is 132 MB against 130 MB. Both were accepted when they were found.
 - **Size shown against size shipped.** The Classic Windows card reads the unstamped runtime (136 KB); the file a person gets is stamped (195 KB). The modern look's 221 KB is a spike's estimate; the real file is 196 KB stamped.
 - **The licence clause.** Microsoft's distributable-code wording (`winui::LICENCE_CLAUSE`) is the build's own plain summary and needs a read before a release (D237).
-- **Matrix rows.** Windows 95, 98 and Me rows still say not verified. Only Windows 11 is verified, and the Windows Me fallback run is not yet written into the table.
+- **Matrix rows.** Windows 11 and the Windows 95 to Me row are verified, the latter by runs on Windows Me alone; nothing has run on Windows 95 or 98. The other rows are by reading or not verified.
 - **Themes and WinUI 3.** The example theme `fizz-modern` lists `web` and `canvas`, so the Runtime screen refuses the WinUI 3 card for it, while `liminst check` and `build` accept a `winui3` target on it. The bundled `modern` template lists `winui3`.
 - **Payload twice.** The composite carries the product's files twice (D240). Start-up for the modern options is seconds, not milliseconds, on a small product, because the first stage unpacks the runtime before the window.
-- **Classic look and an em dash.** The stock font has no em dash on Windows 11 and Me, so a product name such as "Lieutenant Fizz — Episode One" draws a bar in the banner; ReactOS and the modern look draw it.
+- **Classic look and an em dash.** The stock font has no em dash on Windows 11 and Me (on Me it is the system's own font, not ours), so a product name such as "Lieutenant Fizz — Episode One" draws a bar in the banner; ReactOS and the modern look draw it.
 - **ReactOS.** Running a Win32 setup over a folder an earlier setup installed fails with "Windows error 5" on ReactOS, not on Windows 11.
 - **Lintel.** A placeholder; `runtime-placeholder` is built but off while examples use `canvas` (D238).
 
