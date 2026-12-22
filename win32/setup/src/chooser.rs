@@ -49,7 +49,6 @@ pub enum Front {
 	Classic { base: u32, len: u32, args: String },
 }
 
-const INFINITE: u32 = 0xFFFF_FFFF;
 const ERROR_CANCELLED: i32 = 1223;
 /// Microsoft's Evergreen bootstrapper, as `prereq.webview2 downloadBootstrapper` fetches it. The environment variable
 /// `LISETUP_WEBVIEW2_URL` replaces it (any URL `curl` reads, such as a `file:///` one), so tests need no network.

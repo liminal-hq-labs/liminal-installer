@@ -142,8 +142,10 @@ fn read_text(path: &str) -> Option<String> {
 }
 
 /// Starts a copy of the program in the temporary folder to do the uninstall, so that `UNINST.EXE` is
-/// not running when it is deleted. Returns true when the copy started.
-fn relaunch_from_temp(dir: &str, flags: &Flags) -> bool {
+/// not running when it is deleted. Waits for the copy to finish, so that the shell's lists (Add/Remove
+/// Programs) are current when this program exits, and returns the copy's exit code, or `None` when
+/// the copy could not be started.
+fn relaunch_from_temp(dir: &str, flags: &Flags) -> Option<i32> {
 	let mut tmp = [0u8; 300];
 	// SAFETY: file and process calls on NUL-ended strings and local buffers.
 	unsafe {
@@ -151,7 +153,7 @@ fn relaunch_from_temp(dir: &str, flags: &Flags) -> bool {
 		let copy = format!("{}LISETUP{:X}.EXE", utf8(&tmp[..n]), GetTickCount());
 		let (from, to) = (ansi(&exe_path()), ansi(&copy));
 		if CopyFileA(from.as_ptr(), to.as_ptr(), 0) == 0 {
-			return false;
+			return None;
 		}
 		let mut cmd = format!("\"{copy}\" /U \"{dir}\" /X /DAT \"{}UNINST.DAT\"", exe_dir());
 		// The testing flags go along, so a scripted run is scripted in the copy too.
@@ -185,16 +187,83 @@ fn relaunch_from_temp(dir: &str, flags: &Flags) -> bool {
 			&si,
 			&mut pi,
 		) != 0;
-		if ok {
+		if !ok {
+			return None;
+		}
+		CloseHandle(pi.thread);
+		// A copy that cannot be waited for reports as started (exit code 0), as before.
+		let mut code = 0u32;
+		if WaitForSingleObject(pi.process, INFINITE) == 0 {
+			GetExitCodeProcess(pi.process, &mut code);
+		}
+		CloseHandle(pi.process);
+		Some(code as i32)
+	}
+}
+
+/// The last step of an uninstall, run by a second instance of the temporary copy (`/CLEAN <folder>`)
+/// once the copy that did the work has ended and `UNINST.EXE` has ended with the program that waited
+/// for it: removes `UNINST.EXE` and the install folder (when nothing of the person's is in it). It
+/// has no window.
+fn clean_up(dir: &str) {
+	let dir = dir.trim_end_matches('\\');
+	let exe = ansi(&format!("{dir}\\UNINST.EXE"));
+	let dat = ansi(&format!("{dir}\\UNINST.DAT"));
+	let folder = ansi(dir);
+	// SAFETY: file calls on NUL-ended paths. A program that has only just ended can still hold its own file for a moment,
+	// so deleting is retried for half a minute.
+	unsafe {
+		for _ in 0..300 {
+			SetFileAttributesA(exe.as_ptr(), FILE_ATTRIBUTE_NORMAL);
+			if DeleteFileA(exe.as_ptr()) != 0 || GetFileAttributesA(exe.as_ptr()) == INVALID_FILE_ATTRIBUTES {
+				break;
+			}
+			Sleep(100);
+		}
+		SetFileAttributesA(dat.as_ptr(), FILE_ATTRIBUTE_NORMAL);
+		DeleteFileA(dat.as_ptr());
+		RemoveDirectoryA(folder.as_ptr());
+	}
+}
+
+/// Starts a second instance of this temporary copy to finish an uninstall (`clean_up`), without waiting.
+fn start_clean_up(dir: &str) {
+	let me = exe_path();
+	let (exe, mut cmd) = (ansi(&me), ansi(&format!("\"{me}\" /CLEAN \"{dir}\"")));
+	// SAFETY: a process call on NUL-ended strings and local buffers.
+	unsafe {
+		let si = core::mem::zeroed::<StartupInfoA>();
+		let si = StartupInfoA {
+			cb: core::mem::size_of::<StartupInfoA>() as u32,
+			..si
+		};
+		let mut pi = core::mem::zeroed::<ProcessInformation>();
+		if CreateProcessA(
+			exe.as_ptr(),
+			cmd.as_mut_ptr(),
+			null(),
+			null(),
+			0,
+			0,
+			null(),
+			null(),
+			&si,
+			&mut pi,
+		) != 0
+		{
 			CloseHandle(pi.process);
 			CloseHandle(pi.thread);
 		}
-		ok
 	}
 }
 
 fn real_main() -> i32 {
 	let mut tail = command_tail();
+	let words = app::words_of(&tail);
+	if let Some(at) = words.iter().position(|w| w.eq_ignore_ascii_case("/CLEAN")) {
+		clean_up(words.get(at + 1).map_or("", String::as_str));
+		return 0;
+	}
 	let mut range = None;
 	match chooser::front(&tail) {
 		chooser::Front::Plain(args) => tail = args,
@@ -247,8 +316,8 @@ fn real_main() -> i32 {
 				unsafe { CloseHandle(wizard.dump) };
 				wizard.dump = NULL;
 			}
-			if relaunch_from_temp(&dir, &flags) {
-				return 0;
+			if let Some(code) = relaunch_from_temp(&dir, &flags) {
+				return code;
 			}
 		}
 	}
@@ -260,6 +329,15 @@ fn real_main() -> i32 {
 	let code = app::run(&mut p, &flags.rest);
 	p.wizard.close();
 	if flags.relaunched {
+		// The first `UNINST.EXE` is still running, waiting for this copy, and could not be deleted with the rest: when the
+		// uninstall is done (the receipt is gone), a second instance removes it and the folder once that program has ended.
+		if let Ok(Mode::Uninstall(Some(dir))) = &mode {
+			let receipt = ansi(&format!("{}\\INSTALL.LIR", dir.trim_end_matches('\\')));
+			// SAFETY: reads a file's attributes by a NUL-ended path.
+			if unsafe { GetFileAttributesA(receipt.as_ptr()) } == INVALID_FILE_ATTRIBUTES {
+				start_clean_up(dir);
+			}
+		}
 		// A running program cannot delete its own file, so this copy is removed when Windows next starts: through the
 		// session manager's list on Windows NT and later, through WININIT.INI on Windows 95, 98 and Me.
 		p.delete_at_restart(&exe_path());

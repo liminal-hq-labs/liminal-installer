@@ -162,6 +162,27 @@ fn cut_to(path: &str, len: u64) -> Result<(), ()> {
 }
 
 impl Win32 {
+	/// The install folder, when this is the temporary copy that does an uninstall (`kept` is the
+	/// `UNINST.DAT` beside the first `UNINST.EXE`).
+	fn kept_folder(&self) -> Option<&str> {
+		let kept = self.kept.as_deref()?;
+		Some(
+			kept.get(..kept.len().checked_sub("UNINST.DAT".len())?)?
+				.trim_end_matches('\\'),
+		)
+	}
+
+	/// Whether `path` is the first `UNINST.EXE`, which is still running while the copy works and so
+	/// cannot be deleted by it. The program that started the copy removes it, and the folder, after
+	/// it has ended (`/CLEAN` in `main`).
+	fn left_to_the_uninstaller(&self, path: &str) -> bool {
+		self.kept_folder().is_some_and(|d| {
+			path.len() == d.len() + "\\UNINST.EXE".len()
+				&& path.get(..d.len()).is_some_and(|head| head.eq_ignore_ascii_case(d))
+				&& path[d.len()..].eq_ignore_ascii_case("\\UNINST.EXE")
+		})
+	}
+
 	/// Opens `SETUP.LPK` beside the program, or the file named by `pack`.
 	pub fn open(pack: Option<&str>, wizard: Wizard) -> Win32 {
 		let path = match pack {
@@ -376,6 +397,9 @@ impl Platform for Win32 {
 	}
 
 	fn remove_file(&mut self, path: &str) -> Result<(), Error> {
+		if self.left_to_the_uninstaller(path) {
+			return Ok(());
+		}
 		let p = ansi(path);
 		// SAFETY: file calls on a NUL-ended path. A program that has only just exited can still hold its
 		// own file for a moment, so a sharing violation is retried.
@@ -395,6 +419,12 @@ impl Platform for Win32 {
 	}
 
 	fn remove_dir(&mut self, path: &str) -> Result<(), Error> {
+		if self
+			.kept_folder()
+			.is_some_and(|d| d.eq_ignore_ascii_case(path.trim_end_matches('\\')))
+		{
+			return Ok(());
+		}
 		let p = ansi(path);
 		// SAFETY: a directory call on a NUL-ended path.
 		if unsafe { RemoveDirectoryA(p.as_ptr()) } != 0 {

@@ -597,7 +597,45 @@ run_launch() {
 	rm -f "$marker"
 }
 
-# LI_WINE_ONLY=helper runs only that part (lt-fizz, planboard, screensaver, helper, side-image, identity, look, composite, over or launch); the default runs all of them.
+# The uninstaller waits for its temporary copy (D252): when UNINST.EXE returns, the uninstall is finished and its exit code is the copy's. The check runs the
+# moment the first program ends, before `wineserver -w` waits for anything it left behind: what is gone then, and what a helper removes a moment later.
+# A cancel on the confirm page ends with 3, as a setup does.
+run_uninstall_wait() {
+	local project=lt-fizz id=hq.liminal.lt-fizz name="Lieutenant Fizz — Episode One" out="$WORK/uwait"
+	"$LIMINST" build -C "$ROOT/examples/$project" -t windows-x86 --version 1.0.0 -o "$out" --win32-runtime "$HERE/dist/SETUP.EXE" > /dev/null
+	printf 'licence choose licence.accepted yes\n' > "$WORK/uwait.play"
+	win "$out/win32" SETUP.EXE /PLAY "$WORK/uwait.play" /DUMP "$WORK/uwait.dump" || fail "uninstall wait: SETUP.EXE did not finish ok"
+	local dir="$WINEPREFIX/drive_c/Program Files (x86)/$name" wdir="C:\\Program Files (x86)\\$name"
+	[ -d "$dir" ] || { dir="$WINEPREFIX/drive_c/Program Files/$name"; wdir="C:\\Program Files\\$name"; }
+	[ -f "$dir/UNINST.EXE" ] || fail "uninstall wait: nothing was installed in $dir"
+	local mode want state_at_exit state_after
+	local extra=""
+	for mode in cancel remove silent; do
+		rm -f "$WORK/uwait.state"
+		if [ ! -f "$dir/UNINST.EXE" ]; then
+			win "$out/win32" SETUP.EXE /PLAY "$WORK/uwait.play" /DUMP "$WORK/uwait.dump" || fail "uninstall wait: SETUP.EXE did not finish ok"
+		fi
+		extra=""
+		[ "$mode" != silent ] || extra="/S"
+		if [ "$mode" = cancel ]; then printf 'confirm click cancel\n' > "$WORK/uwait-un.play"; want=3; else printf '' > "$WORK/uwait-un.play"; want=0; fi
+		timeout 240 xvfb-run -a -s "-screen 0 1024x768x24" bash -c 'wine "$1\\UNINST.EXE" /U "$1" /PLAY "$2" /DUMP "$3" $6; rc=$?; [ -f "$4/INSTALL.LIR" ] && a=kept || a=removed; [ -d "$4" ] && b=folder || b=nofolder; echo "$rc $a $b" > "$5"; wineserver -w; [ -d "$4" ] && echo folder >> "$5" || echo nofolder >> "$5"' \
+			bash "$wdir" "$WORK/uwait-un.play" "$WORK/uwait.undump" "$dir" "$WORK/uwait.state" "$extra" > /dev/null 2>&1 || true
+		[ -f "$WORK/uwait.state" ] || fail "uninstall wait: the $mode run wrote no state"
+		state_at_exit="$(head -1 "$WORK/uwait.state")"
+		state_after="$(tail -1 "$WORK/uwait.state")"
+		if [ "$mode" = cancel ]; then
+			[ "$state_at_exit" = "$want kept folder" ] || fail "uninstall wait: cancelled, the first program ended with '$state_at_exit', not '$want kept folder'"
+			echo "wine-e2e: uninstall wait: cancelled on the confirm page, the install is kept and UNINST.EXE ends with the copy's exit code ($want)"
+		else
+			[ "$state_at_exit" = "$want removed nofolder" ] || [ "$state_at_exit" = "$want removed folder" ] || fail "uninstall wait: removing, the first program ended with '$state_at_exit'"
+			[ -z "$(reg "$id" /v DisplayName)" ] || fail "uninstall wait: the registry entry was still there when UNINST.EXE returned"
+			[ "$state_after" = nofolder ] || fail "uninstall wait: the install folder is still there after the helper ran"
+			echo "wine-e2e: uninstall wait ($mode): when UNINST.EXE returned the receipt and the Add/Remove Programs entry were gone and the exit code was 0; the folder (UNINST.EXE ran from it until then) is removed by the helper a moment later"
+		fi
+	done
+}
+
+# LI_WINE_ONLY=helper runs only that part (lt-fizz, planboard, screensaver, helper, side-image, identity, look, composite, over launch or uninstall-wait); the default runs all of them.
 want() { [ -z "${LI_WINE_ONLY:-}" ] || [ "$LI_WINE_ONLY" = "$1" ]; }
 want lt-fizz && run_project lt-fizz hq.liminal.lt-fizz "Lieutenant Fizz — Episode One" "FIZZ.EXE INSTALL.LIR LEVELS/EP1.LVL LEVELS/EP1.PAL UNINST.DAT UNINST.EXE"
 want planboard && run_project planboard hq.liminal.planboard "Planboard" "INSTALL.LIR UNINST.DAT UNINST.EXE bin/pbcli.exe docs/GETTING-STARTED.md docs/SHORTCUTS.md planboard.exe" planboard hq.liminal.planboard.planboard
@@ -612,4 +650,5 @@ want over && run_over upgrade
 want over && run_over reinstall
 want over && run_over read-only
 want launch && run_launch
+want uninstall-wait && run_uninstall_wait
 echo "wine-e2e: ok"
