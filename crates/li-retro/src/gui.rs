@@ -14,7 +14,7 @@
 //! walks exactly the pages the DOS runtime does.
 
 use alloc::format;
-use alloc::string::String;
+use alloc::string::{String, ToString};
 
 use crate::expr;
 use crate::install::Progress;
@@ -53,6 +53,9 @@ pub struct GuiPage<'a> {
 	pub kind: Kind,
 	/// The product's name and the dialog's title with its placeholders filled in.
 	pub product: &'a str,
+	/// The product's default install folder (`%PROGRAMFILES%\Lieutenant Fizz`), whose last part is the
+	/// product's own folder name.
+	pub default_dir: &'a str,
 	pub title: String,
 	/// This page's place among the pages a person sees, for a caption: from 1, and the last
 	/// page there can be.
@@ -67,6 +70,27 @@ pub struct GuiPage<'a> {
 	/// True the first time a page is shown (create the controls); false when the values have
 	/// been refreshed after a change (update the text and enabled states in place).
 	pub fresh: bool,
+}
+
+/// The install folder a Browse dialog's answer stands for: the folder picked plus the product's own
+/// folder name (the last part of `default_dir`), as the default is derived. A pick that already ends
+/// with that name (any case) is kept as it is, and so is one when the default has no folder name.
+pub fn with_product_folder(picked: &str, default_dir: &str) -> String {
+	let picked = picked.trim().replace('/', "\\");
+	let base = picked.trim_end_matches('\\');
+	let name = default_dir
+		.trim_end_matches('\\')
+		.rsplit('\\')
+		.next()
+		.unwrap_or("");
+	if base.is_empty() || name.is_empty() || name.starts_with('%') || name.ends_with(':') {
+		return picked;
+	}
+	let last = base.rsplit('\\').next().unwrap_or("");
+	if last.eq_ignore_ascii_case(name) {
+		return base.to_string();
+	}
+	format!("{base}\\{name}")
 }
 
 impl GuiPage<'_> {
@@ -190,4 +214,47 @@ pub trait Gui {
 	fn working(&mut self, page: &mut GuiPage<'_>, progress: &Progress) -> bool;
 	/// A message with an OK button.
 	fn message(&mut self, text: &str);
+}
+
+#[cfg(test)]
+mod tests {
+	use super::with_product_folder;
+
+	const DEFAULT: &str = "%PROGRAMFILES%\\Lieutenant Fizz";
+
+	#[test]
+	fn browse_adds_the_product_folder() {
+		assert_eq!(
+			with_product_folder("C:\\Program Files", DEFAULT),
+			"C:\\Program Files\\Lieutenant Fizz"
+		);
+		assert_eq!(
+			with_product_folder("C:\\Program Files\\", DEFAULT),
+			"C:\\Program Files\\Lieutenant Fizz"
+		);
+		assert_eq!(with_product_folder("D:\\", DEFAULT), "D:\\Lieutenant Fizz");
+		assert_eq!(with_product_folder("D:", DEFAULT), "D:\\Lieutenant Fizz");
+	}
+
+	#[test]
+	fn browse_does_not_add_it_twice() {
+		assert_eq!(
+			with_product_folder("C:\\Program Files\\Lieutenant Fizz", DEFAULT),
+			"C:\\Program Files\\Lieutenant Fizz"
+		);
+		assert_eq!(
+			with_product_folder("C:\\Games\\lieutenant fizz\\", DEFAULT),
+			"C:\\Games\\lieutenant fizz"
+		);
+	}
+
+	#[test]
+	fn browse_keeps_the_pick_when_the_default_has_no_folder_name() {
+		assert_eq!(
+			with_product_folder("C:\\Games", "%PROGRAMFILES%"),
+			"C:\\Games"
+		);
+		assert_eq!(with_product_folder("C:\\Games", "C:\\"), "C:\\Games");
+		assert_eq!(with_product_folder("C:\\Games", ""), "C:\\Games");
+	}
 }

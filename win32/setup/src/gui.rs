@@ -21,7 +21,7 @@ use alloc::vec::Vec;
 use core::ptr::{null, null_mut};
 use core::sync::atomic::{AtomicPtr, Ordering};
 
-use li_retro::gui::{Gui, GuiEvent, GuiPage, meter_caption};
+use li_retro::gui::{Gui, GuiEvent, GuiPage, meter_caption, with_product_folder};
 use li_retro::install::Progress;
 use li_retro::model::{Kind, Source, Widget};
 use li_retro::side::Side;
@@ -155,6 +155,8 @@ pub struct Wizard {
 	title: String,
 	/// The window removes the product: it has the uninstaller's icon (group 2) and says "Uninstall".
 	pub removing: bool,
+	/// The product's default install folder, for the folder Browse adds to a pick.
+	default_dir: String,
 	/// Which parts of the modern look are on (`look::DPI` and the rest); they act only on Windows Vista and later.
 	pub look: u32,
 	/// The `/LOOK` testing switch, which overrides the project's look.
@@ -207,6 +209,7 @@ impl Wizard {
 			step: String::new(),
 			title: String::new(),
 			removing: false,
+			default_dir: String::new(),
 			look: 0,
 			look_forced: None,
 			dpi: 96,
@@ -1376,7 +1379,7 @@ impl Wizard {
 				if let Some(path) = shell::browse_folder(self.hwnd, "Select the folder to install into:")
 					&& let Some(e) = self.ctls.iter().find(|c| matches!(&c.role, Role::Edit(b) if *b == bind))
 				{
-					let t = ansi(&path);
+					let t = ansi(&with_product_folder(&path, &self.default_dir));
 					// SAFETY: sets the text of an edit control, which tells the window it changed.
 					unsafe { SetWindowTextA(e.hwnd, t.as_ptr()) };
 				}
@@ -1574,6 +1577,9 @@ fn window_text_of_heading(w: &Wizard) -> String {
 impl Gui for Wizard {
 	fn page(&mut self, page: &mut GuiPage<'_>) -> GuiEvent {
 		self.ensure_window(page.look, page.accent);
+		if self.default_dir != page.default_dir {
+			self.default_dir = page.default_dir.to_string();
+		}
 		if page.fresh {
 			self.build(page);
 			let d = self.describe(page);

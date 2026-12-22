@@ -2,6 +2,14 @@
 
 What is done and what is next, newest first. Decisions are in [decisions.md](decisions.md); behaviour is in `SPEC.md`.
 
+## 2026-12-22: Browse adds the product folder; the uninstaller waits for its copy (WP-W95-1)
+
+**Done.** Browse on the Win32 folder page puts the folder picked plus the product's folder name in the box, as the default is derived, and does not add it twice. `UNINST.EXE /U` waits for its temporary copy and exits with the copy's code (0, or 3 for a cancel), so Add/Remove Programs is current at once; a second instance of the copy (`/CLEAN`) removes the first `UNINST.EXE` and the folder after it ends (D255). `SETUP.EXE` is 163,328 bytes (was 160,768), same 114 imports.
+
+**Evidence.** `~/Documents/Liminal HQ/Liminal Installer/runtime-options/windows-95/fixes/WP-W95-1/` (Windows 95 and Windows Me shots, guest listings and exit codes, README).
+
+**Next.** `UNINST.EXE /U /S` does not yet pass `/S` to the copy; Windows 98 and the retail Windows 95 floor are still unchecked.
+
 ## 2026-12-22: A second install from a CD no longer fails with Windows error 5 (WP-ROS-1)
 
 **Done.** The ReactOS finding G4 ("cannot copy the uninstaller to <folder> (Windows error 5)" on an install over an earlier one) was the uninstaller copy keeping the read-only attribute of a setup run from a CD or ISO: `CopyFile` carries attributes, so the first install left a read-only `UNINST.EXE` and the next `CopyFile` over it was refused. Windows does the same; the Windows 11 and Me runs had started the setup from a writable folder. The Win32 runtime now clears the read-only attribute before and after its copies, and `li-runner` does the same for its stash, its temporary uninstaller and the WinUI shell folder (D254). Reproduced and fixed on ReactOS from a read-only ISO and under Wine; `wine-e2e.sh` gained a `read-only` reinstall run, and `li-runner` a host test.

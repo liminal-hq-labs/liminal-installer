@@ -129,6 +129,7 @@ pub const INVALID_SET_FILE_POINTER: u32 = 0xFFFF_FFFF;
 pub const FILE_BEGIN: u32 = 0;
 pub const MOVEFILE_DELAY_UNTIL_REBOOT: u32 = 4;
 pub const WAIT_TIMEOUT: u32 = 0x102;
+pub const INFINITE: u32 = 0xFFFF_FFFF;
 pub const SEM_FAILCRITICALERRORS: u32 = 1;
 pub const MB_OK: u32 = 0;
 pub const MB_YESNO: u32 = 4;
