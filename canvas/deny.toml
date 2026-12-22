@@ -3,8 +3,9 @@
 # (c) Copyright 2026 Liminal HQ, Scott Morris
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 
-# Run with `cargo deny check licenses bans sources`. Advisories need the network and are left out of
-# the gate. A first cut: Lintel's policy (its deny.toml, UIK-19) plus what the installer crates bring.
+# Run with `cargo deny check licenses bans sources` (`check.sh licences`). Advisories need the network
+# and are left out of the gate. The allowlist and exceptions are Lintel's (its deny.toml, UIK-19);
+# adding to them is a recorded decision, and tools/notice.sh rewrites NOTICE.txt from the same tree.
 
 [graph]
 all-features = true
@@ -41,4 +42,5 @@ unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 # Lintel, pinned by full SHA in Cargo.toml (PROVENANCE.md), and its winit patch from the same commit.
+required-git-spec = "rev"
 allow-git = ["https://github.com/liminal-hq-labs/lintel"]

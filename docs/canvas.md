@@ -43,7 +43,26 @@ cd canvas
 cargo build --release -p liminal-canvas            # this system
 bash tools/size.sh                                  # the Windows program (cargo xwin), size and import gates
 bash tools/check.sh runner                          # lints, tests and the gates
+bash tools/check.sh licences                        # cargo-deny and the NOTICE.txt drift check
 ```
+
+## Licences and NOTICE
+
+`canvas/deny.toml` holds the allowed licences (Apache-2.0, MIT, BSD-3-Clause, OFL-1.1, Unicode-3.0 and Zlib, with ISC for `libloading` and BSL-1.0 for `clipboard-win` and `error-code`) and where crates may come from: crates.io and Lintel, at a pinned revision.
+
+`canvas/NOTICE.txt` is written by `tools/notice.sh` and committed: what `cargo tree` links into the program on Linux and on Windows, the Lua that `mlua` compiles in, the Rust standard library and the four fonts, each with its licence texts. A crate published without a copy of its licence gets the standard text of the licence it names, and AccessKit's crates get Chromium's, whose code they derive from. Run the script again after any change to `Cargo.lock`.
+
+## CI and releases
+
+| Job in `canvas.yml` | Does |
+|---|---|
+| Canvas view, Canvas runner | the checks above; the runner job also uploads the Windows program and Lt. Fizz's `payload.lip` |
+| Canvas licences | `check.sh licences` |
+| Canvas smoke | on `windows-2022`, `tools/smoke.ps1`: install, repair and uninstall with no window, then through UI Automation the welcome heading, Next disabled until the licence is accepted, and Esc to exit code 3. The tree is uploaded as `canvas-uia-dump` (`tools/uia.ps1`) |
+
+The heading is found by its localized control type, since it has no `HeadingLevel` (D262). A session that cannot show a window runs the headless half only and says so in a warning.
+
+A tagged release attaches `liminal-canvas-windows-x86_64.exe` (the size-gated cross-build), `liminal-canvas-linux-x86_64` and `NOTICE.txt`.
 
 ## Measured
 

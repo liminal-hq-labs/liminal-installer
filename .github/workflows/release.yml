@@ -114,6 +114,68 @@ jobs:
           path: dist/liminal-runner-windows-x86_64.exe
           if-no-files-found: error
 
+  # The canvas runner for Linux and Windows, with the licences of what it is built from. `liminst build --canvas-runner` puts
+  # the Windows program in a one-file setup, and reads NOTICE.txt from beside it.
+  canvas:
+    name: Build liminal-canvas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned Rust toolchain
+        run: (cd canvas && (rustup show active-toolchain || rustup toolchain install))
+
+      - name: Install LLVM tools for the cross-build
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm
+          # Ubuntu names the tools with a version; the script looks for the plain names.
+          mkdir -p "$HOME/bin"
+          for t in clang-cl lld-link llvm-ar llvm-lib llvm-readobj; do
+            command -v "$t" > /dev/null || ln -s "$(find /usr/lib/llvm-*/bin -name "$t" | sort -V | tail -1)" "$HOME/bin/$t"
+          done
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Rust build output
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: canvas -> target
+          shared-key: release-canvas
+
+      - name: Install cargo-xwin
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-xwin
+
+      - name: Check NOTICE.txt matches the locked tree
+        run: bash canvas/tools/notice.sh --check
+
+      # The Windows build is the one CI gates: a static C runtime, the size limits and the DLL allowlist.
+      - name: Build for Windows
+        run: bash canvas/tools/size.sh
+
+      - name: Build for Linux
+        working-directory: canvas
+        run: cargo build --release --locked -p liminal-canvas
+
+      - name: Stage the files
+        run: |
+          mkdir dist
+          cp canvas/target/x86_64-pc-windows-msvc/release/liminal-canvas.exe dist/liminal-canvas-windows-x86_64.exe
+          cp canvas/target/release/liminal-canvas dist/liminal-canvas-linux-x86_64
+          cp canvas/NOTICE.txt dist/
+
+      - name: Upload the canvas runner
+        uses: actions/upload-artifact@v5
+        with:
+          name: canvas-runner
+          path: dist/
+          if-no-files-found: error
+
   freebsd:
     name: Build freebsd-x86_64
     if: github.event_name == 'push' || inputs.freebsd
@@ -258,7 +320,7 @@ jobs:
 
   publish:
     name: Publish release
-    needs: [build, runner-windows, winui-shell, freebsd, package]
+    needs: [build, runner-windows, canvas, winui-shell, freebsd, package]
     # Run even when the best-effort FreeBSD build or the package jobs were skipped or failed, but never after a failed build.
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
@@ -274,12 +336,12 @@ jobs:
       - name: Collect release files and checksums
         run: |
           mkdir release
-          find artefacts -type f \( -name '*.tar.gz' -o -name '*.run' -o -name '*.deb' -o -name '*.rpm' -o -name '*.msi' -o -name '*.msix' -o -name '*.pkg' -o -name '*.dmg' -o -name '*.zip' -o -name 'liminal-runner-*.exe' -o -name 'liminal-winui-shell-*.zip' \) -print0 |
+          find artefacts -type f \( -name '*.tar.gz' -o -name '*.run' -o -name '*.deb' -o -name '*.rpm' -o -name '*.msi' -o -name '*.msix' -o -name '*.pkg' -o -name '*.dmg' -o -name '*.zip' -o -name 'liminal-runner-*.exe' -o -name 'liminal-winui-shell-*.zip' -o -path '*/canvas-runner/*' \) -print0 |
             while IFS= read -r -d '' f; do
               # Example outputs share names across platforms, so prefix them with their artefact folder.
               dir="$(cut -d/ -f2 <<<"$f")"
               case "$f" in
-                */binaries-*|*/runner-*|*/liminal-winui-shell-*) cp "$f" release/ ;;
+                */binaries-*|*/runner-*|*/canvas-runner/*|*/liminal-winui-shell-*) cp "$f" release/ ;;
                 *) cp "$f" "release/${dir}-$(basename "$f")" ;;
               esac
             done
