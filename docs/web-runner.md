@@ -106,7 +106,9 @@ SETUP.EXE (stamped stub) | SETUP.LPK (the fallback's, when one is named) | store
 | 8 | the magic `LISETUP2` |
 | 8 + 8 | the classic pack's offset (from the start of the file) and length, little-endian; zeros with no fallback |
 | 8 + 8 | the modern pack's offset and length |
-| 4 | what the modern program needs: 1 the web runner (WebView2), 2 the WinUI 3 shell (nothing; it carries its own runtime) |
+| 1 | what the modern program needs: 1 the web runner (WebView2), 2 the WinUI 3 shell (nothing; it carries its own runtime) |
+| 1 | what to do when WebView2 is missing, the target's `[target.window] webview2` (D253): 0 `fallback`, 1 `bootstrap`, 2 `require` |
+| 2 | zero (a trailer with anything here is not read) |
 | 4 | the lowest Windows build the modern program runs on (17763, Windows 10 1809) |
 
 The trailer counts only when the packs follow each other and the last ends where the trailer begins. The stub is everything before the first pack, and it is what the installed `UNINST.EXE` is. Both packs are ordinary `.LPK` files; the modern one has every chunk stored, and its `RUN.EXE` entry's long name is the runner's real file name. The code is `li_retro::chooser` (the trailer and `decide`, host-tested), `win32/setup/src/chooser.rs` (the machine) and `crates/li-build/src/composite.rs` (the writer).
@@ -116,12 +118,23 @@ The trailer counts only when the packs follow each other and the last ends where
 | Machine | Answer |
 |---|---|
 | Windows 10 1809 or later, 64-bit (x64 or ARM64), WebView2 installed | the runner |
-| Anything lower (Windows 95 to 8.1, Windows 10 before 1809, 32-bit Windows 10 or 11, no WebView2) with a fallback | the classic setup inside the file |
-| The same with no fallback | a message box that names the first missing thing (Windows, 64-bit, WebView2) |
+| Windows 10 1809 or later, 64-bit, no WebView2 | what `webview2` says (below) |
+| Anything lower (Windows 95 to 8.1, Windows 10 before 1809, 32-bit Windows 10 or 11) with a fallback | the classic setup inside the file |
+| The same with no fallback | a message box that names the first missing thing (Windows, 64-bit) |
 | `/CLASSIC` | the classic setup, whatever the machine; a message when the file has none |
 | `/MODERN` | the runner, whatever the machine says |
 
-The runner is unpacked into a `liminal-setup-*` folder in the temporary directory, started with the arguments the stub did not take (`/CLASSIC`, `/MODERN` and `/ELEVATED` are the stub's), waited for, and its exit code is the setup's; the folder goes when it ends. The first stage does not read the target's `webview2` setting yet: a missing WebView2 always runs the fallback (or the message), never a download. A runner that exits with 4 (its window could not start) is followed by the classic setup, unless `/MODERN` was given. The classic setup gets the same arguments, so runner-only arguments such as `--headless` need `/MODERN`.
+The runner is unpacked into a `liminal-setup-*` folder in the temporary directory, started with the arguments the stub did not take (`/CLASSIC`, `/MODERN` and `/ELEVATED` are the stub's), waited for, and its exit code is the setup's; the folder goes when it ends. A runner that exits with 4 (its window could not start) is followed by the classic setup, unless `/MODERN` was given. The classic setup gets the same arguments, so runner-only arguments such as `--headless` need `/MODERN`.
+
+**When WebView2 is missing (D253).** Only a machine that reaches the runner in every other way (Windows 10 1809 or later, 64-bit) is asked; older Windows never look for WebView2. The target's `[target.window] webview2` is the trailer's byte, so it works with no classic pack:
+
+| `webview2` | The first stage |
+|---|---|
+| `fallback` (the default for a target with a `fallback`) | runs the classic setup; with none, the message that names WebView2 and gives Microsoft's link |
+| `bootstrap` (the default for a target with none) | fetches Microsoft's Evergreen bootstrapper, runs it with `/silent /install`, looks for WebView2 again and runs the runner if it is there; if not, the classic setup, or with none the message "Setup could not install Microsoft Edge WebView2" |
+| `require` | a message that names WebView2 and gives the link, and exit code 1, even when the file carries a classic setup |
+
+The bootstrapper is not carried in the file: it is Microsoft's, about 1.7 MB, and carrying it would add that to every setup that never needs it. The first stage fetches `https://go.microsoft.com/fwlink/p/?LinkId=2124703` over HTTPS with the system's `curl.exe` (in Windows 10 1803 and later, so on every machine that gets this far; the same address and tool as `prereq.webview2 downloadBootstrapper`) into the temporary folder, and a small window with one line says that Setup is getting WebView2 while it waits. The file is deleted afterwards. The fetched file's signature is not checked here. `/CLASSIC` and `/MODERN` go first, as before. For tests, `LISETUP_WEBVIEW2_URL` replaces the address (any URL `curl` reads, such as `file:///`), and a `/DUMP` file receives each first-stage message as `message: text` instead of a message box.
 
 **Elevation (D233).** The stub's manifest asks for administrator rights only for a `machine` scope; otherwise the runner relaunches itself with `runas` when it needs to. The classic setup and the `UNINST.EXE` it leaves write to Program Files, so on Windows Vista and later, when the process is not elevated, they start themselves again with `runas` (`/ELEVATED` marks the second run) and return its exit code; declining the prompt gives 1223. Windows 95 to XP need nothing.
 

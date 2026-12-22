@@ -8,6 +8,14 @@ What is done and what is next, newest first. Decisions are in [decisions.md](dec
 
 **Next.** None from this package.
 
+## 2026-12-22: the first stage honours `webview2` (WP-RTO-12, part 1)
+
+**Done.** The one-file setup's first stage now acts on `[target.window] webview2` (D253). The build writes it into byte 41 of the `LISETUP2` trailer (the size stays 48); `li_retro::chooser` decides (`Webview2`, `Choice::Bootstrap`, `after_bootstrap`, host-tested for every row) and `win32/setup/src/chooser.rs` carries it out. `fallback` is the old behaviour, `require` names WebView2 in a message and exits 1 even with a classic pack, and `bootstrap` downloads Microsoft's Evergreen bootstrapper with `curl.exe`, runs it silently behind a small waiting window and looks again, falling back or saying so if WebView2 is still missing. Only Windows 10 1809 and later, 64-bit, are asked. The bootstrapper is downloaded, not embedded. The first stage grew by 3 KiB.
+
+**Evidence.** `~/Documents/Liminal HQ/Liminal Installer/runtime-options/WP-RTO-12/`.
+
+**Next.** Part 2: where the start-up seconds go.
+
 ## 2026-12-21: Win32 keyboard use and small page fixes (WP-WME-2)
 
 **Done.** Six findings from the Windows Me pass. The licence page's radio buttons can be reached and chosen from the keyboard (Tab lands on the group, the arrow keys move and tick), the page's Tab order is the page's controls then Back, Next and Cancel, and Enter presses Next, Install or Finish after a click on a box or a radio button (D250). "Step n of m" counts only the pages the person sees (6 on Windows for Lt. Fizz, no jump from 4 to 6). The uninstall's finish page says "Uninstall Complete". `/DUMP`'s `look:` line reports the parts used, with their names, and what was asked. An upgrade starts with the components the last install recorded (D251; owner decision 13, default: remember). The win32 `SETUP.EXE` grew from 157,696 to 160,768 bytes. Checked on Windows Me and Windows 11 with the keyboard, and under Wine.

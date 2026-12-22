@@ -10,7 +10,10 @@
 //! `/CLASSIC` and `/MODERN`, whether to unpack the modern program into a temporary folder, start it
 //! with the same arguments, wait and return its exit code, or to run the classic flow from the pack
 //! it already carries. A modern program that ends with exit code 4 (its window could not start) falls
-//! back to classic too.
+//! back to classic too. When WebView2 is the only thing missing, the target's `webview2` setting (a byte of the
+//! trailer) says what happens: the classic setup (`fallback`), Microsoft's Evergreen bootstrapper, fetched with the
+//! system's `curl.exe` and run silently while a small window says so (`bootstrap`), or a message and a failing exit
+//! (`require`). Only Windows 10 1809 and later, 64-bit, get that far; anything older chooses as it always did.
 //!
 //! Elevation (D233): the stub's manifest follows the modern target's scope, so a per-user setup never
 //! asks for it. The classic flow and the uninstaller it leaves write to Program Files, so on Windows
@@ -26,7 +29,9 @@ use core::ptr::{null, null_mut};
 
 use li_lpk::{Reader, SinkError, Source, SourceError};
 use li_retro::app::words_of;
-use li_retro::chooser::{After, Choice, EXIT_NO_WINDOW, Machine, RUN, Switch, TRAILER_LEN, Trailer, Why, after_modern, decide};
+use li_retro::chooser::{
+	After, Choice, EXIT_NO_WINDOW, Machine, RUN, Switch, TRAILER_LEN, Trailer, Why, after_bootstrap, after_modern, decide,
+};
 
 use crate::look;
 use crate::platform::exe_path;
@@ -46,6 +51,10 @@ pub enum Front {
 
 const INFINITE: u32 = 0xFFFF_FFFF;
 const ERROR_CANCELLED: i32 = 1223;
+/// Microsoft's Evergreen bootstrapper, as `prereq.webview2 downloadBootstrapper` fetches it. The environment variable
+/// `LISETUP_WEBVIEW2_URL` replaces it (any URL `curl` reads, such as a `file:///` one), so tests need no network.
+const BOOTSTRAPPER_URL: &str = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
+const WAIT_MS: u32 = 50;
 const CLIENT_HKLM: &str = "SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
 const CLIENT_HKCU: &str = "SOFTWARE\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
 
@@ -289,7 +298,29 @@ fn relaunch_elevated(args: &str) -> i32 {
 	}
 }
 
-fn message(text: &str) {
+/// Says `text` in a message box, or, for a test that named a `/DUMP` file, writes it there as `message: text`.
+fn message(text: &str, dump: Option<&str>) {
+	if let Some(path) = dump {
+		let (p, line) = (ansi(path), format!("message: {text}\r\n"));
+		// SAFETY: creates the file, writes the line and closes it.
+		unsafe {
+			let h = CreateFileA(
+				p.as_ptr(),
+				GENERIC_WRITE,
+				0,
+				null(),
+				CREATE_ALWAYS,
+				FILE_ATTRIBUTE_NORMAL,
+				NULL,
+			);
+			if h != INVALID_HANDLE_VALUE {
+				let mut n = 0u32;
+				WriteFile(h, line.as_ptr(), line.len() as u32, &mut n, null_mut());
+				CloseHandle(h);
+			}
+		}
+		return;
+	}
 	let t = ansi(text);
 	// SAFETY: a message box with NUL-ended text.
 	unsafe { MessageBoxA(NULL, t.as_ptr(), b"Setup\0".as_ptr(), MB_OK | MB_ICONERROR) };
@@ -301,6 +332,12 @@ fn why_text(why: Why) -> &'static str {
 		Why::Not64Bit => "This setup needs 64-bit Windows.",
 		Why::NoWebView2 => {
 			"This setup needs Microsoft Edge WebView2. Install it from https://go.microsoft.com/fwlink/p/?LinkId=2124703 and run Setup again."
+		}
+		Why::WebView2Required => {
+			"This setup requires Microsoft Edge WebView2, which is not installed on this computer. Install it from https://go.microsoft.com/fwlink/p/?LinkId=2124703 and run Setup again."
+		}
+		Why::WebView2NotInstalled => {
+			"Setup could not install Microsoft Edge WebView2, which it needs. Install it from https://go.microsoft.com/fwlink/p/?LinkId=2124703 and run Setup again."
 		}
 		Why::NoClassic | Why::NoModern => "This setup has no version to run.",
 	}
@@ -493,12 +530,158 @@ fn run_program(dir: &str, run: &str, args: &str) -> Option<u32> {
 	}
 }
 
+/// A small window with one line of text, so a wait that has no window of its own is not silent.
+struct Notice(Handle);
+
+impl Notice {
+	fn show(text: &str) -> Notice {
+		const WS_POPUP: u32 = 0x8000_0000;
+		const WS_BORDER: u32 = 0x0080_0000;
+		const SS_CENTER_IMAGE: u32 = 0x0201; // SS_CENTER, with the text in the middle of the height.
+		const WS_EX_TOPMOST: u32 = 8;
+		let (w, h) = (420, 72);
+		let t = ansi(text);
+		// SAFETY: a window of the built-in STATIC class, centred on the screen, then given the system's dialog font.
+		unsafe {
+			let (sw, sh) = (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+			let hwnd = CreateWindowExA(
+				WS_EX_TOPMOST,
+				b"STATIC\0".as_ptr(),
+				t.as_ptr(),
+				WS_POPUP | WS_BORDER | WS_VISIBLE | SS_CENTER_IMAGE,
+				(sw - w) / 2,
+				(sh - h) / 2,
+				w,
+				h,
+				NULL,
+				NULL,
+				NULL,
+				null(),
+			);
+			if !hwnd.is_null() {
+				SendMessageA(hwnd, WM_SETFONT, GetStockObject(DEFAULT_GUI_FONT) as usize, 1);
+				UpdateWindow(hwnd);
+			}
+			Notice(hwnd)
+		}
+	}
+
+	/// Answers the window's own messages for a moment.
+	fn pump(&self) {
+		// SAFETY: drains this thread's queue.
+		unsafe {
+			let mut msg = core::mem::zeroed::<Msg>();
+			while PeekMessageA(&mut msg, NULL, 0, 0, PM_REMOVE) != 0 {
+				TranslateMessage(&msg);
+				DispatchMessageA(&msg);
+			}
+		}
+	}
+}
+
+impl Drop for Notice {
+	fn drop(&mut self) {
+		if !self.0.is_null() {
+			// SAFETY: destroys the window made above.
+			unsafe { DestroyWindow(self.0) };
+		}
+	}
+}
+
+/// Starts `command` (its first word is the program, by full path) with no console window, waits while the notice stays
+/// painted and returns its exit code, or `None` when it could not start.
+fn run_hidden(command: &str, notice: &Notice) -> Option<u32> {
+	const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+	let mut line = ansi(command);
+	// SAFETY: starts a process on a NUL-ended command line; the handles are closed.
+	unsafe {
+		let si = StartupInfoA {
+			cb: core::mem::size_of::<StartupInfoA>() as u32,
+			..core::mem::zeroed::<StartupInfoA>()
+		};
+		let mut pi = core::mem::zeroed::<ProcessInformation>();
+		if CreateProcessA(
+			null(),
+			line.as_mut_ptr(),
+			null(),
+			null(),
+			0,
+			CREATE_NO_WINDOW,
+			null(),
+			null(),
+			&si,
+			&mut pi,
+		) == 0
+		{
+			return None;
+		}
+		CloseHandle(pi.thread);
+		while WaitForSingleObject(pi.process, WAIT_MS) == WAIT_TIMEOUT {
+			notice.pump();
+		}
+		let mut code = 0u32;
+		GetExitCodeProcess(pi.process, &mut code);
+		CloseHandle(pi.process);
+		Some(code)
+	}
+}
+
+/// Fetches Microsoft's bootstrapper to the temporary folder and runs it silently. Whether WebView2 is there now is for
+/// the caller to ask again (`webview2_present`): the bootstrapper's own exit code is not trusted either way.
+fn install_webview2() {
+	let (mut tmp, mut sys_dir) = ([0u8; 300], [0u8; 300]);
+	// SAFETY: the buffers are as long as the lengths passed.
+	let (tn, sn) = unsafe {
+		(
+			GetTempPathA(tmp.len() as u32, tmp.as_mut_ptr()) as usize,
+			GetSystemDirectoryA(sys_dir.as_mut_ptr(), sys_dir.len() as u32) as usize,
+		)
+	};
+	if tn == 0 || tn >= tmp.len() || sn == 0 || sn >= sys_dir.len() {
+		return;
+	}
+	// SAFETY: reads the tick count.
+	let file = format!(
+		"{}\\liminal-webview2-{:X}.exe",
+		utf8(&tmp[..tn]).trim_end_matches('\\'),
+		unsafe { GetTickCount() }
+	);
+	let url = webview2_url();
+	let notice = Notice::show("Setup is getting Microsoft Edge WebView2. This can take a minute.");
+	let curl = format!(
+		"\"{}\\curl.exe\" --fail --location --silent --max-time 600 --output {} {}",
+		utf8(&sys_dir[..sn]),
+		quote(&file),
+		quote(&url)
+	);
+	if run_hidden(&curl, &notice) == Some(0) {
+		run_hidden(&format!("{} /silent /install", quote(&file)), &notice);
+	}
+	let p = ansi(&file);
+	// SAFETY: removes the file fetched above, if it is there.
+	unsafe { DeleteFileA(p.as_ptr()) };
+}
+
+/// `LISETUP_WEBVIEW2_URL`, else Microsoft's address.
+fn webview2_url() -> String {
+	let mut buf = [0u8; 512];
+	// SAFETY: the buffer is as long as the length passed.
+	let n = unsafe { GetEnvironmentVariableA(b"LISETUP_WEBVIEW2_URL\0".as_ptr(), buf.as_mut_ptr(), buf.len() as u32) } as usize;
+	if n > 0 && n < buf.len() {
+		utf8(&buf[..n])
+	} else {
+		BOOTSTRAPPER_URL.to_string()
+	}
+}
+
 /// The command tail with the first stage's own switches taken out.
 struct Tail {
 	switch: Switch,
 	elevated: bool,
 	uninstall: bool,
 	copy: bool,
+	/// The file `/DUMP` names: a test reads what the first stage would have said in a message box from it.
+	dump: Option<String>,
 	rest: String,
 }
 
@@ -508,9 +691,15 @@ fn split(args: &str) -> Tail {
 		elevated: false,
 		uninstall: false,
 		copy: false,
+		dump: None,
 		rest: String::new(),
 	};
-	for w in words_of(args) {
+	let words = words_of(args);
+	for (i, w) in words.iter().enumerate() {
+		let w = w.clone();
+		if i > 0 && words[i - 1].eq_ignore_ascii_case("/DUMP") {
+			t.dump = Some(w.clone());
+		}
 		if w.eq_ignore_ascii_case("/CLASSIC") {
 			t.switch = Switch::Classic;
 		} else if w.eq_ignore_ascii_case("/MODERN") {
@@ -541,7 +730,11 @@ pub fn front(args: &str) -> Front {
 		return Front::Plain(tail.rest);
 	};
 	let offer = trailer.offer();
-	let choice = decide(&machine(), &offer, tail.switch);
+	let mut choice = decide(&machine(), &offer, tail.switch);
+	if choice == Choice::Bootstrap {
+		install_webview2();
+		choice = after_bootstrap(webview2_present(), &offer);
+	}
 	let done = |code: i32| {
 		// SAFETY: closes the file opened by `own_trailer`.
 		unsafe { CloseHandle(file) };
@@ -560,9 +753,11 @@ pub fn front(args: &str) -> Front {
 	};
 	match choice {
 		Choice::Message(why) => {
-			message(why_text(why));
+			message(why_text(why), tail.dump.as_deref());
 			done(1)
 		}
+		// `after_bootstrap` never answers with it.
+		Choice::Bootstrap => done(1),
 		Choice::Classic => {
 			let front = classic();
 			if !matches!(front, Front::Classic { .. }) {
@@ -581,7 +776,10 @@ pub fn front(args: &str) -> Front {
 				.and_then(|at| ModernPack::open(file, at))
 				.and_then(|mut p| p.unpack())
 			else {
-				message("Setup could not unpack its files into the temporary folder.");
+				message(
+					"Setup could not unpack its files into the temporary folder.",
+					tail.dump.as_deref(),
+				);
 				return done(1);
 			};
 			let code = run_program(&staged.dir, &staged.run, &tail.rest);

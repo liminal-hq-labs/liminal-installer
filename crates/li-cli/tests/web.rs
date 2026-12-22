@@ -154,6 +154,8 @@ fn setup_exe_is_the_first_stage_with_the_modern_pack_inside() {
 	let file = std::fs::read(&setup).unwrap();
 	let t = trailer_of(&file);
 	assert!(t.classic.is_none(), "no fallback named, so no classic pack");
+	// Nothing written, no fallback: the setting defaults to the bootstrapper.
+	assert_eq!(t.webview2, li_retro::chooser::Webview2::Bootstrap);
 	assert_eq!(t.stub_len(), "MZ not really a first stage".len() as u64);
 	let m = t.modern.unwrap();
 	let unpacked = tmp.path().join("unpacked");
@@ -221,6 +223,7 @@ fn a_fallback_puts_the_classic_setup_inside_the_one_file() {
 	let file = std::fs::read(out.join("lt-fizz-1.0.0-setup.exe")).unwrap();
 	let t = trailer_of(&file);
 	let c = t.classic.expect("the classic pack");
+	assert_eq!(t.webview2, li_retro::chooser::Webview2::Fallback);
 	// The classic pack is the fallback target's own SETUP.LPK, byte for byte.
 	let classic_out = tmp.path().join("classic");
 	let o = build_in(
@@ -235,6 +238,36 @@ fn a_fallback_puts_the_classic_setup_inside_the_one_file() {
 		std::fs::read(classic_out.join("win32/SETUP.LPK")).unwrap()
 	);
 	assert_eq!(t.stub_len(), "MZ not really a first stage".len() as u64);
+
+	// What the target writes for `webview2` reaches the trailer, with a fallback or not.
+	for (word, want) in [
+		("bootstrap", li_retro::chooser::Webview2::Bootstrap),
+		("require", li_retro::chooser::Webview2::Require),
+		("fallback", li_retro::chooser::Webview2::Fallback),
+	] {
+		let original = std::fs::read_to_string(&toml).unwrap();
+		let text = original.replace(
+			"fallback = \"windows-x86:win32-classic\"\n",
+			&format!("fallback = \"windows-x86:win32-classic\"\nwindow.webview2 = \"{word}\"\n"),
+		);
+		std::fs::write(&toml, &text).unwrap();
+		let dir = tmp.path().join(format!("w-{word}"));
+		let o = build_in(
+			&project,
+			"windows-x86_64:web",
+			&dir,
+			&[
+				"--web-runner",
+				runner.to_str().unwrap(),
+				"--win32-runtime",
+				stub.to_str().unwrap(),
+			],
+		);
+		std::fs::write(&toml, original).unwrap();
+		assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+		let file = std::fs::read(dir.join("lt-fizz-1.0.0-setup.exe")).unwrap();
+		assert_eq!(trailer_of(&file).webview2, want, "{word}");
+	}
 
 	// A fallback that is not a classic Windows setup cannot be run by the first stage.
 	let text = std::fs::read_to_string(&toml)
