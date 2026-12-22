@@ -2,6 +2,14 @@
 
 What is done and what is next, newest first. Decisions are in [decisions.md](decisions.md); behaviour is in `SPEC.md`.
 
+## 2026-12-22: The canvas runner (WP-RTO-11d)
+
+**Done.** `liminal-canvas` (`canvas/runner`) is the canvas renderer's window on Linux (X11 and Wayland) and Windows: the web runner's flows and exit codes, a folder chooser, an exit confirmation, `--shot`, and a size-gated cross-build in the `Canvas runner` job (D267 to D269, [canvas.md](canvas.md)). The page captures no longer depend on how fast the machine is.
+
+**Evidence.** `~/Documents/Liminal HQ/Liminal Installer/runtime-options/WP-RTO-11/d/` (README; Xvfb, nested Weston and Windows 11 shots).
+
+**Next.** The web runner and the WinUI 3 shell still ignore a folder picked or typed (`absorb` in `li-render-web` lets `install_dir` overwrite `install.path`; see D268). Narrator, high contrast, the licence notice (11g), the Studio card (11f) and the Windows 11 pass through a real `setup.exe` (11h).
+
 ## 2026-12-22: Canvas in the one-file setup (WP-RTO-11e)
 
 **Done.** A `windows-x86_64:canvas` target's `setup-exe` is the Win32 first stage, the classic fallback, and a deflated pack of the canvas runner and what it reads; `setup-exe-raw` is the runner with the same files appended (D266). The first stage knows runtime code 3 and runs the classic setup when Windows' high contrast is on. The runner is found by `--canvas-runner`, `LIMINST_CANVAS_RUNNER` or a checkout's build; with none, builds are what they were. `SETUP.EXE` gains 88 bytes of code and no bytes on disk (166,400).

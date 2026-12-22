@@ -25,7 +25,7 @@ These need Lintel changes that are on branches. The tests are marked `#[ignore =
 |---|---|---|
 | 2 | A default `Button`: drawn as primary and exposed as the default button | `keyboard::the_default_button_is_exposed_as_the_default` |
 | 3 | Access keys: underline while Alt is held, and UIA's AccessKey | `keyboard::a_hotkey_is_the_buttons_access_key` |
-| 4 | Fixed-size windows: no maximise on double-click, `WM_NCHITTEST` for the custom title bar | needs the runner's real window |
+| 4 | Fixed-size windows: no maximise on double-click, `WM_NCHITTEST` for the custom title bar | the runner does it for its own window (`../PROVENANCE.md`) |
 | 6 | Author ids, so every control has a UIA AutomationId | `keyboard::every_control_has_an_automation_id` |
 | 10 | Heading level through UI Automation | see below |
 | UIK-186 | A text adapter for the harness; `src/text.rs` is a copy of Lintel's harness `SharedText` until then | — |

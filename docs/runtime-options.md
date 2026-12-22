@@ -28,7 +28,7 @@ A project chooses, per Windows target, how its setup program is built, what it c
 
 `win32-classic` keeps its renderer id although it can now look modern: renaming it would break projects, receipts and goldens (D227). A target with the `tui` renderer, or on a system no option lists, has no option.
 
-The `lintel` option is described and checked, and nothing builds its window yet: a `canvas` target builds what a `canvas` target builds without it, on Windows and on Linux, and a Windows `setup-exe` is skipped with a note.
+The `lintel` option's window is `liminal-canvas` ([canvas.md](canvas.md)). A `windows-x86_64` target's `setup-exe` carries it when a build of it is given or found, and is skipped with a note otherwise. A Linux `canvas` target builds what a `canvas` target builds without it.
 
 ## In installer.toml
 
@@ -76,7 +76,7 @@ Every key is optional, and a table that is missing stays missing when the file i
 | Lintel canvas, Windows | 12.5 MB in one file | Nothing | Windows 10 1809 and later, 64-bit | The fallback target, or a message |
 | Lintel canvas, Linux | Unknown | Nothing | 64-bit Linux | Not applicable |
 
-The Lintel estimate is the Lintel spike's CPU build (7.8 MB) plus the engine as `li_setup.dll` measures it (4.6 MB). A first probe of the real view (`li-canvas-view` in a Lintel window with the engine linked, cross-built for `x86_64-pc-windows-msvc` in release with the static C runtime) measured 12,329,984 bytes, 5.1 MB with `gzip -9`, importing only system DLLs; the estimate stands until the runner is built. `runtime_options()` states the Windows facts, and `options_for_target_id("linux-x86_64")` gives the Linux ones.
+The Lintel estimate is the Lintel spike's CPU build (7.8 MB) plus the engine as `li_setup.dll` measures it (4.6 MB). The runner itself, cross-built with the static C runtime, measures 12,884,992 bytes, 5,386,952 deflated, and imports only system DLLs; `canvas/tools/size.sh` holds it to 13 MB and 6 MB.
 
 DOS and Windows 3.1 have no estimate: the runtime file the build finds is measured at build time.
 
@@ -181,7 +181,7 @@ These are recorded, not hidden. The decisions that raised them are D229 to D246;
 - **Matrix rows.** Windows 11 and the Windows 95 to Me row are verified, the latter by runs on Windows Me and Windows 95 OSR2.5; nothing has run on Windows 98. The other rows are by reading or not verified.
 - **Payload twice.** The composite carries the product's files twice (D240). The first stage unpacks the runtime before the window; WP-RTO-12 measured the web file at about 1.0 s from launch to window on Windows 11 (the earlier 4.3 s did not reproduce), a quarter of a second of it the stage's own unpacking and most of the rest Windows scanning the freshly written runner and the runner's own start. Nothing in the stage is worth changing (`WP-RTO-12/findings-startup.md`).
 - **Classic look and an em dash.** The stock font has no em dash on Windows 11, Me and 95 (on Me and 95 it is the system's own font, which draws the same bar in the Start menu, not ours), so a product name such as "Lieutenant Fizz — Episode One" draws a bar in the banner; ReactOS and the modern look draw it.
-- **Lintel.** The build carries a canvas runner on Windows, but this repository does not build one yet, on Windows or Linux. Its size is an estimate, no matrix row is verified, and the Studio draws a placeholder for its preview. A `titlebar` or `backdrop` left at its default is told apart from a written one only by reading `installer.toml`.
+- **Lintel.** A build finds a canvas runner and does not build one. The table's size is an estimate until a runner is found, no matrix row is verified, the Studio draws a placeholder for its preview, and no `NOTICE.txt` is generated yet. On Linux the runner is built from `canvas/` but no package carries it. A `titlebar` or `backdrop` left at its default is told apart from a written one only by reading `installer.toml`.
 
 ## Where the rules live
 

@@ -1,0 +1,40 @@
+# The canvas renderer's runner: `liminal-canvas`, the setup window drawn by Lintel over the web runner's session.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+[package]
+name = "liminal-canvas"
+description = "Install, update, modify, repair or uninstall a product in a window drawn by Lintel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# Draws on the GPU (vello on wgpu) when there is one, with the CPU behind it. Off: the CPU renderer
+# alone, which is half the size.
+gpu = ["lintel-render/gpu", "lintel-shell/gpu"]
+
+[dependencies]
+clap.workspace = true
+li-canvas-view.workspace = true
+li-model.workspace = true
+li-render-web.workspace = true
+li-runner.workspace = true
+lintel-core.workspace = true
+lintel-i18n.workspace = true
+lintel-render.workspace = true
+lintel-shell.workspace = true
+lintel-tokens.workspace = true
+lintel-widgets.workspace = true
+png.workspace = true
+serde_json.workspace = true
+tempfile = "3"
+winit.workspace = true

@@ -39,6 +39,9 @@ pub enum Msg {
 	Back,
 	/// The billboard's timer: the next caption.
 	NextCaption,
+	/// Something of the window's own arrived (an event of the run, a dialog's answer). The page
+	/// ignores it.
+	Wake,
 }
 
 /// What the window must do after a message, if anything.
@@ -354,6 +357,7 @@ impl Page {
 				self.caption = self.caption.wrapping_add(1);
 				Effect::None
 			}
+			Msg::Wake => Effect::None,
 		}
 	}
 
