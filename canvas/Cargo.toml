@@ -5,7 +5,7 @@
 
 [workspace]
 resolver = "3"
-members = ["view"]
+members = ["runner", "view"]
 
 [workspace.package]
 version = "0.1.0"
@@ -21,6 +21,7 @@ publish = false
 lintel-core = { git = "https://github.com/liminal-hq-labs/lintel", rev = "24c5c8bcaf9a22835b1990be4049cbba2a40804c" }
 lintel-i18n = { git = "https://github.com/liminal-hq-labs/lintel", rev = "24c5c8bcaf9a22835b1990be4049cbba2a40804c" }
 lintel-render = { git = "https://github.com/liminal-hq-labs/lintel", rev = "24c5c8bcaf9a22835b1990be4049cbba2a40804c", default-features = false }
+lintel-shell = { git = "https://github.com/liminal-hq-labs/lintel", rev = "24c5c8bcaf9a22835b1990be4049cbba2a40804c", default-features = false }
 lintel-scene = { git = "https://github.com/liminal-hq-labs/lintel", rev = "24c5c8bcaf9a22835b1990be4049cbba2a40804c" }
 lintel-text = { git = "https://github.com/liminal-hq-labs/lintel", rev = "24c5c8bcaf9a22835b1990be4049cbba2a40804c" }
 lintel-tokens = { git = "https://github.com/liminal-hq-labs/lintel", rev = "24c5c8bcaf9a22835b1990be4049cbba2a40804c" }
@@ -30,12 +31,17 @@ accesskit = "=0.25.2"
 # PNG frames. Pinned as Lintel's harness pins it; goldens compare decoded pixels, not encoder bytes.
 png = "=0.17.16"
 serde_json = "1"
+clap = { version = "4", features = ["derive"] }
+# The window, the version and features Lintel's shell uses (the patch below is what builds).
+winit = { version = "=0.30.13", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen"] }
 # The geometry Lintel draws with, through peniko 0.6.1: vector art and its transforms.
 kurbo = "0.13"
 # The engine side, by path, as `win32/` takes `li-retro`.
 li-model = { path = "../crates/li-model" }
 li-render-web = { path = "../crates/li-render-web" }
 li-build = { path = "../crates/li-build" }
+li-runner = { path = "../crates/li-runner" }
+li-canvas-view = { path = "view" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -46,12 +52,12 @@ todo = "warn"
 
 # winit 0.30.13 with Lintel's Wayland patch (`third_party/winit` in the Lintel repository, UIK-202),
 # taken from the same pinned revision: Cargo finds the package in that repository even though
-# Lintel's own workspace excludes the folder. Only the runner pulls winit in, so until it joins the
-# workspace Cargo notes that the patch is unused.
+# Lintel's own workspace excludes the folder. Only the runner pulls winit in.
 [patch.crates-io]
 winit = { git = "https://github.com/liminal-hq-labs/lintel", rev = "24c5c8bcaf9a22835b1990be4049cbba2a40804c", package = "winit" }
 
 [profile.release]
-lto = "thin"
+# Fat LTO, not thin: it is what keeps `liminal-canvas.exe` within its 13 MB gate (tools/size.sh).
+lto = "fat"
 strip = "symbols"
 codegen-units = 1

@@ -1,4 +1,4 @@
-# The canvas renderer's view: its own workspace over Lintel, checked on Linux where it is tested.
+# The canvas renderer: its own workspace over Lintel, checked on Linux, with the Windows program cross-built and size-gated.
 #
 # (c) Copyright 2026 Liminal HQ, Scott Morris
 # SPDX-License-Identifier: Apache-2.0 OR MIT
@@ -72,7 +72,7 @@ jobs:
         env:
           NEXTEST_PROFILE: ci
           LI_GOLDEN_FAILURES: ${{ runner.temp }}/golden-failures
-        run: bash canvas/tools/check.sh
+        run: bash canvas/tools/check.sh view
 
       - name: Upload the frames of failed goldens
         if: failure()
@@ -97,3 +97,56 @@ jobs:
         with:
           name: event-file
           path: ${{ github.event_path }}
+
+  runner:
+    name: Canvas runner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned Rust toolchain
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          (cd canvas && (rustup show active-toolchain || rustup toolchain install))
+
+      - name: Install LLVM tools for the cross-build
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm
+          # Ubuntu names the tools with a version; the script looks for the plain names.
+          mkdir -p "$HOME/bin"
+          for t in clang-cl lld-link llvm-ar llvm-lib llvm-readobj; do
+            command -v "$t" > /dev/null || ln -s "$(find /usr/lib/llvm-*/bin -name "$t" | sort -V | tail -1)" "$HOME/bin/$t"
+          done
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Rust build output
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: |
+            canvas -> target
+            . -> target
+
+      - name: Install cargo-nextest and cargo-xwin
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest,cargo-xwin
+
+      # Format, clippy -D warnings, the program's tests with no display (install, repair and uninstall, parity with the web runner,
+      # `--shot` against the view's golden, exit codes and the window's model), then `cargo xwin` with a static C runtime and the gate:
+      # size, deflated size and the DLLs it imports.
+      - name: Check the runner
+        env:
+          NEXTEST_PROFILE: ci
+        run: bash canvas/tools/check.sh runner
+
+      - name: Upload the Windows program
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: liminal-canvas-windows-x86_64
+          path: canvas/target/x86_64-pc-windows-msvc/release/liminal-canvas.exe
+          if-no-files-found: error

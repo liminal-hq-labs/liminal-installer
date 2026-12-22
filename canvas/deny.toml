@@ -18,9 +18,14 @@ allow = [
 	"Unicode-3.0",
 	"Zlib",
 ]
-# Lintel's exception for libloading (ISC), through fontique's optional host fonts. Lintel's BSL-1.0
-# exceptions (clipboard-win and error-code, through arboard) join with the shell, in the runner.
-exceptions = [{ allow = ["ISC"], crate = "libloading" }]
+# Lintel's own exceptions: libloading (ISC) through fontique's optional host fonts, and clipboard-win
+# and error-code (BSL-1.0, the Boost licence, which needs no notice in a binary) through arboard, the
+# clipboard crate the shell uses on Windows.
+exceptions = [
+	{ allow = ["ISC"], crate = "libloading" },
+	{ allow = ["BSL-1.0"], crate = "clipboard-win" },
+	{ allow = ["BSL-1.0"], crate = "error-code" },
+]
 confidence-threshold = 0.9
 unused-allowed-license = "allow"
 

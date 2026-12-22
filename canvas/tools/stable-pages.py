@@ -1,4 +1,4 @@
-# Makes captured page events stable: the scratch install folder becomes a fixed path and the free space a fixed figure.
+# Makes captured page events stable: a fixed install folder and free space, and no progress reading that depends on timing.
 #
 # (c) Copyright 2026 Liminal HQ, Scott Morris
 # SPDX-License-Identifier: Apache-2.0 OR MIT
@@ -29,11 +29,27 @@ def stable(value, scratch, fixed):
     return value
 
 
+def timeless(events):
+    """The events without the progress readings only a slow enough machine sends.
+
+    The session drops a reading that follows the last one too closely, so how many arrive part way
+    through a copy depends on the machine. The first reading and those with every file done are
+    always sent."""
+    started = False
+    for event in events:
+        if event["type"] == "progress":
+            progress = event["progress"]
+            complete = progress["files_total"] > 0 and progress["files_done"] >= progress["files_total"]
+            if started and not complete:
+                continue
+            started = True
+        yield event
+
+
 def main():
     events_path, scratch, fixed = sys.argv[1:4]
     with open(events_path, encoding="utf-8") as events:
-        for line in events:
-            event = json.loads(line)
+        for event in timeless(json.loads(line) for line in events):
             print(json.dumps(stable(event, scratch, fixed), ensure_ascii=False, separators=(",", ":")))
 
 
