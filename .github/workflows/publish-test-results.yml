@@ -8,8 +8,8 @@ name: Publish Test Results
 # A separate workflow because the `pull_request` token is read-only for forks, and the publisher needs
 # `checks: write`. A `workflow_run` trigger runs with this file's own permissions, from the default branch,
 # whoever opened the pull request. It reads the `rust-test-results` artefact (the `Tests` job in `ci.yml`),
-# the `js-test-results` artefact (the `Vitest` job in `studio.yml`), the `canvas-test-results` artefact (the
-# `Canvas view` job in `canvas.yml`) and `event-file`. It never checks out
+# the `js-test-results` artefact (the `Vitest` job in `studio.yml`), the `canvas-test-results` and
+# `canvas-runner-test-results` artefacts (the `Canvas view` and `Canvas runner` jobs in `canvas.yml`) and `event-file`. It never checks out
 # or runs the pull request's code.
 
 on:

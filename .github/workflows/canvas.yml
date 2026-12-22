@@ -1,4 +1,4 @@
-# The canvas renderer: its own workspace over Lintel, checked on Linux, with the Windows program cross-built and size-gated.
+# The canvas renderer: its own workspace over Lintel, checked on Linux, with the Windows program cross-built, size-gated and started on Windows.
 #
 # (c) Copyright 2026 Liminal HQ, Scott Morris
 # SPDX-License-Identifier: Apache-2.0 OR MIT
@@ -11,10 +11,9 @@ on:
       - main
     paths:
       - 'canvas/**'
-      - 'crates/li-render-web/**'
-      - 'crates/li-runner/**'
-      - 'crates/li-engine/**'
-      - 'crates/li-build/**'
+      - 'crates/**'
+      - 'LICENSE-APACHE'
+      - 'LICENSE-MIT'
       - 'examples/**'
       - '.github/workflows/canvas.yml'
   push:
@@ -22,10 +21,9 @@ on:
       - main
     paths:
       - 'canvas/**'
-      - 'crates/li-render-web/**'
-      - 'crates/li-runner/**'
-      - 'crates/li-engine/**'
-      - 'crates/li-build/**'
+      - 'crates/**'
+      - 'LICENSE-APACHE'
+      - 'LICENSE-MIT'
       - 'examples/**'
       - '.github/workflows/canvas.yml'
   workflow_dispatch:
@@ -61,13 +59,13 @@ jobs:
             canvas -> target
             . -> target
 
-      - name: Install cargo-nextest and cargo-deny
+      - name: Install cargo-nextest
         uses: taiki-e/install-action@v2
         with:
-          tool: cargo-nextest,cargo-deny
+          tool: cargo-nextest
 
       # Format, clippy -D warnings, the view's tests (PNG and accessibility goldens, keyboard scripts, every node kind, the themes and
-      # the CANVAS_ROLES drift against li-build), cargo-deny, and the captured pages against what the session produces now.
+      # the CANVAS_ROLES drift against li-build), and the captured pages against what the session produces now.
       - name: Check the canvas workspace
         env:
           NEXTEST_PROFILE: ci
@@ -150,3 +148,83 @@ jobs:
           name: liminal-canvas-windows-x86_64
           path: canvas/target/x86_64-pc-windows-msvc/release/liminal-canvas.exe
           if-no-files-found: error
+
+      # The pages and files of Lt. Fizz for the smoke test: `liminst` does not build on Windows.
+      - name: Stage Lt. Fizz for the smoke test
+        run: cargo run --locked -q -p li-cli -- build -C examples/lt-fizz -t windows-x86_64:web --version 1.0.0 -o smoke-bundle
+
+      - name: Upload the payload for the smoke test
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: canvas-smoke-payload
+          path: smoke-bundle/web/payload.lip
+          if-no-files-found: error
+
+      # `publish-test-results.yml` reads this beside the view's report.
+      - name: Upload the JUnit report
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: canvas-runner-test-results
+          path: canvas/target/nextest/ci/junit.xml
+          if-no-files-found: warn
+
+  licences:
+    name: Canvas licences
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned Rust toolchain
+        run: (cd canvas && (rustup show active-toolchain || rustup toolchain install))
+
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+
+      # `cargo deny check licenses bans sources`, then NOTICE.txt against what the locked tree would write now.
+      - name: Check the licences and NOTICE.txt
+        run: bash canvas/tools/check.sh licences
+
+  smoke:
+    name: Canvas smoke
+    needs: runner
+    runs-on: windows-2022
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Download the Windows program
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: liminal-canvas-windows-x86_64
+          path: smoke
+
+      - name: Download the payload
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: canvas-smoke-payload
+          path: smoke
+
+      # Nothing is built here. A session that cannot show a window keeps the headless half and says so.
+      - name: Install, repair and uninstall, then drive the window
+        run: ./canvas/tools/smoke.ps1 -Exe smoke/liminal-canvas.exe -Lip smoke/payload.lip -Dump "$env:RUNNER_TEMP/liminal-canvas-uia.txt"
+
+      - name: Upload the UI Automation dump
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: canvas-uia-dump
+          path: ${{ runner.temp }}/liminal-canvas-uia.txt
+          if-no-files-found: warn

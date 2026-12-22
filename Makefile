@@ -66,7 +66,7 @@ win16:
 	bash retro/win16/tools/e2e-wine.sh
 
 # The canvas renderer, its own workspace over Lintel (canvas/PROVENANCE.md): format, lints, the view's tests (PNG and accessibility
-# goldens, keyboard scripts, every node kind, the themes and the CANVAS_ROLES drift), cargo-deny when installed, and the captured pages
-# against the session. Not part of `validate`: the first build fetches Lintel.
+# goldens, keyboard scripts, every node kind, the themes and the CANVAS_ROLES drift), the captured pages against the
+# session, the runner, cargo-deny when installed and the NOTICE.txt drift check. Not part of `validate`: the first build fetches Lintel.
 canvas:
 	bash canvas/tools/check.sh

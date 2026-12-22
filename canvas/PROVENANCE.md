@@ -31,4 +31,5 @@ Both go when Lintel does them itself.
 3. Run `canvas/tools/check.sh`. If Lintel's look changed, review the frames the failed goldens drew (in `LI_GOLDEN_FAILURES`, else `li-canvas-view-golden-failures` in the temporary folder), then regenerate with `LI_UPDATE_GOLDEN=1` and commit them with the bump.
 4. Lift the `#[ignore]` from every test whose Lintel item the new commit brings, and update `view/README.md`.
 5. If Lintel's colour roles or themes changed, the drift test fails: update `li_build::canvas_theme` (`CANVAS_ROLES`, `CANVAS_BASES`) in the same change.
-6. Update the commit above and record the bump in `docs/decisions.md` if it changes behaviour.
+6. Run `canvas/tools/notice.sh` and commit `NOTICE.txt`: it names the Lintel crates, their fonts and whatever their dependencies became.
+7. Update the commit above and record the bump in `docs/decisions.md` if it changes behaviour.
