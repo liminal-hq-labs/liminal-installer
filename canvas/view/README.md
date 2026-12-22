@@ -4,7 +4,7 @@ The page view of the `canvas` renderer. It turns the web runner's wire (`li_rend
 
 - `Page` holds one page: its view, the answers typed so far and the latest progress. `Page::update` turns a `Msg` (a button, a change, a key) into an `Effect`: an answer for the session, a change the session should hear about, Cancel, or Browse.
 - `view::build` draws a `Page`. It sorts the layout into regions the way the WinUI shell does (side rail, body, status, footer) and draws every node kind (`heading`, `text` roles, `image`, `billboard`, `meter`, `progress`, `button`, `checklist`, `radio`, `field`, `path`, and a muted line for `custom`).
-- `theme` resolves the look: the built-in pairs (`win11` and `neutral` from the JSON files in `themes/`, `afterglow` from Lintel), the project's override files read from bytes, and the accent rule. Any step Lintel refuses (a colour under its contrast floor) is left out with a note, so the window always opens.
+- `theme` resolves the look: the built-in pairs (`win11` and `neutral` from the JSON files in `themes/`, `afterglow` from Lintel), the project's override files read from bytes, and the accent rule: a system accent is darkened or lightened until it reads. Override files Lintel refuses (a colour under its contrast floor) are left out with a note, so the window always opens.
 - `PageApp` is the Lintel `App`; `Headless` draws it with the CPU backend for the tests and the goldens.
 
 ## The keyboard and accessibility contract

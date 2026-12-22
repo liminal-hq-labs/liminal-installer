@@ -2,13 +2,21 @@
 
 What is done and what is next, newest first. Decisions are in [decisions.md](decisions.md); behaviour is in `SPEC.md`.
 
+## 2026-12-22: Chosen install folder and canvas accent
+
+**Done.** The web runner and the WinUI 3 shell install to the folder picked or typed (D272), and `canvas` draws the system accent in a shade that reads rather than dropping it (D273).
+
+**Evidence.** `~/Documents/Liminal HQ/Liminal Installer/runtime-options/WP-RTO-11/fix-folder-accent/` (README; accent frames before and after).
+
+**Next.** Browse in the web runner and the WinUI 3 shell takes the picked folder as it is, where the classic Win32 and canvas windows add the product folder (D255, D268).
+
 ## 2026-12-22: The canvas runner (WP-RTO-11d)
 
 **Done.** `liminal-canvas` (`canvas/runner`) is the canvas renderer's window on Linux (X11 and Wayland) and Windows: the web runner's flows and exit codes, a folder chooser, an exit confirmation, `--shot`, and a size-gated cross-build in the `Canvas runner` job (D267 to D269, [canvas.md](canvas.md)). The page captures no longer depend on how fast the machine is.
 
 **Evidence.** `~/Documents/Liminal HQ/Liminal Installer/runtime-options/WP-RTO-11/d/` (README; Xvfb, nested Weston and Windows 11 shots).
 
-**Next.** The web runner and the WinUI 3 shell still ignore a folder picked or typed (`absorb` in `li-render-web` lets `install_dir` overwrite `install.path`; see D268). Narrator, high contrast, the licence notice (11g), the Studio card (11f) and the Windows 11 pass through a real `setup.exe` (11h).
+**Next.** Narrator, high contrast, the licence notice (11g), the Studio card (11f) and the Windows 11 pass through a real `setup.exe` (11h).
 
 ## 2026-12-22: Canvas in the one-file setup (WP-RTO-11e)
 

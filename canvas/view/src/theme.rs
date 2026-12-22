@@ -11,7 +11,7 @@
 //! A project's theme may carry `canvas/light.json` and `canvas/dark.json` in the same shape
 //! (`{ "name", "base", "roles": { "surface.app": "#f3f3f3", ... } }`). They hold colours only and lie
 //! over the built-in pair for the look. `[target.window] accent = "system"` then puts the system's
-//! accent colour into the accent roles.
+//! accent colour into the accent roles, darkened or lightened as far as it takes to read.
 
 use std::fmt;
 
@@ -231,10 +231,73 @@ pub struct Resolved {
 	pub notes: Vec<String>,
 }
 
+/// The colour roles of `files` laid over one another, then `accent` over the accent roles.
+fn layer(files: &[&ThemeFile], accent: Option<Rgba>) -> ThemeOverride {
+	let mut over = ThemeOverride::new();
+	for file in files {
+		for (role, colour) in &file.roles {
+			over.set(role, *colour)
+				.expect("roles were checked when read");
+		}
+	}
+	if let Some(colour) = accent {
+		for role in ACCENT_ROLES {
+			over.set(role, colour).expect("a known role");
+		}
+		let on = on_accent(colour);
+		for role in ["chrome.accent_contrast", "chrome.focus_ring_on_accent"] {
+			over.set(role, on).expect("a known role");
+		}
+	}
+	over
+}
+
+/// The shade of `accent` nearest to it that Lintel accepts over `files`, with its theme: the
+/// colour itself, else mixed towards black on a light ground or white on a dark one, which keeps
+/// its hue. `None` when not even black or white would do.
+fn fit_accent(
+	base: ThemeId,
+	files: &[&ThemeFile],
+	ground: Rgba,
+	accent: Rgba,
+) -> Option<(Rgba, ThemeOverride, Theme)> {
+	let black = Rgba::rgb(0, 0, 0);
+	let white = Rgba::rgb(255, 255, 255);
+	let end = if lintel_tokens::contrast(ground, black) >= lintel_tokens::contrast(ground, white) {
+		black
+	} else {
+		white
+	};
+	// The system's colour may carry an alpha; a fill is solid.
+	let accent = Rgba::rgb(accent.r, accent.g, accent.b);
+	let load = |shade: Rgba| {
+		let over = layer(files, Some(shade));
+		let theme = Theme::load_with(base, Some(&over)).ok()?;
+		Some((shade, over, theme))
+	};
+	if let Some(found) = load(accent) {
+		return Some(found);
+	}
+	// Contrast with the ground only grows on the way to `end`, so halve the percentage of `end`.
+	let (mut fails, mut passes) = (0_u8, 100_u8);
+	let mut best = load(end)?;
+	while passes - fails > 1 {
+		let middle = u8::midpoint(fails, passes);
+		match load(accent.mix(f32::from(100 - middle), end)) {
+			Some(found) => {
+				best = found;
+				passes = middle;
+			}
+			None => fails = middle,
+		}
+	}
+	Some(best)
+}
+
 /// The theme for `look` in `scheme`: the built-in pair, the theme's override files over it, then
-/// the system accent when `accent` is [`Accent::System`] and the system gave one. When Lintel
-/// refuses the result for contrast, the accent is left out first, then the override files, and a
-/// note says so; the built-in pair always loads.
+/// the system accent when `accent` is [`Accent::System`] and the system gave one, in the shade of
+/// it that reads on that theme. When Lintel refuses the override files for contrast they are left
+/// out and a note says so; the built-in pair always loads.
 pub fn resolve(
 	look: Look,
 	scheme: Scheme,
@@ -248,69 +311,66 @@ pub fn resolve(
 		.and_then(|file| file.base)
 		.or(built_in.base)
 		.unwrap_or(ThemeId::for_system(scheme));
-	let layer = |files: &[&ThemeFile], accent: Option<Rgba>| {
-		let mut over = ThemeOverride::new();
-		for file in files {
-			for (role, colour) in &file.roles {
-				over.set(role, *colour)
-					.expect("roles were checked when read");
-			}
-		}
-		if let Some(colour) = accent {
-			for role in ACCENT_ROLES {
-				over.set(role, colour).expect("a known role");
-			}
-			over.set("chrome.accent_contrast", on_accent(colour))
-				.expect("a known role");
-		}
-		over
-	};
 	let system = match accent {
 		Accent::System => system_accent,
 		Accent::Theme => None,
 	};
-	let mut notes = Vec::new();
-	let mut attempts: Vec<(Vec<&ThemeFile>, Option<Rgba>, Option<&str>)> = Vec::new();
-	let with_own: Vec<&ThemeFile> = std::iter::once(&built_in).chain(own).collect();
-	attempts.push((with_own.clone(), system, None));
-	if system.is_some() {
-		attempts.push((
-			with_own,
-			None,
-			Some("the system accent colour is left out: it reads too faintly on this theme"),
-		));
-	}
+	let mut attempts: Vec<(ThemeId, Vec<&ThemeFile>, Option<&str>)> =
+		vec![(base, std::iter::once(&built_in).chain(own).collect(), None)];
 	if own.is_some() {
 		attempts.push((
+			built_in.base.unwrap_or(ThemeId::for_system(scheme)),
 			vec![&built_in],
-			None,
 			Some("the theme's canvas colours are left out: they read too faintly"),
 		));
 	}
-	for (files, accent, note) in attempts {
-		let over = layer(&files, accent);
-		match Theme::load_with(base, Some(&over)) {
-			Ok(theme) => {
-				notes.extend(note.map(str::to_string));
-				return Resolved {
-					base,
-					over,
-					theme,
-					notes,
-				};
+	let mut notes = Vec::new();
+	for (base, files, note) in attempts {
+		let over = layer(&files, None);
+		let theme = match Theme::load_with(base, Some(&over)) {
+			Ok(theme) => theme,
+			Err(error) => {
+				notes.push(error.to_string());
+				continue;
 			}
-			Err(error) => notes.push(error.to_string()),
+		};
+		notes.extend(note.map(str::to_string));
+		if let Some(system) = system {
+			let ground = theme.flatten(theme.surface.app);
+			match fit_accent(base, &files, ground, system) {
+				Some((shade, over, theme)) => {
+					if (shade.r, shade.g, shade.b) != (system.r, system.g, system.b) {
+						let way = if shade.luminance() < system.luminance() {
+							"darkened"
+						} else {
+							"lightened"
+						};
+						notes.push(format!(
+							"the system accent colour is {way} to #{:02x}{:02x}{:02x} to read on this theme",
+							shade.r, shade.g, shade.b
+						));
+					}
+					return Resolved {
+						base,
+						over,
+						theme,
+						notes,
+					};
+				}
+				None => notes.push(
+					"the system accent colour is left out: no shade of it reads on this theme"
+						.to_string(),
+				),
+			}
 		}
+		return Resolved {
+			base,
+			over,
+			theme,
+			notes,
+		};
 	}
-	let base = built_in.base.unwrap_or(ThemeId::for_system(scheme));
-	let over = layer(&[&built_in], None);
-	let theme = Theme::load_with(base, Some(&over)).expect("a built-in theme loads");
-	Resolved {
-		base,
-		over,
-		theme,
-		notes,
-	}
+	unreachable!("a built-in theme loads: {notes:?}")
 }
 
 #[cfg(test)]
