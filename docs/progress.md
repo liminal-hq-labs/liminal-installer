@@ -14,7 +14,9 @@ What is done and what is next, newest first. Decisions are in [decisions.md](dec
 
 **Evidence.** `~/Documents/Liminal HQ/Liminal Installer/runtime-options/WP-RTO-12/`.
 
-**Next.** Part 2: where the start-up seconds go.
+**Part 2.** Profiled the one-file web setup's start-up on Windows 11: about 1.0 s to the window (1.8 s on the first run after a boot), of which the stage's own unpacking is about 0.25 s and a fresh 14 MB executable costs another 0.35 s or so in Windows; the earlier 4.3 s did not reproduce. No safe win in the first stage, so no code changed; the findings and the one owner decision (cache the runner between runs?) are in the evidence folder.
+
+**Next.** Windows 10 and a slow disk for the start-up figures; owner's call on caching the unpacked runner.
 
 ## 2026-12-21: Win32 keyboard use and small page fixes (WP-WME-2)
 
