@@ -1,0 +1,57 @@
+# The canvas workspace: the `canvas` renderer's Lintel window, outside the root Cargo workspace (see PROVENANCE.md).
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+[workspace]
+resolver = "3"
+members = ["view"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0 OR MIT"
+repository = "https://github.com/liminal-hq-labs/liminal-installer"
+rust-version = "1.98"
+publish = false
+
+# Lintel, pinned by full commit SHA. Every `lintel-*` crate and the winit patch below name the same
+# revision; bumping it is one reviewed change that regenerates the view's goldens (PROVENANCE.md).
+[workspace.dependencies]
+lintel-core = { git = "https://github.com/liminal-hq-labs/lintel", rev = "24c5c8bcaf9a22835b1990be4049cbba2a40804c" }
+lintel-i18n = { git = "https://github.com/liminal-hq-labs/lintel", rev = "24c5c8bcaf9a22835b1990be4049cbba2a40804c" }
+lintel-render = { git = "https://github.com/liminal-hq-labs/lintel", rev = "24c5c8bcaf9a22835b1990be4049cbba2a40804c", default-features = false }
+lintel-scene = { git = "https://github.com/liminal-hq-labs/lintel", rev = "24c5c8bcaf9a22835b1990be4049cbba2a40804c" }
+lintel-text = { git = "https://github.com/liminal-hq-labs/lintel", rev = "24c5c8bcaf9a22835b1990be4049cbba2a40804c" }
+lintel-tokens = { git = "https://github.com/liminal-hq-labs/lintel", rev = "24c5c8bcaf9a22835b1990be4049cbba2a40804c" }
+lintel-widgets = { git = "https://github.com/liminal-hq-labs/lintel", rev = "24c5c8bcaf9a22835b1990be4049cbba2a40804c" }
+# The same versions Lintel pins, so the tree and its accessibility types are the ones it tests.
+accesskit = "=0.25.2"
+# PNG frames. Pinned as Lintel's harness pins it; goldens compare decoded pixels, not encoder bytes.
+png = "=0.17.16"
+serde_json = "1"
+# The geometry Lintel draws with, through peniko 0.6.1: vector art and its transforms.
+kurbo = "0.13"
+# The engine side, by path, as `win32/` takes `li-retro`.
+li-model = { path = "../crates/li-model" }
+li-render-web = { path = "../crates/li-render-web" }
+li-build = { path = "../crates/li-build" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+
+# winit 0.30.13 with Lintel's Wayland patch (`third_party/winit` in the Lintel repository, UIK-202),
+# taken from the same pinned revision: Cargo finds the package in that repository even though
+# Lintel's own workspace excludes the folder. Only the runner pulls winit in, so until it joins the
+# workspace Cargo notes that the patch is unused.
+[patch.crates-io]
+winit = { git = "https://github.com/liminal-hq-labs/lintel", rev = "24c5c8bcaf9a22835b1990be4049cbba2a40804c", package = "winit" }
+
+[profile.release]
+lto = "thin"
+strip = "symbols"
+codegen-units = 1

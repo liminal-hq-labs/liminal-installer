@@ -1,0 +1,36 @@
+# The canvas renderer's page view: a page of the flow as Lintel elements, with no window.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+[package]
+name = "li-canvas-view"
+description = "The canvas renderer's page view: PageView and RunInfo to Lintel elements, themes, keys and headless frames"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+accesskit.workspace = true
+li-model.workspace = true
+li-render-web.workspace = true
+lintel-core.workspace = true
+lintel-i18n.workspace = true
+lintel-render.workspace = true
+lintel-scene.workspace = true
+lintel-text.workspace = true
+lintel-tokens.workspace = true
+lintel-widgets.workspace = true
+kurbo.workspace = true
+png.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+# The checks' table of colour roles and bases, held equal to Lintel's by a drift test.
+li-build.workspace = true

@@ -42,6 +42,7 @@ python3 -I -m unittest discover -s scripts/icons -p 'test_*.py'   # .ico entries
 bash scripts/e2e-linux.sh        # install, update, repair, uninstall in Debian (docker)
 make dos                         # DOS runtime: fetch tools, fmt, clippy, build, DOSBox install and uninstall
 make win16                       # Windows 3.1 runtime: host tests, packer tests, build, NE check, sizes, Wine install and uninstall
+make canvas                      # canvas view over Lintel: fmt, clippy, goldens, keyboard scripts, CANVAS_ROLES drift, deny, capture drift
 make win32                       # Win32 runtime: fmt, clippy, build, Pentium and import scans, host tests, Wine install and uninstall
 bun run format:check             # Prettier; `bun run format` fixes
 bun run typecheck && bun run test:js && bun run check:i18n
