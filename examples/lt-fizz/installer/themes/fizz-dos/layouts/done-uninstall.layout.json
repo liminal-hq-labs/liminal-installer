@@ -5,8 +5,8 @@
 	"root": {
 		"kind": "dialog",
 		"props": {
-			"title": "Setup complete",
-			"label": "Setup complete",
+			"title": "Uninstall Complete",
+			"label": "Uninstall Complete",
 			"border": "double",
 			"shadow": true,
 			"width": 56

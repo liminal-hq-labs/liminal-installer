@@ -25,7 +25,7 @@ Checked 6 targets: 0 errors, 1 warning.
 	]
 }
 == build dos-x86:tui-retro (exit 0)
-files: <tmp>/out/dos (SETUP.EXE (140000 bytes), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 203 bytes installed from a 3783-byte pack)
+files: <tmp>/out/dos (SETUP.EXE (140000 bytes), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 203 bytes installed from a 3804-byte pack)
 warning: flow `launch` is not used by the DOS runtime, which runs `install` and `uninstall`
 warning: flow `modify` is not used by the DOS runtime, which runs `install` and `uninstall`
 warning: flow `update` is not used by the DOS runtime, which runs `install` and `uninstall`
@@ -34,9 +34,9 @@ zip: <tmp>/out/lt-fizz-1.2.3-dos-x86.zip
 -- files
 ed31da1d39125108c8c143d4b399f77b6232f4d79328630db306accdb74cdb8a        234  dos/README.TXT
 dc5bb8fd81a2edb07d89a32a7ccb759bada5d7efa85e2594401000d5363483fe     140000  dos/SETUP.EXE
-2f49a2f8da30be2e6e864fe05e62478307c211ae46db963dfb2e71b2d184baab       3783  dos/SETUP.LPK
-09215734ca72517c3837fda250a598b29be5d88c1cc85d613f21cdf295cebeea    1474560  lt-fizz-1.2.3-dos-x86-1440.img
-3de13df090aac67a9244592bcdade2ef667e2cbc18e6a6a84c159155ca92e527     144323  lt-fizz-1.2.3-dos-x86.zip
+e52cbe18a00a9ac133be827d39fea71c437a732e6119e1dcd4560288e00d3d07       3804  dos/SETUP.LPK
+10a984eb9637a402a0a5def08cf624e25cb217512389cd1a0bd79bdb3ae5e575    1474560  lt-fizz-1.2.3-dos-x86-1440.img
+a4ac5be1d25e86fae28b2a8eba1198d1c7791b9f9484330377081967c2f210d5     144344  lt-fizz-1.2.3-dos-x86.zip
 == build win16-x86:win16 (exit 0)
 files: <tmp>/out/win16 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 239 bytes installed from a 3010-byte pack)
 warning: win16-runtime-not-stamped: the Windows 3.1 runtime was carried as it is, with its own icons (not an NE file: no MZ signature)
@@ -76,8 +76,8 @@ msix: <tmp>/out/AppxManifest.xml (wrote the manifest; package and sign with `mak
 -- files
 a0bb99f978e1342ba500e74642e2755eac0490b5dc09486e23e1d51d09906756       1272  AppxManifest.xml
 1c54f78d14d8ce322ff3638c2974978ad1ba94763ac767c708b6601023033eab        299  web/liminal-runner.placeholder
-aece8302fa837b35518723ba9bba6072493f28d4f921d385ab89510a997da0d7        671  web/manifest.json
-562f708398d646beb091d77a190270a18174dca58c8e5a480087b6e21d438b63     185376  web/payload.lip
+01b9dcaeb5f52357a3cc5a2c4071b5fe5a450d83648c4a5dc24b3223b620b106        671  web/manifest.json
+5eac755d4176e686977d0650dd5d825b76fc5d046d4e28af1426e1fb20dbda48     184232  web/payload.lip
 4526a21defbc23d9ec458fede94239d557e5158cd5a31ec3aea1f49c0512e747         65  web/project/feed.pub
 256381095feab9f85b9c3fa36391db9841d455db2f6aac87a19555673c9dea17        163  web/project/installer/LICENCE.TXT
 7c92092412f80a83873d595b82fe79f5d71afd3429ea9d250936ce98789881c4       1661  web/project/installer/components.toml
@@ -104,7 +104,7 @@ ef481b91d1e015d02f63f44216b96207ff7e5f1e0b07323440e7b73df0452b8d         63  web
 f206a5bda9bc398cbdbbd967b9bfac92a5b40451dc07d1896bcc85dfc52f2210         63  web/project/installer/themes/fizz-dos/assets/billboard-2.txt
 f7c1732057941ee87bddbb5559d643a705b212420a958a7d8ddac92fb58c80e6       3394  web/project/installer/themes/fizz-dos/layouts/components.layout.json
 da373d016c79a521cac4fb8b21534a5e6a1057e0c14d51c516315b6fe175bdf5       4808  web/project/installer/themes/fizz-dos/layouts/copying.layout.json
-2c51a699a00a251f64e0ddc4179572e2092fe5869b8847d460de83e9ed5d1d21       2663  web/project/installer/themes/fizz-dos/layouts/done-uninstall.layout.json
+cf1deda2331b554fda4f4bf233e8b64fdee5ea4cfa62cfb5719c7aa6e25ae3fc       2671  web/project/installer/themes/fizz-dos/layouts/done-uninstall.layout.json
 8cf5c179265d8a19d5382ddb9e06c540360e37c3d9d28d7950597b20f82d4d4b       2749  web/project/installer/themes/fizz-dos/layouts/done.layout.json
 c7ef5966170eb8b8cf6c5cd3afd4ece8c6d154f040d9e925f3e023a4c0793ba3       3285  web/project/installer/themes/fizz-dos/layouts/folder.layout.json
 8ba4a18aba158caa8d19e9fee3f9afda5e1a7d8a8f628f8bc31d5047bf2930e8       3505  web/project/installer/themes/fizz-dos/layouts/licence.layout.json
@@ -117,7 +117,7 @@ a689cd657fba498b26b5917e0cb4ff21ef051e64261554de9b2953e516a5d7ca       3181  web
 67aa3a2331d01c91b30606608363406e77eeb8aa9a7fcd0b1abe4c696ac32335        438  web/project/installer/themes/fizz-modern/assets/billboard-2.svg
 e0f406bca53c9ca2ecefddecd99ee4a86fd16c362b311b675e11c0d7ad3f5765       4912  web/project/installer/themes/fizz-modern/layouts/components.layout.json
 b30f2e37b8a52a0b325baf0fa560ae19097ccd699a5d1d41908e3d2aa76c6d28       6777  web/project/installer/themes/fizz-modern/layouts/copying.layout.json
-9458d07ce88aea22dc6ed02b85efbf68b285f66272c7322d1e038376808a9b7d      15030  web/project/installer/themes/fizz-modern/layouts/done-uninstall.layout.json
+addd886ecfa9731b810c3c11128ba7a027d58680cb427aa3cadd266b059ac811      13878  web/project/installer/themes/fizz-modern/layouts/done-uninstall.layout.json
 2f402b231e64c962377ba4322241319053844c43d607617a6e65ec1cc4bc1733      15142  web/project/installer/themes/fizz-modern/layouts/done.layout.json
 2f3b7c01af9ff9cb6e7aa8b34e1964f24bc0de42d9b859f271bb50c7117d0815       4886  web/project/installer/themes/fizz-modern/layouts/folder.layout.json
 c97fd94f772517bb8f09e32566716362abb3ce4870130cf5c9af76d545c6d955       4965  web/project/installer/themes/fizz-modern/layouts/licence.layout.json

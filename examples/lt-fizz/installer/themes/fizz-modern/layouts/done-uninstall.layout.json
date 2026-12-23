@@ -6,7 +6,7 @@
 		"kind": "window",
 		"props": {
 			"title": "Lieutenant Fizz Setup",
-			"label": "Setup complete",
+			"label": "Uninstall Complete",
 			"style": "win11",
 			"icon": {
 				"width": 8,
@@ -64,7 +64,6 @@
 				"props": {
 					"direction": "column",
 					"gap": 0,
-					"label": "Setup steps",
 					"region": "side"
 				},
 				"children": [
@@ -159,69 +158,6 @@
 							},
 							"panel": "#1d2b6b",
 							"ground": "#0f7a7a"
-						},
-						"children": []
-					},
-					{
-						"kind": "text",
-						"props": {
-							"text": "Welcome",
-							"role": "step-item",
-							"state": "done"
-						},
-						"children": []
-					},
-					{
-						"kind": "text",
-						"props": {
-							"text": "Licence",
-							"role": "step-item",
-							"state": "done"
-						},
-						"children": []
-					},
-					{
-						"kind": "text",
-						"props": {
-							"text": "Folder",
-							"role": "step-item",
-							"state": "done"
-						},
-						"children": []
-					},
-					{
-						"kind": "text",
-						"props": {
-							"text": "Components",
-							"role": "step-item",
-							"state": "done"
-						},
-						"children": []
-					},
-					{
-						"kind": "text",
-						"props": {
-							"text": "Ready",
-							"role": "step-item",
-							"state": "done"
-						},
-						"children": []
-					},
-					{
-						"kind": "text",
-						"props": {
-							"text": "Install",
-							"role": "step-item",
-							"state": "done"
-						},
-						"children": []
-					},
-					{
-						"kind": "text",
-						"props": {
-							"text": "Done",
-							"role": "step-item",
-							"state": "current"
 						},
 						"children": []
 					}

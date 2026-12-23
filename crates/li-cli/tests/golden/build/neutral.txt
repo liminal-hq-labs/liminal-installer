@@ -1,9 +1,7 @@
 == check (exit 0)
 warning[licence-placeholder]: `LICENCE.TXT` still holds stand-in text; write your own licence before shipping
   --> installer/installer.toml
-warning[uninstall-finish-reuses-install]: the uninstall flow ends on the install flow's `done` layout, which talks about installing
-  --> installer/flows/uninstall.flow.json
-Checked 4 targets: 0 errors, 2 warnings.
+Checked 4 targets: 0 errors, 1 warning.
 == check --json (exit 0)
 {
 	"ok": true,
@@ -14,23 +12,13 @@ Checked 4 targets: 0 errors, 2 warnings.
 		"windows-x86_64"
 	],
 	"errors": 0,
-	"warnings": 2,
+	"warnings": 1,
 	"diagnostics": [
 		{
 			"severity": "warning",
 			"code": "licence-placeholder",
 			"message": "`LICENCE.TXT` still holds stand-in text; write your own licence before shipping",
 			"file": "installer/installer.toml"
-		},
-		{
-			"severity": "warning",
-			"code": "uninstall-finish-reuses-install",
-			"message": "the uninstall flow ends on the install flow's `done` layout, which talks about installing",
-			"file": "installer/flows/uninstall.flow.json",
-			"at": {
-				"flow": "uninstall",
-				"layout": "done"
-			}
 		}
 	]
 }

@@ -6,7 +6,7 @@
 		"kind": "window",
 		"props": {
 			"title": "{product.name} Setup",
-			"label": "Setup complete",
+			"label": "Uninstall Complete",
 			"style": "win11",
 			"icon": {
 				"width": 8,
@@ -64,67 +64,9 @@
 				"props": {
 					"direction": "column",
 					"gap": 0,
-					"label": "Setup steps",
 					"region": "side"
 				},
-				"children": [
-					{
-						"kind": "text",
-						"props": {
-							"text": "Welcome",
-							"role": "step-item",
-							"state": "done"
-						}
-					},
-					{
-						"kind": "text",
-						"props": {
-							"text": "Licence",
-							"role": "step-item",
-							"state": "done"
-						}
-					},
-					{
-						"kind": "text",
-						"props": {
-							"text": "Folder",
-							"role": "step-item",
-							"state": "done"
-						}
-					},
-					{
-						"kind": "text",
-						"props": {
-							"text": "Components",
-							"role": "step-item",
-							"state": "done"
-						}
-					},
-					{
-						"kind": "text",
-						"props": {
-							"text": "Ready",
-							"role": "step-item",
-							"state": "done"
-						}
-					},
-					{
-						"kind": "text",
-						"props": {
-							"text": "Install",
-							"role": "step-item",
-							"state": "done"
-						}
-					},
-					{
-						"kind": "text",
-						"props": {
-							"text": "Removed",
-							"role": "step-item",
-							"state": "current"
-						}
-					}
-				]
+				"children": []
 			},
 			{
 				"kind": "stack",
@@ -156,14 +98,6 @@
 								}
 							}
 						]
-					},
-					{
-						"kind": "button",
-						"props": {
-							"label": "Open README",
-							"action": "open-readme",
-							"variant": "link"
-						}
 					}
 				]
 			},
