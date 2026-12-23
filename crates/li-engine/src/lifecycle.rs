@@ -13,7 +13,7 @@ use crate::error::{EngineError, Result};
 use crate::exec::{Session, Step, Totals};
 use crate::machine::{Machine, Resolver};
 use crate::payload::{LipPayload, Payload};
-use crate::plan::{build_plan_scoped, op_key, same_plan, select_components};
+use crate::plan::{build_plan_scoped, finish_registration, op_key, same_plan, select_components};
 use crate::progress::RunOptions;
 use crate::project::Project;
 use crate::scripts::ProjectScripts;
@@ -33,6 +33,24 @@ pub struct InstallRequest {
 	/// The feed URL and channel to remember in the receipt for later updates.
 	pub feed: Option<String>,
 	pub channel: Option<String>,
+	/// The program kept in the install that removes it again, as a placeholder path (such as
+	/// `{install}/.liminal/runner/liminal-canvas.exe`). A Windows install names it in its Installed
+	/// apps entry; with none, the entry has no uninstall command. An install over an earlier one
+	/// keeps the earlier one's.
+	pub uninstaller: Option<String>,
+}
+
+/// The Installed apps entry an install recorded: its values and the entry it took the place of.
+fn registration(receipt: Option<&Receipt>) -> Option<(&[String], &[String])> {
+	receipt?.operations.iter().find_map(|o| match o {
+		Operation::OsRegister {
+			hive: Some(_),
+			values,
+			replaced,
+			..
+		} => Some((values.as_slice(), replaced.as_slice())),
+		_ => None,
+	})
 }
 
 /// What `uninstall` did beyond removing files.
@@ -177,6 +195,7 @@ pub fn preview(
 		Some(&scripts),
 		req.scope,
 	)?;
+	finish_registration(&mut plan.ops, &version, req.uninstaller.as_deref(), &[]);
 	// A dry run answers for WebView2 from the machine it is given: a runtime already there means
 	// the step finds it and does nothing.
 	let found = crate::tauri::webview2::detect(m);
@@ -287,6 +306,8 @@ struct Reconcile<'a> {
 	channel: Option<String>,
 	updates: Option<Updates>,
 	old: Option<Receipt>,
+	/// The program the Installed apps entry names; the old receipt's when this run has none.
+	uninstaller: Option<String>,
 }
 
 /// Brings an install directory to the planned state: installs afresh, or adds, replaces and
@@ -295,7 +316,7 @@ fn reconcile(m: &mut dyn Machine, r: Reconcile<'_>, opts: &mut RunOptions<'_>) -
 	let res = Resolver::new(r.install_dir, m.dirs());
 	let env = script_env(m, r.target, r.install_dir, &r.version);
 	let scripts = ProjectScripts::load(r.project, env, m.script_fs())?;
-	let plan = build_plan_scoped(
+	let mut plan = build_plan_scoped(
 		r.project,
 		r.payload,
 		r.target,
@@ -303,6 +324,13 @@ fn reconcile(m: &mut dyn Machine, r: Reconcile<'_>, opts: &mut RunOptions<'_>) -
 		Some(&scripts),
 		r.scope,
 	)?;
+	// The entry an earlier install took the place of stays recorded until the uninstall puts it back.
+	let (recorded, earlier) = registration(r.old.as_ref()).unwrap_or_default();
+	let uninstaller = r
+		.uninstaller
+		.clone()
+		.or_else(|| crate::apps::uninstaller(recorded).map(str::to_owned));
+	finish_registration(&mut plan.ops, &r.version, uninstaller.as_deref(), earlier);
 	let planned: Vec<Operation> = plan
 		.ops
 		.into_iter()
@@ -436,6 +464,7 @@ pub fn install(
 				.or_else(|| updates.as_ref().and_then(|u| u.channel.clone())),
 			updates,
 			old,
+			uninstaller: req.uninstaller.clone(),
 		},
 		opts,
 	)
@@ -471,6 +500,7 @@ pub fn modify(
 				.clone()
 				.or_else(|| old.updates.clone()),
 			old: Some(old),
+			uninstaller: None,
 		},
 		opts,
 	)
@@ -551,6 +581,7 @@ pub fn update(
 			channel: old.channel.clone(),
 			updates: project.installer.updates.clone().or(prior_updates),
 			old: Some(old),
+			uninstaller: None,
 		},
 		opts,
 	)

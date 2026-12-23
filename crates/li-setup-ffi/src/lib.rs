@@ -292,6 +292,20 @@ fn headless(cli: li_render_web::cli::RunnerCli, callbacks: &LiCallbacks) -> i32 
 		}
 	}
 	let code = code_of(&report.result);
+	// A silent install keeps the shell folder too, or the program its Installed apps entry runs
+	// cannot start.
+	let installed = report.events.iter().find_map(|e| match e {
+		RunEvent::Info { info } if info.mode == RunMode::Install => Some(info.install_dir.clone()),
+		_ => None,
+	});
+	if report.result.is_ok()
+		&& let Some(first) = installed
+		&& let Ok(exe) = std::env::current_exe()
+		&& let Some(shell) = exe.parent()
+	{
+		let dir = report.install_dir.clone().unwrap_or(first);
+		keep_shell(shell, Path::new(&dir));
+	}
 	match &report.result {
 		Ok(()) => tell(callbacks, "done", ""),
 		Err(li_runner::RunnerError::Cancelled) => tell(callbacks, "cancelled", ""),

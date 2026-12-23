@@ -42,6 +42,7 @@ fn every_example_previews_for_its_linux_target() {
 			version: None,
 			feed: None,
 			channel: None,
+			uninstaller: None,
 		};
 		let plan = li_engine::preview(&project, &payload, &req, &SimMachine::new())
 			.unwrap_or_else(|e| panic!("{name}: {e}"));

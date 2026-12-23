@@ -120,6 +120,8 @@ pub struct HeadlessReport {
 	/// The step ids of the pages shown, in order, commit page included.
 	pub pages: Vec<String>,
 	pub result: RunnerResult<()>,
+	/// The folder the run installed into or worked on, as the session last knew it.
+	pub install_dir: Option<String>,
 }
 
 impl HeadlessReport {
@@ -188,5 +190,6 @@ pub fn run_headless(cli: Cli, answers: State) -> HeadlessReport {
 		events,
 		pages,
 		result,
+		install_dir: session.install_dir(),
 	}
 }

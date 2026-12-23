@@ -795,6 +795,14 @@ impl Shell for HostPlatform {
 	}
 
 	fn unregister_uninstall(&mut self, key: &str) {
+		let theirs = self.registry.get(key).is_some_and(|values| {
+			values.iter().any(|(name, command)| {
+				name == "UninstallString" && !crate::platform::is_retro_uninstall(command)
+			})
+		});
+		if theirs {
+			return;
+		}
 		self.registry.remove(key);
 		self.registry_numbers.remove(key);
 	}

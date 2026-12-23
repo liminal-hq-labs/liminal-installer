@@ -233,6 +233,41 @@ fn uninstalls_from_the_kept_project() {
 	);
 }
 
+/// A modern install of the product since (the engine writes the same key, naming the runner it
+/// keeps) owns the Add/Remove Programs entry now: the classic uninstall leaves it.
+#[test]
+fn the_uninstall_leaves_an_entry_a_modern_install_took_over() {
+	let c = compile("lt-fizz", "windows-x86");
+	let tmp = tempfile::tempdir().unwrap();
+	let mut g = ScriptGui::new();
+	accept_licence(&mut g);
+	let mut p = win(&c, tmp.path(), g);
+	assert_eq!(app::run(&mut p, ""), 0);
+	let dir = "C:\\Program Files\\Lieutenant Fizz — Episode One";
+	let modern = vec![
+		(
+			"DisplayName".to_string(),
+			"Lieutenant Fizz — Episode One".to_string(),
+		),
+		(
+			"UninstallString".to_string(),
+			"\"C:\\Users\\me\\AppData\\Local\\Programs\\Fizz\\.liminal\\runner\\liminal-canvas.exe\" uninstall"
+				.to_string(),
+		),
+	];
+	let kept = std::fs::read(p.host(&format!("{dir}\\UNINST.DAT"))).unwrap();
+	let mut u = HostPlatform::new(tmp.path(), Vec::new());
+	u.native = true;
+	u.gui = Some(ScriptGui::new());
+	u.kept_project = Some(kept);
+	u.registry = p.registry.clone();
+	u.registry
+		.insert("hq.liminal.lt-fizz".to_string(), modern.clone());
+	assert_eq!(app::run(&mut u, &format!("/U \"{dir}\"")), 0);
+	assert_eq!(u.registry.get("hq.liminal.lt-fizz"), Some(&modern));
+	assert!(!u.tree().iter().any(|t| t.ends_with("FIZZ.EXE")));
+}
+
 /// Installs, then uninstalls from the kept project. Returns whether the install folder and the
 /// person's own file are still there.
 fn uninstall_leaves(precreate: bool, own_file: bool) -> (bool, bool) {

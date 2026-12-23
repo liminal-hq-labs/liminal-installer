@@ -76,10 +76,22 @@ pub enum Operation {
 		name: String,
 		command: String,
 	},
+	/// Adds the product to the system's list of installed programs. With `hive` it is the Windows
+	/// Installed apps entry, `<hive>\Software\Microsoft\Windows\CurrentVersion\Uninstall\<product>`
+	/// (`HKCU`, `HKLM` or `HKLM32`): `values` are its registry values as `Name=value`, a path in
+	/// placeholder form, and `replaced` (recorded, not planned) is another install's entry it took the
+	/// place of, its full key first and then its values. Without `hive` it is a record in the platform's
+	/// package list.
 	#[serde(rename = "os.register")]
 	OsRegister {
 		product: String,
 		version: String,
+		#[serde(default, skip_serializing_if = "Option::is_none")]
+		hive: Option<String>,
+		#[serde(default, skip_serializing_if = "Vec::is_empty")]
+		values: Vec<String>,
+		#[serde(default, skip_serializing_if = "Vec::is_empty")]
+		replaced: Vec<String>,
 	},
 	/// Makes sure the WebView2 runtime is there (Windows). Detects it through the Evergreen
 	/// client key, installs it in the way `mode` says when it is missing or older than

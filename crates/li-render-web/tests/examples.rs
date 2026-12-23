@@ -502,3 +502,51 @@ fn a_folder_chosen_on_the_page_is_where_it_installs() {
 	assert!(Path::new(&chosen).join("FIZZ.EXE").is_file());
 	assert!(!root.join("app").exists());
 }
+
+/// A silent install reports the folder it installed into, the one `--answer install.path=` chose, so
+/// the WinUI 3 shell keeps its folder there as a windowed install does.
+#[test]
+fn a_headless_run_reports_the_folder_it_installed_into() {
+	const PLAY_HEADLESS: &str = "LI_TEST_PLAY_HEADLESS";
+	let Some(root) = std::env::var_os(PLAY_HEADLESS).map(PathBuf::from) else {
+		let s = Scratch::new();
+		std::fs::create_dir_all(s.path("home/data")).unwrap();
+		std::fs::create_dir_all(s.path("tmp")).unwrap();
+		let status = std::process::Command::new(std::env::current_exe().unwrap())
+			.args([
+				"--exact",
+				"a_headless_run_reports_the_folder_it_installed_into",
+			])
+			.env(PLAY_HEADLESS, s.dir.path())
+			.env("HOME", s.path("home"))
+			.env("XDG_DATA_HOME", s.path("home/data"))
+			.env("TMPDIR", s.path("tmp"))
+			.status()
+			.unwrap();
+		assert!(status.success());
+		return;
+	};
+	let (key, _) = generate_keypair().unwrap();
+	let payload = root.join("payload.lip");
+	std::fs::write(
+		&payload,
+		lip("lt-fizz", "windows-x86_64:web", "1.0.0", &key),
+	)
+	.unwrap();
+	let chosen = root.join("chosen").to_string_lossy().into_owned();
+	let cli = parse_args([
+		"liminal-runner".into(),
+		"install".into(),
+		"--install-dir".into(),
+		root.join("app").into_os_string(),
+		"--lip".into(),
+		payload.into_os_string(),
+	])
+	.unwrap();
+	let mut answers = li_runner::parse_answers(&["licence.accepted=yes".to_owned()]).unwrap();
+	answers.insert("install.path".into(), chosen.clone().into());
+	let report = li_render_web::run_headless(cli.runner, answers);
+	report.result.unwrap();
+	assert_eq!(report.install_dir.as_deref(), Some(chosen.as_str()));
+	assert!(Path::new(&chosen).join("FIZZ.EXE").is_file());
+}

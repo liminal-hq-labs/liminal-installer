@@ -112,6 +112,15 @@ fn exe_name(exe: &Path) -> std::ffi::OsString {
 		.map_or_else(|| BINARY.into(), ToOwned::to_owned)
 }
 
+/// The program [`save`] keeps in an install, as a placeholder path (`{install}/.liminal/runner/liminal-canvas.exe`):
+/// this one, under its own name. A Windows install names it in its Installed apps entry.
+pub fn kept_program() -> String {
+	let name = std::env::current_exe()
+		.ok()
+		.map_or_else(|| BINARY.into(), |e| exe_name(&e));
+	format!("{{install}}/{RUNNER_DIR}/{}", name.to_string_lossy())
+}
+
 /// Lets the owner write the file at `path` again; a file that is not there is left alone. A copy
 /// carries its source's read-only attribute (Windows) or mode (unix), and a setup run from a CD or a
 /// read-only ISO is read-only, so its copy would be too, and the next copy over it fails with access
@@ -291,6 +300,16 @@ mod tests {
 		assert!(kept.join("NOTICE.txt").is_file() && !kept.join("liminal-canvas").is_file());
 		std::fs::remove_file(programs.join("liminal-setup")).unwrap();
 		assert!(!holds_window_set(&programs), "a plain engine folder");
+	}
+
+	#[test]
+	fn the_kept_program_is_this_one_in_the_runner_folder() {
+		let exe = std::env::current_exe().unwrap();
+		let name = exe.file_name().unwrap().to_string_lossy();
+		assert_eq!(
+			kept_program(),
+			format!("{{install}}/.liminal/runner/{name}")
+		);
 	}
 
 	#[test]

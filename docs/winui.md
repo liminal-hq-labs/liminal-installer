@@ -33,7 +33,7 @@ li_abi_version() -> 2
 
 `args_json` is a JSON array of the runner's arguments without the program name (`["install", "--install-dir", "C:\\Quill"]`; none means `install`). `--headless` runs with no callbacks, answering from `--answer`, and `--events FILE` records the events as the web runner does. Exit codes: 0 done, 1 failed (rolled back), 2 bad arguments, 3 cancelled, and 4 from the shell when it cannot start its window (so a first stage can fall back to the classic setup program).
 
-After a successful install the library copies the shell's folder (when it holds `li_setup.dll`) into `{install}/.liminal/runner/`, because the runner's own copy of one program cannot start a WinUI shell.
+After a successful install, windowed or `--headless`, the library copies the shell's folder (when it holds `li_setup.dll`) into `{install}/.liminal/runner/`, because the runner's own copy of one program cannot start a WinUI shell: without `Microsoft.WindowsAppRuntime.dll` beside it the shell fails at start with `0xC0000409`. The install's Installed apps entry runs that kept shell (D280).
 
 ## What the shell draws
 
@@ -81,7 +81,7 @@ The working set is 2 MB over its budget (the hero picture and the Rust library a
 
 ## Not done
 
-- **Uninstall from the kept copy.** `li_run` calls `li_runner::rerun_uninstall_status` (D246), so a shell uninstalling from `.liminal/runner` runs again from a copy of its whole folder and removes the kept shell. Checked on the host with a copy of a test program standing in for the shell; not yet checked with the real shell on Windows 11. `keep_shell` skips the install folder, so an install inside the shell's folder no longer recurses.
+- **Uninstall from the kept copy.** `li_run` calls `li_runner::rerun_uninstall_status` (D246), so a shell uninstalling from `.liminal/runner` runs again from a copy of its whole folder and removes the kept shell. Checked on Windows 11 with the real shell: started directly, from the entry's `QuietUninstallString`, and from Control Panel's Programs and Features, it reruns from `%TEMP%`, removes everything and leaves no copy. Started by Settings' Installed apps list it fails inside `Microsoft.WindowsAppRuntime.dll` (`0xC0000409`) before any Liminal code runs, and nothing is removed; the same entry for a canvas or web install works from Settings. `keep_shell` skips the install folder, so an install inside the shell's folder no longer recurses.
 - **`solid_when_unfocused`, `accent = "theme"`**, the product icon in the title bar when no `.ico` is staged, right-to-left, and the shell's own strings in other languages (they are English constants in `Strings.cs`).
 - **The maximise button** is dimmed, not hidden: `IsMaximizable = false` is all WinUI offers short of dropping the minimise button too.
 - Windows 10 1809 to 22H2, 125 and 150 percent and other scales, high contrast, Narrator, a real GPU.

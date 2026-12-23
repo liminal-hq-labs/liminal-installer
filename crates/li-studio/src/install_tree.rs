@@ -654,10 +654,18 @@ fn registration_of(op: &Operation, o: &Owners, from_script: bool) -> Option<Tree
 		Op::ServiceInstall { name, command } => {
 			registration(TreeRegKind::Service, name, command, None, None, from_script)
 		}
-		Op::OsRegister { product, version } => registration(
-			TreeRegKind::Register,
+		Op::OsRegister {
 			product,
 			version,
+			hive,
+			..
+		} => registration(
+			TreeRegKind::Register,
+			product,
+			match hive {
+				Some(hive) => format!("Installed apps ({hive})"),
+				None => version.clone(),
+			},
 			None,
 			None,
 			from_script,
@@ -1235,7 +1243,11 @@ fn retro_registrations(
 	let mut out = Vec::new();
 	for (op, from_script) in i.plan.ops.iter().zip(added) {
 		match op {
-			Operation::Mkdir { .. } | Operation::Copy { .. } | Operation::ReceiptWrite { .. } => {}
+			// A Windows runtime writes its own Add/Remove Programs key, listed after the plan's rows.
+			Operation::Mkdir { .. }
+			| Operation::Copy { .. }
+			| Operation::ReceiptWrite { .. }
+			| Operation::OsRegister { .. } => {}
 			Operation::Shortcut {
 				name,
 				target,

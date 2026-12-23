@@ -39,6 +39,7 @@ impl Planner for EnginePlanner {
 			version: None,
 			feed: None,
 			channel: None,
+			uninstaller: None,
 		};
 		// A Windows Tauri target is drawn against a Windows machine with no WebView2 runtime, so
 		// the plan shows what the step does when it is missing.
@@ -106,9 +107,15 @@ pub fn describe(op: &Operation) -> String {
 		Operation::ServiceInstall { name, command } => {
 			format!("service.install {name}: {command}")
 		}
-		Operation::OsRegister { product, version } => {
-			format!("os.register    {product} {version}")
-		}
+		Operation::OsRegister {
+			product,
+			version,
+			hive,
+			..
+		} => match hive {
+			Some(hive) => format!("os.register    {product} {version} (Installed apps, {hive})"),
+			None => format!("os.register    {product} {version}"),
+		},
 		Operation::PrereqWebview2 {
 			mode,
 			min_version,
