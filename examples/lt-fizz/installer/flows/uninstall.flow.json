@@ -7,12 +7,12 @@
 			"id": "confirm",
 			"type": "page",
 			"layout": "confirm-uninstall",
-			"next": "copying"
+			"next": "removing"
 		},
 		{
-			"id": "copying",
+			"id": "removing",
 			"type": "commit",
-			"layout": "copying",
+			"layout": "removing",
 			"next": "done"
 		},
 		{

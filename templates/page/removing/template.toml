@@ -1,0 +1,13 @@
+# Page template: Removing files.
+#
+# (c) Copyright 2026 Liminal HQ, Scott Morris
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+
+[template]
+format      = 1
+kind        = "page"
+id          = "removing"
+version     = 1
+name        = "Removing files"
+description = "The commit step of an uninstall: progress meters while files are removed"
+renderers   = []

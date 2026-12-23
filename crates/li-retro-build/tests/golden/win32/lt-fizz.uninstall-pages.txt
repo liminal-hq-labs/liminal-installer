@@ -5,12 +5,10 @@ check: Uninstall options
   [ ] Keep my settings and documents
 button: Remove
 button: Cancel
-== copying | Setup Status
+== removing | Setup Status
 meter: Current file
 meter: Overall progress
-meter: Free space after install
-text: Lieutenant Fizz — Episode One Setup is performing the requested operations. Copying LEVELS\EP1.PAL
-billboard: Meet Ben — Ten years old, bike helmet on, red sneakers laced. His Fizz Stunner fires soda pop: it stuns, it never hurts.
+text: Lieutenant Fizz — Episode One Setup is performing the requested operations. Removing LEVELS\EP1.PAL
 button: Cancel
 == done | Uninstall Complete
 text: Lieutenant Fizz — Episode One has been removed from your computer.

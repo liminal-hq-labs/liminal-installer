@@ -1,0 +1,72 @@
+{
+	"$schema": "https://liminal-hq.github.io/installer/schema/layout.json",
+	"version": 1,
+	"id": "removing",
+	"root": {
+		"kind": "window",
+		"props": {
+			"title": "Lieutenant Fizz — Episode One",
+			"label": "Setup Status"
+		},
+		"children": [
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "column",
+					"gap": 1
+				},
+				"children": [
+					{
+						"kind": "text",
+						"props": {
+							"text": "Setup Status",
+							"role": "heading"
+						}
+					},
+					{
+						"kind": "text",
+						"props": {
+							"text": "{product.name} Setup is performing the requested operations. Removing {progress.file}",
+							"role": "body"
+						}
+					},
+					{
+						"kind": "meter",
+						"bind": "engine.meter.file",
+						"props": {
+							"label": "Current file",
+							"source": "file",
+							"caption": "{progress.file}"
+						}
+					},
+					{
+						"kind": "meter",
+						"bind": "engine.meter.total",
+						"props": {
+							"label": "Overall progress",
+							"source": "total",
+							"caption": "{progress.percent}%"
+						}
+					}
+				]
+			},
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "row",
+					"gap": 2,
+					"align": "end"
+				},
+				"children": [
+					{
+						"kind": "button",
+						"props": {
+							"label": "Cancel",
+							"action": "cancel"
+						}
+					}
+				]
+			}
+		]
+	}
+}

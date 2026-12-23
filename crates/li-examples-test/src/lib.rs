@@ -187,6 +187,62 @@ pub fn uninstall_page_problems(layout: &Layout) -> Vec<String> {
 	problems
 }
 
+/// Words that belong to an install's progress page, never to an uninstall's.
+const INSTALL_PROGRESS_WORDS: &[&str] = &[
+	"install",
+	"copying",
+	"made room",
+	"checked the download",
+	"adding",
+	"registering",
+	"product highlights",
+];
+
+/// Why `layout` cannot be the progress page of an uninstall: an empty list means it says something
+/// is being removed, and shows nothing that belongs to an install (its words, the free space it
+/// leaves, its highlights or a list or count of steps). Every renderer override is read as well as
+/// the page itself. "Uninstall" is not an install word.
+pub fn uninstall_progress_problems(layout: &Layout) -> Vec<String> {
+	fn visit(node: &li_model::Node, says_removing: &mut bool, problems: &mut Vec<String>) {
+		for key in ["title", "label", "text", "caption"] {
+			let Some(text) = node.props.get(key).and_then(|v| v.as_str()) else {
+				continue;
+			};
+			let lower = text.to_lowercase().replace("uninstall", "");
+			*says_removing |= lower.contains("removing");
+			if INSTALL_PROGRESS_WORDS.iter().any(|w| lower.contains(w)) {
+				problems.push(format!("says \"{text}\""));
+			}
+		}
+		let prop = |key: &str| node.props.get(key).and_then(|v| v.as_str());
+		if matches!(prop("role"), Some("step-item" | "task" | "steps")) {
+			problems.push("lists or counts the install's steps".to_owned());
+		}
+		if node.kind == "billboard" {
+			problems.push("shows the install's highlights".to_owned());
+		}
+		for child in &node.children {
+			visit(child, says_removing, problems);
+		}
+	}
+	let mut problems = Vec::new();
+	let mut says_removing = false;
+	visit(&layout.root, &mut says_removing, &mut problems);
+	for (renderer, over) in &layout.root.overrides {
+		let mut over_says_removing = false;
+		visit(over, &mut over_says_removing, &mut problems);
+		if !over_says_removing {
+			problems.push(format!(
+				"the `{renderer}` override does not say it is removing"
+			));
+		}
+	}
+	if !says_removing {
+		problems.push("does not say the product is being removed".to_owned());
+	}
+	problems
+}
+
 #[cfg(test)]
 mod tests {
 	use super::wildcard;

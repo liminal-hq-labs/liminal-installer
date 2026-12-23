@@ -1,0 +1,162 @@
+{
+	"$schema": "https://liminal-hq.github.io/installer/schema/layout.json",
+	"version": 1,
+	"id": "removing",
+	"root": {
+		"kind": "dialog",
+		"props": {
+			"title": "Removing",
+			"label": "Removing",
+			"border": "double",
+			"shadow": true,
+			"width": 56
+		},
+		"children": [
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "column",
+					"gap": 1
+				},
+				"children": [
+					{
+						"kind": "text",
+						"props": {
+							"text": "Removing {progress.file}",
+							"role": "body"
+						}
+					},
+					{
+						"kind": "stack",
+						"props": {
+							"direction": "column",
+							"gap": 0,
+							"group": "meters"
+						},
+						"children": [
+							{
+								"kind": "meter",
+								"bind": "engine.meter.file",
+								"props": {
+									"label": "Current file",
+									"source": "file",
+									"caption": "{progress.file}"
+								}
+							},
+							{
+								"kind": "meter",
+								"bind": "engine.meter.total",
+								"props": {
+									"label": "Overall progress",
+									"source": "total",
+									"caption": "{progress.percent}%"
+								}
+							}
+						]
+					}
+				]
+			},
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "row",
+					"gap": 2,
+					"align": "centre",
+					"region": "footer"
+				},
+				"children": [
+					{
+						"kind": "button",
+						"props": {
+							"label": "Cancel",
+							"action": "cancel"
+						}
+					}
+				]
+			},
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "column",
+					"gap": 1,
+					"region": "side"
+				},
+				"children": [
+					{
+						"kind": "text",
+						"props": {
+							"text": "{product.name}",
+							"role": "title"
+						}
+					},
+					{
+						"kind": "text",
+						"props": {
+							"text": "Setup",
+							"role": "subtitle"
+						}
+					},
+					{
+						"kind": "image",
+						"props": {
+							"label": "Product",
+							"alt": "The product's picture",
+							"art": {
+								"width": 6,
+								"height": 10,
+								"scale": 12,
+								"rects": [
+									[
+										0,
+										0,
+										6,
+										10,
+										"#808080"
+									],
+									[
+										1,
+										1,
+										4,
+										8,
+										"#c0c0c0"
+									],
+									[
+										2,
+										2,
+										2,
+										1,
+										"#ffffff"
+									],
+									[
+										2,
+										3,
+										4,
+										4,
+										"#000080"
+									]
+								]
+							}
+						}
+					}
+				]
+			},
+			{
+				"kind": "stack",
+				"props": {
+					"direction": "row",
+					"gap": 3,
+					"region": "hints"
+				},
+				"children": [
+					{
+						"kind": "text",
+						"props": {
+							"text": "Cancel",
+							"key": "Esc"
+						}
+					}
+				]
+			}
+		]
+	}
+}

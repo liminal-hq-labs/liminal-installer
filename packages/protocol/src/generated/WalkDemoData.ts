@@ -466,7 +466,7 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 			"flow": "uninstall",
 			"steps": [
 				"confirm",
-				"copying",
+				"removing",
 				"done"
 			],
 			"targets": [
@@ -4344,10 +4344,10 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 					"taken": true
 				},
 				{
-					"id": "copying",
+					"id": "removing",
 					"kind": "commit",
 					"number": 2,
-					"screen": "copying",
+					"screen": "removing",
 					"screen_missing": false,
 					"taken": true
 				},
@@ -4392,10 +4392,10 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 					"taken": true
 				},
 				{
-					"id": "copying",
+					"id": "removing",
 					"kind": "commit",
 					"number": 2,
-					"screen": "copying",
+					"screen": "removing",
 					"screen_missing": false,
 					"taken": true
 				},
@@ -4440,10 +4440,10 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 					"taken": true
 				},
 				{
-					"id": "copying",
+					"id": "removing",
 					"kind": "commit",
 					"number": 2,
-					"screen": "copying",
+					"screen": "removing",
 					"screen_missing": false,
 					"taken": true
 				},
@@ -4486,10 +4486,10 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 					"taken": true
 				},
 				{
-					"id": "copying",
+					"id": "removing",
 					"kind": "commit",
 					"number": 2,
-					"screen": "copying",
+					"screen": "removing",
 					"screen_missing": false,
 					"taken": true
 				},
@@ -4534,10 +4534,10 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 					"taken": true
 				},
 				{
-					"id": "copying",
+					"id": "removing",
 					"kind": "commit",
 					"number": 2,
-					"screen": "copying",
+					"screen": "removing",
 					"screen_missing": false,
 					"taken": true
 				},
@@ -4582,10 +4582,10 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 					"taken": true
 				},
 				{
-					"id": "copying",
+					"id": "removing",
 					"kind": "commit",
 					"number": 2,
-					"screen": "copying",
+					"screen": "removing",
 					"screen_missing": false,
 					"taken": true
 				},
@@ -4627,10 +4627,10 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 					"taken": true
 				},
 				{
-					"id": "copying",
+					"id": "removing",
 					"kind": "commit",
 					"number": 2,
-					"screen": "copying",
+					"screen": "removing",
 					"screen_missing": false,
 					"taken": true
 				},
@@ -4674,10 +4674,10 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 					"taken": true
 				},
 				{
-					"id": "copying",
+					"id": "removing",
 					"kind": "commit",
 					"number": 2,
-					"screen": "copying",
+					"screen": "removing",
 					"screen_missing": false,
 					"taken": true
 				},
@@ -4721,10 +4721,10 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 					"taken": true
 				},
 				{
-					"id": "copying",
+					"id": "removing",
 					"kind": "commit",
 					"number": 2,
-					"screen": "copying",
+					"screen": "removing",
 					"screen_missing": false,
 					"taken": true
 				},
@@ -4766,10 +4766,10 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 					"taken": true
 				},
 				{
-					"id": "copying",
+					"id": "removing",
 					"kind": "commit",
 					"number": 2,
-					"screen": "copying",
+					"screen": "removing",
 					"screen_missing": false,
 					"taken": true
 				},
@@ -4813,10 +4813,10 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 					"taken": true
 				},
 				{
-					"id": "copying",
+					"id": "removing",
 					"kind": "commit",
 					"number": 2,
-					"screen": "copying",
+					"screen": "removing",
 					"screen_missing": false,
 					"taken": true
 				},
@@ -4860,10 +4860,10 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 					"taken": true
 				},
 				{
-					"id": "copying",
+					"id": "removing",
 					"kind": "commit",
 					"number": 2,
-					"screen": "copying",
+					"screen": "removing",
 					"screen_missing": false,
 					"taken": true
 				},
@@ -4905,10 +4905,10 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 					"taken": true
 				},
 				{
-					"id": "copying",
+					"id": "removing",
 					"kind": "commit",
 					"number": 2,
-					"screen": "copying",
+					"screen": "removing",
 					"screen_missing": false,
 					"taken": true
 				},
@@ -4952,10 +4952,10 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 					"taken": true
 				},
 				{
-					"id": "copying",
+					"id": "removing",
 					"kind": "commit",
 					"number": 2,
-					"screen": "copying",
+					"screen": "removing",
 					"screen_missing": false,
 					"taken": true
 				},
@@ -4999,10 +4999,10 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 					"taken": true
 				},
 				{
-					"id": "copying",
+					"id": "removing",
 					"kind": "commit",
 					"number": 2,
-					"screen": "copying",
+					"screen": "removing",
 					"screen_missing": false,
 					"taken": true
 				},
@@ -5044,10 +5044,10 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 					"taken": true
 				},
 				{
-					"id": "copying",
+					"id": "removing",
 					"kind": "commit",
 					"number": 2,
-					"screen": "copying",
+					"screen": "removing",
 					"screen_missing": false,
 					"taken": true
 				},
@@ -5091,10 +5091,10 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 					"taken": true
 				},
 				{
-					"id": "copying",
+					"id": "removing",
 					"kind": "commit",
 					"number": 2,
-					"screen": "copying",
+					"screen": "removing",
 					"screen_missing": false,
 					"taken": true
 				},
@@ -5138,10 +5138,10 @@ export const WALK_DEMO: { walks: FlowWalk[]; compares: FlowCompare[] } = {
 					"taken": true
 				},
 				{
-					"id": "copying",
+					"id": "removing",
 					"kind": "commit",
 					"number": 2,
-					"screen": "copying",
+					"screen": "removing",
 					"screen_missing": false,
 					"taken": true
 				},

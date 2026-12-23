@@ -25,14 +25,14 @@ run: <tmp>/out/helper-sample-1.2.3-linux-x86_64.run
 -- files
 658570496199cae90fa36bfdcb0232590c393172fd03cc1d5f490c867c8b356b       2782  helper-sample-1.2.3-linux-x86_64.run
 == build windows-x86:win32-classic (exit 0)
-files: <tmp>/out/win32 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 376 bytes installed from a 2226-byte pack)
+files: <tmp>/out/win32 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 376 bytes installed from a 2257-byte pack)
 warning: win32-runtime-not-stamped: the Win32 runtime was carried as it is, with no icon or Version tab (not a PE file: no MZ signature)
 warning: flow `launch` is not used by the Windows runtime, which runs `install` and `uninstall`
 warning: flow `modify` is not used by the Windows runtime, which runs `install` and `uninstall`
 warning: flow `update` is not used by the Windows runtime, which runs `install` and `uninstall`
 zip: <tmp>/out/helper-sample-1.2.3-windows-x86.zip
 -- files
-181b597e63cfc7e25ced68a896dd99a37f9c1067fd8eeaf09dc7f0576c467574     142766  helper-sample-1.2.3-windows-x86.zip
+3286dedecb261dd1335b83938cecc3dc8ca28ca067e5351bfa3005dba90f8f98     142797  helper-sample-1.2.3-windows-x86.zip
 71b24e3e611b126a88ff9aef6570bdc9d3371ddd4a4f8d48c6df37e7f0748163        234  win32/README.TXT
 dc5bb8fd81a2edb07d89a32a7ccb759bada5d7efa85e2594401000d5363483fe     140000  win32/SETUP.EXE
-25d451e96d5753dacd2eb06c4c3a57a05cdeca100d002cca9198c5e060b93007       2226  win32/SETUP.LPK
+dde463cee5e8b0a8db9f8e26a8996d3c121d4074828177a6fc9170e221458f90       2257  win32/SETUP.LPK
