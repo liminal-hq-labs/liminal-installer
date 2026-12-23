@@ -385,9 +385,7 @@ export function fakeRuntime(host: FakeRuntimeHost): RuntimeCalls {
 						: 'canvas-window';
 			return ROWS.map((id): OsRow => {
 				if (id === 'windows10-from1809') return row(id, window, 'not-verified');
-				// No Lintel window has been run through a build on any Windows.
-				if (id === 'windows11')
-					return row(id, window, window === 'canvas-window' ? 'not-verified' : 'verified');
+				if (id === 'windows11') return row(id, window, 'verified');
 				if (id === 'windows11-arm64') return row(id, window, 'not-verified');
 				return w.fallback
 					? { id, outcome: 'runs-fallback', runs: w.fallback, certainty: 'not-verified' }

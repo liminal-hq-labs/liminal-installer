@@ -2,6 +2,14 @@
 
 What is done and what is next, newest first. Decisions are in [decisions.md](decisions.md); behaviour is in `SPEC.md`.
 
+## 2026-12-22: Lintel on Windows 11 (WP-RTO-11h)
+
+**Done.** The one-file Lintel `setup.exe` ran on Windows 11 for Lt. Fizz (with a classic fallback) and the neutral example: every page at 100, 175 and 200 percent in light and dark, install, uninstall from the kept runner, `/CLASSIC`, `/MODERN`, exit code 4, high contrast running the classic setup, Browse adding the product folder in the Lintel, web and WinUI 3 windows, and the system accent in its readable shade. The matrix's Windows 11 row for `canvas` is verified; the option stays Experimental (D278). The Studio's Windows card measures the real program (12.9 MB).
+
+**Evidence.** `~/Documents/Liminal HQ/Liminal Installer/runtime-options/WP-RTO-11/h/` (README, contact sheets, UIA trees, log and scripts).
+
+**Next.** Narrator (needs an audio path or another way to capture what it says), the 1.1 s start against 600 ms, an Installed apps entry for engine installs on Windows, and the Lintel asks (access keys, automation ids, heading levels, high contrast).
+
 ## 2026-12-22: Browse adds the product folder in the web runner and WinUI 3
 
 **Done.** A folder picked with Browse gets the product's folder name in the web runner (Linux included) and the WinUI 3 shell, as in the classic Win32 and canvas windows (D274). The rule is `li_runner::browse`; `li_setup.dll` is ABI 2.
