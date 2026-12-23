@@ -780,7 +780,7 @@ impl<'a, 'o> Session<'a, 'o> {
 					"receipt.write is handled by the Record phase".into(),
 				));
 			}
-			Operation::OsRegister { entry: Some(_), .. } => {
+			Operation::OsRegister { hive: Some(_), .. } => {
 				let recorded = self.apply_register(op)?;
 				done.push(recorded);
 			}
@@ -935,55 +935,59 @@ impl<'a, 'o> Session<'a, 'o> {
 		use crate::apps;
 		let Operation::OsRegister {
 			product,
-			version,
-			entry: Some(entry),
+			hive: Some(hive),
+			values,
+			replaced,
+			..
 		} = op
 		else {
 			unreachable!("checked by the caller");
 		};
-		let key = apps::key(&entry.hive, product);
-		let mut replaced = entry.replaced.clone();
+		let key = apps::key(hive, product);
+		let resolved = apps::resolve(&*self.m, self.res, values);
+		let mut taken = replaced.clone();
 		let others = std::iter::once(key.clone())
-			.chain(apps::other_view(&entry.hive).map(|h| apps::key(h, product)));
+			.chain(apps::other_view(hive).map(|h| apps::key(h, product)));
 		for other in others {
-			if apps::exists(&*self.m, &other) && !apps::is_ours(&*self.m, self.res, entry, &other) {
-				let values = apps::read(&*self.m, &other);
+			if apps::exists(&*self.m, &other) && !apps::is_ours(&*self.m, &resolved, &other) {
+				taken = std::iter::once(other.clone())
+					.chain(apps::read(&*self.m, &other))
+					.collect();
 				if other != key {
 					self.clear_entry(&other)?;
 				}
-				replaced = Some(li_model::ReplacedEntry { key: other, values });
 				break;
 			}
 		}
-		let values = apps::values(&*self.m, self.res, entry, version)?;
 		for name in apps::VALUES {
-			let value = values
+			let value = resolved
 				.iter()
-				.find(|(n, _)| *n == name)
+				.find(|(n, _)| n == name)
 				.map(|(_, v)| v.as_str());
 			self.put_value(&key, name, value)?;
 		}
 		let mut recorded = op.clone();
-		if let Operation::OsRegister { entry: Some(e), .. } = &mut recorded {
-			e.replaced = replaced;
+		if let Operation::OsRegister { replaced, .. } = &mut recorded {
+			*replaced = taken;
 		}
 		Ok(recorded)
 	}
 
 	/// Removes the Installed apps entry while it is still this install's, then puts back the entry
 	/// it took the place of while that install is still on the machine.
-	fn revert_register(&mut self, product: &str, entry: &li_model::AppsEntry) -> Result<()> {
+	fn revert_register(&mut self, key: &str, values: &[String], replaced: &[String]) -> Result<()> {
 		use crate::apps;
-		let key = apps::key(&entry.hive, product);
-		if apps::is_ours(&*self.m, self.res, entry, &key) {
-			self.clear_entry(&key)?;
+		let resolved = apps::resolve(&*self.m, self.res, values);
+		if apps::is_ours(&*self.m, &resolved, key) {
+			self.clear_entry(key)?;
 		}
-		if let Some(replaced) = &entry.replaced
-			&& !apps::exists(&*self.m, &replaced.key)
-			&& apps::still_installed(&*self.m, replaced)
+		if let Some((other, earlier)) = replaced.split_first()
+			&& !apps::exists(&*self.m, other)
+			&& apps::still_installed(&*self.m, earlier)
 		{
-			for (name, value) in &replaced.values {
-				self.put_value(&replaced.key, name, Some(value))?;
+			for item in earlier {
+				let (name, value) = apps::split(item);
+				self.put_value(other, name, Some(value))?;
 			}
 		}
 		Ok(())
@@ -1138,9 +1142,11 @@ impl<'a, 'o> Session<'a, 'o> {
 			}
 			Operation::OsRegister {
 				product,
-				entry: Some(entry),
+				hive: Some(hive),
+				values,
+				replaced,
 				..
-			} => self.revert_register(product, entry)?,
+			} => self.revert_register(&crate::apps::key(hive, product), values, replaced)?,
 			other => {
 				let key = Self::registry_entry(other).expect("registry operation");
 				if self.m.registry_get(&key).is_some() {
@@ -1203,12 +1209,14 @@ pub(crate) fn is_intact(m: &dyn Machine, res: &Resolver, op: &Operation) -> bool
 			Operation::TauriWrap { .. } => false,
 			Operation::OsRegister {
 				product,
-				version,
-				entry: Some(entry),
+				hive: Some(hive),
+				values,
+				..
 			} => {
-				let key = crate::apps::key(&entry.hive, product);
-				crate::apps::is_ours(m, res, entry, &key)
-					&& crate::apps::values(m, res, entry, version)?
+				let key = crate::apps::key(hive, product);
+				let resolved = crate::apps::resolve(m, res, values);
+				crate::apps::is_ours(m, &resolved, &key)
+					&& resolved
 						.iter()
 						.all(|(name, value)| m.registry_value(&key, name).as_ref() == Some(value))
 			}

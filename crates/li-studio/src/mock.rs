@@ -177,7 +177,9 @@ fn build_plan(project: &Project, target_id: &str) -> Plan {
 			li_model::project::VersionSource::Literal(v) => v.clone(),
 			li_model::project::VersionSource::From { from } => format!("from {from}"),
 		},
-		entry: None,
+		hive: None,
+		values: Vec::new(),
+		replaced: Vec::new(),
 	});
 	ops.push(Operation::ReceiptWrite {
 		path: "{install}/.liminal/receipt.json".into(),

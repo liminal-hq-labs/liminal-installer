@@ -40,17 +40,15 @@ pub struct InstallRequest {
 	pub uninstaller: Option<String>,
 }
 
-/// The program the Installed apps entry of an install names, from its receipt.
-fn recorded_uninstaller(receipt: Option<&Receipt>) -> Option<String> {
-	registration(receipt)?.uninstaller.clone()
-}
-
-/// The Installed apps entry an install recorded.
-fn registration(receipt: Option<&Receipt>) -> Option<&li_model::AppsEntry> {
+/// The Installed apps entry an install recorded: its values and the entry it took the place of.
+fn registration(receipt: Option<&Receipt>) -> Option<(&[String], &[String])> {
 	receipt?.operations.iter().find_map(|o| match o {
 		Operation::OsRegister {
-			entry: Some(entry), ..
-		} => Some(entry),
+			hive: Some(_),
+			values,
+			replaced,
+			..
+		} => Some((values.as_slice(), replaced.as_slice())),
 		_ => None,
 	})
 }
@@ -197,7 +195,7 @@ pub fn preview(
 		Some(&scripts),
 		req.scope,
 	)?;
-	finish_registration(&mut plan.ops, &version, req.uninstaller.as_deref(), None);
+	finish_registration(&mut plan.ops, &version, req.uninstaller.as_deref(), &[]);
 	// A dry run answers for WebView2 from the machine it is given: a runtime already there means
 	// the step finds it and does nothing.
 	let found = crate::tauri::webview2::detect(m);
@@ -327,16 +325,12 @@ fn reconcile(m: &mut dyn Machine, r: Reconcile<'_>, opts: &mut RunOptions<'_>) -
 		r.scope,
 	)?;
 	// The entry an earlier install took the place of stays recorded until the uninstall puts it back.
-	let earlier = registration(r.old.as_ref());
-	finish_registration(
-		&mut plan.ops,
-		&r.version,
-		r.uninstaller
-			.clone()
-			.or_else(|| recorded_uninstaller(r.old.as_ref()))
-			.as_deref(),
-		earlier.and_then(|e| e.replaced.as_ref()),
-	);
+	let (recorded, earlier) = registration(r.old.as_ref()).unwrap_or_default();
+	let uninstaller = r
+		.uninstaller
+		.clone()
+		.or_else(|| crate::apps::uninstaller(recorded).map(str::to_owned));
+	finish_registration(&mut plan.ops, &r.version, uninstaller.as_deref(), earlier);
 	let planned: Vec<Operation> = plan
 		.ops
 		.into_iter()

@@ -9,25 +9,26 @@
 //! one entry whichever setup installed it last. The entry names the runner kept in the install
 //! as its uninstaller.
 //!
+//! The operation carries the values as `Name=value` text, so the receipt reads like the registry
+//! and the wire type stays small. A value with a `{placeholder}` is a path, resolved when it is
+//! written.
+//!
 //! An entry is this install's own while its `UninstallString` names a program in the folder of
 //! this install's uninstaller. An install that finds another install's entry (the classic setup's,
 //! or the same product in another folder) records it in the operation and takes its place; the
 //! uninstall puts it back while that install's uninstaller is still on the machine, and an
 //! uninstall never removes an entry that another install has since taken over.
 
-use std::collections::BTreeMap;
 use std::path::Path;
 
-use li_model::{AppsEntry, ReplacedEntry};
-
-use crate::error::Result;
 use crate::machine::{Machine, Resolver};
 
 /// Where Windows keeps the entries, below a hive.
 pub const UNINSTALL: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall";
 
-/// Every value a Liminal setup writes in an entry, the classic setup's included. An install
-/// writes its own and removes the rest, so an entry is never half one install and half another.
+/// Every value a Liminal setup writes in an entry, the classic setup's included, in the order an
+/// entry lists them. An install writes its own and removes the rest, so an entry is never half one
+/// install and half another.
 pub const VALUES: [&str; 14] = [
 	"DisplayName",
 	"DisplayVersion",
@@ -71,16 +72,6 @@ pub fn other_view(hive: &str) -> Option<&'static str> {
 	}
 }
 
-/// A resolved path as Windows writes it, with backslashes, on a Windows machine.
-fn native(m: &dyn Machine, path: &Path) -> String {
-	let text = path.to_string_lossy().into_owned();
-	if m.os() == "windows" {
-		text.replace('/', "\\")
-	} else {
-		text
-	}
-}
-
 /// The command lines that remove the product: `UninstallString` and `QuietUninstallString`.
 pub fn commands(program: &str) -> (String, String) {
 	(
@@ -89,88 +80,28 @@ pub fn commands(program: &str) -> (String, String) {
 	)
 }
 
-/// The values of an entry on this machine, in [`VALUES`] order.
-pub fn values(
-	m: &dyn Machine,
-	res: &Resolver,
-	entry: &AppsEntry,
-	version: &str,
-) -> Result<Vec<(&'static str, String)>> {
-	let resolve = |p: &str| -> Result<String> { Ok(native(m, &res.resolve(p)?)) };
-	let uninstaller = entry.uninstaller.as_deref().map(resolve).transpose()?;
-	let icon = match entry.icon.as_deref() {
-		Some(icon) => Some(resolve(icon)?),
-		None => uninstaller.clone(),
-	};
-	let mut out = vec![
-		("DisplayName", entry.name.clone()),
-		("DisplayVersion", version.to_owned()),
-		("Publisher", entry.publisher.clone()),
-	];
-	if let Some(icon) = icon {
-		out.push(("DisplayIcon", format!("{icon},0")));
-	}
-	out.push(("InstallLocation", native(m, &res.install)));
-	if let Some(program) = &uninstaller {
-		let (plain, quiet) = commands(program);
-		out.push(("UninstallString", plain));
-		out.push(("QuietUninstallString", quiet));
-	}
-	out.push(("EstimatedSize", format!("dword:{:08x}", entry.size_kb)));
-	// The kept runner can modify and repair, but Installed apps would need a command line for
-	// each; the entry offers Uninstall only, as the classic setup's does.
-	out.push(("NoModify", "dword:00000001".to_owned()));
-	out.push(("NoRepair", "dword:00000001".to_owned()));
-	for (name, value) in [
-		("URLInfoAbout", &entry.homepage),
-		("HelpLink", &entry.support),
-	] {
-		if let Some(v) = value.as_deref().filter(|v| !v.is_empty()) {
-			out.push((name, v.to_owned()));
-		}
-	}
-	Ok(out)
+/// One `Name=value` item.
+pub fn split(item: &str) -> (&str, &str) {
+	item.split_once('=').unwrap_or((item, ""))
 }
 
-/// The values of the entry under `key` that a Liminal setup writes, as they read back.
-pub fn read(m: &dyn Machine, key: &str) -> BTreeMap<String, String> {
-	VALUES
+/// The value named `name` in a list of `Name=value` items.
+pub fn get<'a>(values: &'a [String], name: &str) -> Option<&'a str> {
+	values
 		.iter()
-		.filter_map(|name| Some(((*name).to_owned(), m.registry_value(key, name)?)))
-		.collect()
+		.map(|v| split(v))
+		.find_map(|(n, v)| (n == name).then_some(v))
 }
 
-/// Whether there is an entry under `key`: Installed apps lists a key with a name and a command.
-pub fn exists(m: &dyn Machine, key: &str) -> bool {
-	m.registry_value(key, "DisplayName").is_some()
-		|| m.registry_value(key, "UninstallString").is_some()
-}
-
-/// The folder whose programs mark an entry as this install's: the uninstaller's folder, else the
-/// install folder.
-fn marker(m: &dyn Machine, res: &Resolver, entry: &AppsEntry) -> Option<String> {
-	let program = match entry.uninstaller.as_deref() {
-		Some(p) => res.resolve(p).ok()?,
-		None => return Some(native(m, &res.install)),
-	};
-	Some(native(m, program.parent()?))
-}
-
-/// Whether the entry under `key` is this install's own.
-pub fn is_ours(m: &dyn Machine, res: &Resolver, entry: &AppsEntry, key: &str) -> bool {
-	let Some(marker) = marker(m, res, entry) else {
-		return false;
-	};
-	let same = |text: &str| text.replace('/', "\\").to_lowercase();
-	let marker = same(&marker);
-	match entry.uninstaller {
-		Some(_) => m
-			.registry_value(key, "UninstallString")
-			.is_some_and(|s| same(&s).contains(&format!("{marker}\\"))),
-		None => m
-			.registry_value(key, "InstallLocation")
-			.is_some_and(|s| same(s.trim_matches('"')) == marker),
+/// Sets `name` in a list of `Name=value` items (`None` removes it) and keeps the list in
+/// [`VALUES`] order.
+pub fn set(values: &mut Vec<String>, name: &str, value: Option<&str>) {
+	values.retain(|v| split(v).0 != name);
+	if let Some(value) = value {
+		values.push(format!("{name}={value}"));
 	}
+	let rank = |v: &String| VALUES.iter().position(|n| *n == split(v).0);
+	values.sort_by_key(rank);
 }
 
 /// The program an `UninstallString` starts: the quoted path, or the text up to `.exe`.
@@ -184,12 +115,77 @@ pub fn program_of(command: &str) -> Option<&str> {
 	Some(&command[..end]).filter(|p| !p.is_empty())
 }
 
+/// The program an entry names to uninstall, in the form it was planned in.
+pub fn uninstaller(values: &[String]) -> Option<&str> {
+	program_of(get(values, "UninstallString")?)
+}
+
+/// The values as this machine gets them: a value with a placeholder is a path, resolved, and written
+/// with backslashes on Windows.
+pub fn resolve(m: &dyn Machine, res: &Resolver, values: &[String]) -> Vec<(String, String)> {
+	values
+		.iter()
+		.map(|item| {
+			let (name, value) = split(item);
+			let value = match value.contains('{').then(|| res.resolve(value)) {
+				Some(Ok(path)) if m.os() == "windows" => path.to_string_lossy().replace('/', "\\"),
+				Some(Ok(path)) => path.to_string_lossy().into_owned(),
+				_ => value.to_owned(),
+			};
+			(name.to_owned(), value)
+		})
+		.collect()
+}
+
+/// What an entry of another install looks like as it reads back, as `Name=value` items.
+pub fn read(m: &dyn Machine, key: &str) -> Vec<String> {
+	VALUES
+		.iter()
+		.filter_map(|name| Some(format!("{name}={}", m.registry_value(key, name)?)))
+		.collect()
+}
+
+/// Whether there is an entry under `key`: Installed apps lists a key with a name and a command.
+pub fn exists(m: &dyn Machine, key: &str) -> bool {
+	m.registry_value(key, "DisplayName").is_some()
+		|| m.registry_value(key, "UninstallString").is_some()
+}
+
+fn same(text: &str) -> String {
+	text.trim_matches('"').replace('/', "\\").to_lowercase()
+}
+
+/// Whether the entry under `key` is the one `resolved` describes: its `UninstallString` names a
+/// program in the folder of this install's uninstaller, or, with no uninstaller, it is for the same
+/// install folder.
+pub fn is_ours(m: &dyn Machine, resolved: &[(String, String)], key: &str) -> bool {
+	let mine = |name: &str| {
+		resolved
+			.iter()
+			.find(|(n, _)| n == name)
+			.map(|(_, v)| v.as_str())
+	};
+	if let Some(program) = mine("UninstallString").and_then(program_of) {
+		let folder = same(program);
+		let folder = folder.rsplit_once('\\').map_or(folder.as_str(), |(f, _)| f);
+		return m
+			.registry_value(key, "UninstallString")
+			.and_then(|c| program_of(&c).map(same))
+			.is_some_and(|p| p.starts_with(&format!("{folder}\\")));
+	}
+	match (
+		mine("InstallLocation"),
+		m.registry_value(key, "InstallLocation"),
+	) {
+		(Some(a), Some(b)) => same(a) == same(&b),
+		_ => false,
+	}
+}
+
 /// Whether the install a replaced entry describes is still there to be removed.
-pub fn still_installed(m: &dyn Machine, replaced: &ReplacedEntry) -> bool {
-	replaced
-		.values
-		.get("UninstallString")
-		.and_then(|c| program_of(c))
+pub fn still_installed(m: &dyn Machine, values: &[String]) -> bool {
+	get(values, "UninstallString")
+		.and_then(program_of)
 		.is_some_and(|p| m.kind(Path::new(p)).is_some())
 }
 
@@ -219,5 +215,26 @@ mod tests {
 		assert_eq!(hive_for("windows-x86", false), "HKCU");
 		assert_eq!(other_view("HKLM"), Some("HKLM32"));
 		assert_eq!(other_view("HKCU"), None);
+	}
+
+	#[test]
+	fn values_are_set_in_the_order_an_entry_lists_them() {
+		let mut values = vec!["NoModify=dword:00000001".to_owned()];
+		set(&mut values, "DisplayName", Some("Fizz"));
+		set(
+			&mut values,
+			"UninstallString",
+			Some(r#""C:\F\x.exe" uninstall"#),
+		);
+		set(&mut values, "NoModify", None);
+		assert_eq!(
+			values,
+			[
+				"DisplayName=Fizz",
+				r#"UninstallString="C:\F\x.exe" uninstall"#
+			]
+		);
+		assert_eq!(get(&values, "DisplayName"), Some("Fizz"));
+		assert_eq!(uninstaller(&values), Some(r"C:\F\x.exe"));
 	}
 }

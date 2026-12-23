@@ -76,14 +76,22 @@ pub enum Operation {
 		name: String,
 		command: String,
 	},
-	/// Adds the product to the system's list of installed programs. On Windows `entry` says what
-	/// the Installed apps entry holds; with none it is a record in the platform's package list.
+	/// Adds the product to the system's list of installed programs. With `hive` it is the Windows
+	/// Installed apps entry, `<hive>\Software\Microsoft\Windows\CurrentVersion\Uninstall\<product>`
+	/// (`HKCU`, `HKLM` or `HKLM32`): `values` are its registry values as `Name=value`, a path in
+	/// placeholder form, and `replaced` (recorded, not planned) is another install's entry it took the
+	/// place of, its full key first and then its values. Without `hive` it is a record in the platform's
+	/// package list.
 	#[serde(rename = "os.register")]
 	OsRegister {
 		product: String,
 		version: String,
 		#[serde(default, skip_serializing_if = "Option::is_none")]
-		entry: Option<AppsEntry>,
+		hive: Option<String>,
+		#[serde(default, skip_serializing_if = "Vec::is_empty")]
+		values: Vec<String>,
+		#[serde(default, skip_serializing_if = "Vec::is_empty")]
+		replaced: Vec<String>,
 	},
 	/// Makes sure the WebView2 runtime is there (Windows). Detects it through the Evergreen
 	/// client key, installs it in the way `mode` says when it is missing or older than
@@ -155,48 +163,4 @@ pub enum Operation {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Plan {
 	pub ops: Vec<Operation>,
-}
-
-/// A Windows Installed apps entry: the key `Software\Microsoft\Windows\CurrentVersion\Uninstall\<product id>`
-/// under `hive`. Paths hold placeholders until the engine resolves them.
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct AppsEntry {
-	/// `HKCU` for a per-user install, `HKLM` for a per-machine one (the 64-bit view), `HKLM32` for a
-	/// per-machine 32-bit one.
-	pub hive: String,
-	/// `DisplayName`.
-	pub name: String,
-	/// `Publisher`.
-	pub publisher: String,
-	/// The program whose icon the list shows (`DisplayIcon`): the product's own, else the uninstaller.
-	#[serde(default, skip_serializing_if = "Option::is_none")]
-	pub icon: Option<String>,
-	/// The program that removes the product: the runner kept in the install. `UninstallString` runs it
-	/// with `uninstall`, `QuietUninstallString` with `--headless uninstall`.
-	#[serde(default, skip_serializing_if = "Option::is_none")]
-	pub uninstaller: Option<String>,
-	/// `EstimatedSize`, in KiB: the files the plan copies.
-	#[serde(default)]
-	pub size_kb: u32,
-	/// `URLInfoAbout`.
-	#[serde(default, skip_serializing_if = "Option::is_none")]
-	pub homepage: Option<String>,
-	/// `HelpLink`.
-	#[serde(default, skip_serializing_if = "Option::is_none")]
-	pub support: Option<String>,
-	/// Another install's entry this one took the place of (recorded, not planned), put back on
-	/// uninstall while that install's uninstaller is still there.
-	#[serde(default, skip_serializing_if = "Option::is_none")]
-	pub replaced: Option<ReplacedEntry>,
-}
-
-/// An Installed apps entry as it was before an install took its place.
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ReplacedEntry {
-	/// The full key, hive first (`HKLM32\Software\...`).
-	pub key: String,
-	/// Each value by name, as the registry reads it back (`dword:xxxxxxxx` for a number).
-	pub values: std::collections::BTreeMap<String, String>,
 }

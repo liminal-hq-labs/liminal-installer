@@ -255,27 +255,22 @@ fn an_install_over_a_classic_install_takes_its_entry_and_the_uninstall_puts_it_b
 	);
 	assert_eq!(m.registry_value(&key, "InstallDate"), None);
 	assert_eq!(m.registry_value(&key, "Readme"), None);
-	let Operation::OsRegister {
-		entry: Some(entry), ..
-	} = registrations(&receipt)[0]
-	else {
+	let Operation::OsRegister { replaced, .. } = registrations(&receipt)[0] else {
 		panic!("an entry")
 	};
-	let replaced = entry
-		.replaced
-		.as_ref()
-		.expect("the classic entry is recorded");
-	assert_eq!(replaced.key, key);
+	assert_eq!(
+		replaced.first(),
+		Some(&key),
+		"the classic entry is recorded"
+	);
+	assert!(replaced.contains(&"InstallDate=20261201".to_owned()));
 
 	// A reinstall keeps the record of the classic entry.
 	let receipt = install(&mut m, &windows_request(dir, Scope::User));
-	let Operation::OsRegister {
-		entry: Some(entry), ..
-	} = registrations(&receipt)[0]
-	else {
+	let Operation::OsRegister { replaced, .. } = registrations(&receipt)[0] else {
 		panic!("an entry")
 	};
-	assert!(entry.replaced.is_some());
+	assert!(!replaced.is_empty());
 
 	uninstall(&mut m, dir);
 	assert_eq!(values_under(&m, &key), before, "the classic entry is back");

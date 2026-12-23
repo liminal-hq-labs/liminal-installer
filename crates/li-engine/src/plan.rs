@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use li_model::{AppsEntry, Operation, Plan, Receipt, ReplacedEntry, Scope};
+use li_model::{Operation, Plan, Receipt, Scope};
 
 use crate::error::{EngineError, Result};
 use crate::payload::{Payload, expand_sources};
@@ -185,11 +185,12 @@ pub fn build_plan_scoped(
 	}
 	// A Tauri product writes the entry its own installer would (`registry.set`) instead.
 	if tauri::plan::is_windows(target) && tauri.is_none() {
-		let entry = apps_entry(project, payload, target, scope, &ops);
 		ops.push(Operation::OsRegister {
 			product: project.installer.product.id.clone(),
 			version: project.literal_version().unwrap_or_default().to_owned(),
-			entry: Some(entry),
+			hive: Some(crate::apps::hive_for(target, scope == Scope::Machine).to_owned()),
+			values: apps_values(project, payload, &ops),
+			replaced: Vec::new(),
 		});
 	}
 	// Last before the receipt, so an uninstall (which undoes the plan backwards) reaches it first.
@@ -207,15 +208,9 @@ pub fn build_plan_scoped(
 	Ok(Plan { ops })
 }
 
-/// The Installed apps entry of a Windows install, from what the plan does so far. The version and
-/// the uninstaller are the run's to fill in ([`finish_registration`]).
-fn apps_entry(
-	project: &Project,
-	payload: &dyn Payload,
-	target: &str,
-	scope: Scope,
-	ops: &[Operation],
-) -> AppsEntry {
+/// The Installed apps values of a Windows install, from what the plan does so far. The version and
+/// the uninstall commands are the run's to fill in ([`finish_registration`]).
+fn apps_values(project: &Project, payload: &dyn Payload, ops: &[Operation]) -> Vec<String> {
 	let bytes: u64 = ops
 		.iter()
 		.filter_map(|o| match o {
@@ -225,22 +220,31 @@ fn apps_entry(
 		.sum();
 	let icon = ops.iter().find_map(|o| match o {
 		Operation::Shortcut { target, .. } if target.to_ascii_lowercase().ends_with(".exe") => {
-			Some(target.clone())
+			Some(format!("{target},0"))
 		}
 		_ => None,
 	});
 	let product = &project.installer.product;
-	AppsEntry {
-		hive: crate::apps::hive_for(target, scope == Scope::Machine).to_owned(),
-		name: product.name.clone(),
-		publisher: product.publisher.clone(),
-		icon,
-		uninstaller: None,
-		size_kb: u32::try_from(bytes.div_ceil(1024)).unwrap_or(u32::MAX),
-		homepage: product.homepage.clone(),
-		support: product.support.clone(),
-		replaced: None,
+	let kb = u32::try_from(bytes.div_ceil(1024)).unwrap_or(u32::MAX);
+	let mut values = Vec::new();
+	for (name, value) in [
+		("DisplayName", Some(product.name.clone())),
+		("Publisher", Some(product.publisher.clone())),
+		("DisplayIcon", icon),
+		("InstallLocation", Some("{install}".to_owned())),
+		("EstimatedSize", Some(format!("dword:{kb:08x}"))),
+		// The kept runner can modify and repair, but Installed apps would need a command for each;
+		// the entry offers Uninstall only, as the classic setup's does.
+		("NoModify", Some("dword:00000001".to_owned())),
+		("NoRepair", Some("dword:00000001".to_owned())),
+		("URLInfoAbout", product.homepage.clone()),
+		("HelpLink", product.support.clone()),
+	] {
+		if let Some(value) = value.filter(|v| !v.is_empty()) {
+			values.push(format!("{name}={value}"));
+		}
 	}
+	values
 }
 
 /// Fills in the `os.register` operation what only the run knows: the version being installed,
@@ -251,18 +255,29 @@ pub fn finish_registration(
 	ops: &mut [Operation],
 	installed: &str,
 	uninstaller: Option<&str>,
-	replaced: Option<&ReplacedEntry>,
+	earlier: &[String],
 ) {
+	use crate::apps;
 	for op in ops {
 		if let Operation::OsRegister {
 			version,
-			entry: Some(entry),
+			hive: Some(_),
+			values,
+			replaced,
 			..
 		} = op
 		{
 			installed.clone_into(version);
-			entry.uninstaller = uninstaller.map(str::to_owned);
-			entry.replaced = replaced.cloned();
+			apps::set(values, "DisplayVersion", Some(installed));
+			if let Some(program) = uninstaller {
+				let (plain, quiet) = apps::commands(program);
+				apps::set(values, "UninstallString", Some(&plain));
+				apps::set(values, "QuietUninstallString", Some(&quiet));
+				if apps::get(values, "DisplayIcon").is_none() {
+					apps::set(values, "DisplayIcon", Some(&format!("{program},0")));
+				}
+			}
+			earlier.clone_into(replaced);
 		}
 	}
 }
@@ -279,9 +294,7 @@ pub fn same_plan(a: &Operation, b: &Operation) -> bool {
 				*ran = false;
 			}
 			Operation::TauriWrap { external, .. } => *external = None,
-			Operation::OsRegister {
-				entry: Some(entry), ..
-			} => entry.replaced = None,
+			Operation::OsRegister { replaced, .. } => replaced.clear(),
 			_ => {}
 		}
 		op

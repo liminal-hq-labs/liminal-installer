@@ -657,12 +657,13 @@ fn registration_of(op: &Operation, o: &Owners, from_script: bool) -> Option<Tree
 		Op::OsRegister {
 			product,
 			version,
-			entry,
+			hive,
+			..
 		} => registration(
 			TreeRegKind::Register,
 			product,
-			match entry {
-				Some(e) => format!("Installed apps ({})", e.hive),
+			match hive {
+				Some(hive) => format!("Installed apps ({hive})"),
 				None => version.clone(),
 			},
 			None,

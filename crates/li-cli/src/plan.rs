@@ -110,12 +110,10 @@ pub fn describe(op: &Operation) -> String {
 		Operation::OsRegister {
 			product,
 			version,
-			entry,
-		} => match entry {
-			Some(e) => format!(
-				"os.register    {product} {version} (Installed apps, {})",
-				e.hive
-			),
+			hive,
+			..
+		} => match hive {
+			Some(hive) => format!("os.register    {product} {version} (Installed apps, {hive})"),
 			None => format!("os.register    {product} {version}"),
 		},
 		Operation::PrereqWebview2 {
