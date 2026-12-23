@@ -1,10 +1,8 @@
 == check (exit 0)
 warning[licence-placeholder]: `LICENCE.TXT` still holds stand-in text; write your own licence before shipping
   --> installer/installer.toml
-warning[uninstall-finish-reuses-install]: the uninstall flow ends on the install flow's `done` layout, which talks about installing
-  --> installer/flows/uninstall.flow.json
 warning[updates-native-updater]: with a native Windows install the Tauri updater runs Tauri's own setup over the files the engine placed; the engine catches the receipt up on the next launch or repair, and uninstall leaves the updater's uninstall.exe behind (installer.toml [updates])
-Checked 3 targets: 0 errors, 3 warnings.
+Checked 3 targets: 0 errors, 2 warnings.
 == check --json (exit 0)
 {
 	"ok": true,
@@ -14,23 +12,13 @@ Checked 3 targets: 0 errors, 3 warnings.
 		"windows-x86_64"
 	],
 	"errors": 0,
-	"warnings": 3,
+	"warnings": 2,
 	"diagnostics": [
 		{
 			"severity": "warning",
 			"code": "licence-placeholder",
 			"message": "`LICENCE.TXT` still holds stand-in text; write your own licence before shipping",
 			"file": "installer/installer.toml"
-		},
-		{
-			"severity": "warning",
-			"code": "uninstall-finish-reuses-install",
-			"message": "the uninstall flow ends on the install flow's `done` layout, which talks about installing",
-			"file": "installer/flows/uninstall.flow.json",
-			"at": {
-				"flow": "uninstall",
-				"layout": "done"
-			}
 		},
 		{
 			"severity": "warning",

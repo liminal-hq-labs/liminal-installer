@@ -6,7 +6,7 @@
 		"kind": "window",
 		"props": {
 			"title": "{product.name} Setup",
-			"label": "Removed",
+			"label": "Uninstall Complete",
 			"style": "neutral",
 			"caption": "Default theme · what a project gets before it has a theme of its own"
 		},

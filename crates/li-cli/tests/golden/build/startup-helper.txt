@@ -1,9 +1,7 @@
 == check (exit 0)
 warning[licence-placeholder]: `LICENCE.TXT` still holds stand-in text; write your own licence before shipping
   --> installer/installer.toml
-warning[uninstall-finish-reuses-install]: the uninstall flow ends on the install flow's `done` layout, which talks about installing
-  --> installer/flows/uninstall.flow.json
-Checked 2 targets: 0 errors, 2 warnings.
+Checked 2 targets: 0 errors, 1 warning.
 == check --json (exit 0)
 {
 	"ok": true,
@@ -12,23 +10,13 @@ Checked 2 targets: 0 errors, 2 warnings.
 		"windows-x86"
 	],
 	"errors": 0,
-	"warnings": 2,
+	"warnings": 1,
 	"diagnostics": [
 		{
 			"severity": "warning",
 			"code": "licence-placeholder",
 			"message": "`LICENCE.TXT` still holds stand-in text; write your own licence before shipping",
 			"file": "installer/installer.toml"
-		},
-		{
-			"severity": "warning",
-			"code": "uninstall-finish-reuses-install",
-			"message": "the uninstall flow ends on the install flow's `done` layout, which talks about installing",
-			"file": "installer/flows/uninstall.flow.json",
-			"at": {
-				"flow": "uninstall",
-				"layout": "done"
-			}
 		}
 	]
 }
@@ -37,14 +25,14 @@ run: <tmp>/out/helper-sample-1.2.3-linux-x86_64.run
 -- files
 658570496199cae90fa36bfdcb0232590c393172fd03cc1d5f490c867c8b356b       2782  helper-sample-1.2.3-linux-x86_64.run
 == build windows-x86:win32-classic (exit 0)
-files: <tmp>/out/win32 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 376 bytes installed from a 2195-byte pack)
+files: <tmp>/out/win32 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 376 bytes installed from a 2226-byte pack)
 warning: win32-runtime-not-stamped: the Win32 runtime was carried as it is, with no icon or Version tab (not a PE file: no MZ signature)
 warning: flow `launch` is not used by the Windows runtime, which runs `install` and `uninstall`
 warning: flow `modify` is not used by the Windows runtime, which runs `install` and `uninstall`
 warning: flow `update` is not used by the Windows runtime, which runs `install` and `uninstall`
 zip: <tmp>/out/helper-sample-1.2.3-windows-x86.zip
 -- files
-20b4f33a89b275da3e88768a019a8a84c6440c38bb32ed08b564655ca13d89f1     142735  helper-sample-1.2.3-windows-x86.zip
+181b597e63cfc7e25ced68a896dd99a37f9c1067fd8eeaf09dc7f0576c467574     142766  helper-sample-1.2.3-windows-x86.zip
 71b24e3e611b126a88ff9aef6570bdc9d3371ddd4a4f8d48c6df37e7f0748163        234  win32/README.TXT
 dc5bb8fd81a2edb07d89a32a7ccb759bada5d7efa85e2594401000d5363483fe     140000  win32/SETUP.EXE
-82b9dcb75b688e33a51dc46666b2afa9abd816e9ba4097173d7019210f604d2a       2195  win32/SETUP.LPK
+25d451e96d5753dacd2eb06c4c3a57a05cdeca100d002cca9198c5e060b93007       2226  win32/SETUP.LPK

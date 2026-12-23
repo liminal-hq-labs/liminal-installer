@@ -134,6 +134,59 @@ pub fn wildcard(pattern: &str, name: &str) -> bool {
 	true
 }
 
+/// Words that belong to the end of an install, never to the end of an uninstall.
+const INSTALL_WORDS: &[&str] = &[
+	"is ready",
+	"is installed",
+	"is complete. thank",
+	"setup complete",
+	"installing",
+	"open readme",
+];
+
+/// Why `layout` cannot be the last page of an uninstall: an empty list means it says the product
+/// was removed, and shows nothing that belongs to an install (its words, a launch option or its
+/// step list). Every renderer override is read as well as the page itself.
+pub fn uninstall_page_problems(layout: &Layout) -> Vec<String> {
+	fn visit(node: &li_model::Node, says_removed: &mut bool, problems: &mut Vec<String>) {
+		for key in ["title", "label", "text"] {
+			let Some(text) = node.props.get(key).and_then(|v| v.as_str()) else {
+				continue;
+			};
+			let lower = text.to_lowercase();
+			*says_removed |= key == "text" && lower.contains("removed");
+			if INSTALL_WORDS.iter().any(|w| lower.contains(w)) {
+				problems.push(format!("says \"{text}\""));
+			}
+		}
+		if node.bind.as_deref() == Some("finish.launch") {
+			problems.push("offers to start the product".to_owned());
+		}
+		if node.props.get("role").and_then(|v| v.as_str()) == Some("step-item") {
+			problems.push("lists the install's steps".to_owned());
+		}
+		for child in &node.children {
+			visit(child, says_removed, problems);
+		}
+	}
+	let mut problems = Vec::new();
+	let mut says_removed = false;
+	visit(&layout.root, &mut says_removed, &mut problems);
+	for (renderer, over) in &layout.root.overrides {
+		let mut over_says_removed = false;
+		visit(over, &mut over_says_removed, &mut problems);
+		if !over_says_removed {
+			problems.push(format!(
+				"the `{renderer}` override does not say it was removed"
+			));
+		}
+	}
+	if !says_removed {
+		problems.push("does not say the product was removed".to_owned());
+	}
+	problems
+}
+
 #[cfg(test)]
 mod tests {
 	use super::wildcard;
