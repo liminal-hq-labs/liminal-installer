@@ -10,7 +10,7 @@ Components: game, sound, levels, bonus (off), savegames (off), screensaver (off)
     SOUND/
       ADLIB.DRV  29 bytes  [sound]
       SBPRO.DRV  41 bytes  [sound]
-    UNINST.DAT  4,791 bytes (estimate)
+    UNINST.DAT  4,983 bytes (estimate)
     UNINST.EXE  7 bytes (estimate)
 
 Registrations
@@ -18,5 +18,5 @@ Registrations
     group Uninstall Lieutenant Fizz — Episode One -> C:\LTFIZZ\UNINST.EXE /U C:\LTFIZZ in Program Manager · Lieutenant Fizz — Episode One
     receipt INSTALL.LIR -> C:\LTFIZZ\INSTALL.LIR
 
-Totals: 7 files, 2 folders, 4,975 bytes; 3 registrations
+Totals: 7 files, 2 folders, 5,167 bytes; 3 registrations
 Free space on the sample machine: 12,400,000,000 bytes

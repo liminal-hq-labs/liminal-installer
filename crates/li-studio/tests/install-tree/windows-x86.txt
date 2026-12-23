@@ -7,7 +7,7 @@ Components: game, levels, bonus (off), savegames (off), screensaver (off)
     LEVELS/
       EP1.LVL  35 bytes  [levels]
       EP1.PAL  36 bytes  [levels]
-    UNINST.DAT  4,503 bytes (estimate)
+    UNINST.DAT  4,695 bytes (estimate)
     UNINST.EXE  7 bytes (estimate)
 
 {start_menu}  C:\WINDOWS\Start Menu\Programs
@@ -20,5 +20,5 @@ Registrations
     registry hq.liminal.lt-fizz -> Add/Remove Programs
     receipt INSTALL.LIR -> C:\Program Files\Lieutenant Fizz — Episode One\INSTALL.LIR
 
-Totals: 7 files, 2 folders, 5,110 bytes; 3 registrations
+Totals: 7 files, 2 folders, 5,302 bytes; 3 registrations
 Free space on the sample machine: 12,400,000,000 bytes

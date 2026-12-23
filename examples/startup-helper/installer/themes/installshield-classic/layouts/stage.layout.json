@@ -50,7 +50,9 @@
 					"caption": "{system.free_space_after}",
 					"region": "status",
 					"hide_on": [
-						"finish"
+						"finish",
+						"confirm",
+						"removing"
 					]
 				}
 			},

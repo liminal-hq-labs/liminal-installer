@@ -108,7 +108,7 @@ The step goes after `at` (default: the step before the flow's commit step) in th
 
 The Studio refuses a page and writes nothing when the flow cannot take its step: a commit step in a flow that has one, a finish step in a flow that has one, a branch or an action, a `builtin:` action that does not exist, a script hook the project does not have or one that a DOS or Windows 3.1 target could not run, a layout the template does not carry, or an `at` that is a finish step or a branch. After insertion the flow must show no validation error it did not show before.
 
-The bundled pages are `welcome`, `licence`, `folder`, `components`, `ready`, `copying` (a commit step), `done` (a finish step), `removed` (the finish step of an uninstall flow: "{product.name} has been removed", no launch option), `readme`, `sound-card` (for `tui-retro` and `win16`, with `builtin:detect-sound`), `update-offer` and `confirm-uninstall`. They come from the examples' layouts with the product's own words and art taken out.
+The bundled pages are `welcome`, `licence`, `folder`, `components`, `ready`, `copying` (a commit step), `removing` (the commit step of an uninstall flow: "Removing {product.name}", no list of steps), `done` (a finish step), `removed` (the finish step of an uninstall flow: "{product.name} has been removed", no launch option), `readme`, `sound-card` (for `tui-retro` and `win16`, with `builtin:detect-sound`), `update-offer` and `confirm-uninstall`. They come from the examples' layouts with the product's own words and art taken out.
 
 ## Theme templates
 

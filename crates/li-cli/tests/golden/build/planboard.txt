@@ -50,7 +50,7 @@ msix: <tmp>/out/AppxManifest.xml (wrote the manifest; package and sign with `mak
 -- files
 3b0ec7bc17ebff332fdb0d4f28476e3a935a686afc8517a96a019ab0836cb6d8       1209  AppxManifest.xml
 == build windows-x86:win32-classic (exit 0)
-files: <tmp>/out/win32 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 142 bytes installed from a 2194-byte pack)
+files: <tmp>/out/win32 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 142 bytes installed from a 2225-byte pack)
 warning: win32-runtime-not-stamped: the Win32 runtime was carried as it is, with no icon or Version tab (not a PE file: no MZ signature)
 warning: component `app`: URL schemes and PATH entries have no Windows equivalent and are skipped
 warning: component `cli`: URL schemes and PATH entries have no Windows equivalent and are skipped
@@ -60,23 +60,23 @@ warning: flow `update` is not used by the Windows runtime, which runs `install` 
 floppy-1440: <tmp>/out/planboard-1.2.3-windows-x86-1440.img
 zip: <tmp>/out/planboard-1.2.3-windows-x86.zip
 -- files
-d79cee343176c672848d039d45300d12cd3b448c926ac031531edac72b67b1da    1474560  planboard-1.2.3-windows-x86-1440.img
-b788a5c8899024606615229227419be989974bde9c9e45d2780fda5da12c5a85     142730  planboard-1.2.3-windows-x86.zip
+4ee6afaafee172583c4c59b9e4280e23dee2b0a65241f28f637b7b9198b81649    1474560  planboard-1.2.3-windows-x86-1440.img
+e4f3720c746089b2edf0b6a9a87c903be704af43afbe529b52e6c2f4936443fe     142761  planboard-1.2.3-windows-x86.zip
 69236d29871d8f4a8404b7574416e3a9411d26d3eaab224e5a8efbf4b37bc1cf        230  win32/README.TXT
 dc5bb8fd81a2edb07d89a32a7ccb759bada5d7efa85e2594401000d5363483fe     140000  win32/SETUP.EXE
-bc3a66447a916be27e77d3c3c01fbfcc6797cc20bd72e66fb2246784696a206e       2194  win32/SETUP.LPK
+99de4f3d3da07de0abf3bc8fa376a7236b912d7d8cd983f3921bf3ac78ad3fda       2225  win32/SETUP.LPK
 == build win16-x86:win16 (exit 0)
-files: <tmp>/out/win16 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 252 bytes installed from a 2151-byte pack)
+files: <tmp>/out/win16 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 252 bytes installed from a 2180-byte pack)
 warning: win16-runtime-not-stamped: the Windows 3.1 runtime was carried as it is, with its own icons (not an NE file: no MZ signature)
 warning: flow `launch` is not used by the Windows 3.1 runtime, which runs `install` and `uninstall`
 warning: flow `modify` is not used by the Windows 3.1 runtime, which runs `install` and `uninstall`
 warning: flow `update` is not used by the Windows 3.1 runtime, which runs `install` and `uninstall`
 floppy-1440: <tmp>/out/planboard-1.2.3-win16-x86-1440.img
 -- files
-031b7572a8744b44780ac9532eb7fd5ee899d4c3bc1e40fc5226167e550f242f    1474560  planboard-1.2.3-win16-x86-1440.img
+81df6f42f6967bd4f9e1620ab8316c67146a39b47adf0c357f03128d50d72071    1474560  planboard-1.2.3-win16-x86-1440.img
 4e5fa2ef542482a81afd2b6bdd2e05b6842d1b48965d0be9d7672d8f81d9bebf        234  win16/README.TXT
 dc5bb8fd81a2edb07d89a32a7ccb759bada5d7efa85e2594401000d5363483fe     140000  win16/SETUP.EXE
-f39972a2dcde6252db294e09b3833e43e572b19c65a50efbf81dcd905b3365c8       2151  win16/SETUP.LPK
+a7cf9589da6082312cae8f4a9b5206b5de6e9bf94230ebff40af0d99bea177e3       2180  win16/SETUP.LPK
 == build macos-aarch64:web (exit 0)
 web: <tmp>/out/web (the web runner bundle, no runner yet; build one with `bun run --cwd apps/runner tauri build --no-bundle` and pass --web-runner PATH)
 pkg: <tmp>/out/distribution.xml (wrote distribution.xml and Info.plist; build with `pkgbuild` and `productbuild`)
@@ -85,15 +85,15 @@ pkg: <tmp>/out/distribution.xml (wrote distribution.xml and Info.plist; build wi
 6f03e2462f09e61d977498391b35cc8dc69d86713a5b348f0c84b0af2b82fd55        863  Info.plist
 e25777321e49b825dd2dde1f920adb1b01db319e9d81d215c2901f86023a757b        688  distribution.xml
 1c54f78d14d8ce322ff3638c2974978ad1ba94763ac767c708b6601023033eab        299  web/liminal-runner.placeholder
-bc665363379ed9267a2f8ce1868df987f1e15b61d45b37a5c8a4c14903897a39        647  web/manifest.json
-cc9d1597e1ff3b1c89d3d4765b305cc54eee10c1ff64a9262372f356d82cc65c      45502  web/payload.lip
+14c7008ef3aa1882aa631a57f906a204332dc868ecccac2a1dc0cf6e9f42a819        647  web/manifest.json
+4cf0e1847a48c7948687d4da48f92c973283e9fa72d8b12a2dc1b3da3b564647      47836  web/payload.lip
 bd9365d89e75ee7f67657ec582a45bb6e92226517e1f59ba170b7bcf399ee395         65  web/project/feed.pub
 80976beb6cfb99e6a38a5808dab0f11c5b84ca84a5c1d7fbb1268c05f937e0d1        141  web/project/installer/LICENCE.TXT
 9e47a0bbbffeb05b14df8023dda46fc34a9897ee77d192eed928b82ad75abac2       1639  web/project/installer/components.toml
 a9cc0ca72c53c49e0718126bb5ac957c706f3a481fcc455882c21505aa0e10ee        746  web/project/installer/flows/install.flow.json
 8ed512b2a0f175f756fd1e97635335b1feb5c9dd7c88d7aa54cee267bd168f88        752  web/project/installer/flows/launch.flow.json
 201c2f2726dde88081d0bae80df9192af309f45659b7f2695d1773816dfda548        466  web/project/installer/flows/modify.flow.json
-3ae2138aa3feb9419553898b8aa6c9e3d1004d076a148dd705914bde14b4a1b9        389  web/project/installer/flows/uninstall.flow.json
+825d8fabeefe8a2a3f29d1a657ed107aeffdaecba6c82e3ff54e50286181f08e        392  web/project/installer/flows/uninstall.flow.json
 7f058f80e3dd826915d1cd18f7b781a9465c75449acf0e9a178f39e1f31db49d        749  web/project/installer/flows/update.flow.json
 71310381dabf33d4ffceb3267a83c11955521640bfc82ba0c1d8f568bdbf2272       1055  web/project/installer/installer.toml
 81a853ab603365d5118b38f66fb659204ccb029e73befb6dfacf3f4abd08f476       4128  web/project/installer/layouts/components.layout.json
@@ -104,6 +104,7 @@ a9cc0ca72c53c49e0718126bb5ac957c706f3a481fcc455882c21505aa0e10ee        746  web
 4ed7ae14f590d85dcde029206af473653bb26623e21cd3d037fbe14eef15e178       3769  web/project/installer/layouts/licence.layout.json
 d85f612350e54405372d2184d2601bb0af782273958ee2f09e85112c3a22cff6       3342  web/project/installer/layouts/ready.layout.json
 05e9b456517f3cc2f56cb97db60477db9beca856ba33f2b81dccf9f8a8f3417c       1810  web/project/installer/layouts/removed.layout.json
+138e3a1629de5b7aaa0042688dce2e31b54fd65d37f96d09ddf9dd21949ae64f       2165  web/project/installer/layouts/removing.layout.json
 0aed627ca985862c00af3ed4673a36c91fa121cfce5e46b46947cd9abb8a3b1e       2561  web/project/installer/layouts/update-offer.layout.json
 5aa603ab099f99e16df0c3afa21c3cfdd1e61c9decbb365e54dc6b5c491defd5       3252  web/project/installer/layouts/welcome.layout.json
 a2d05ad85218c717bb28b7bde7e86d168d2842af1e94af4aa80f6cdf37c87362        460  web/project/installer/themes/afterglow/assets/billboard-1.svg
