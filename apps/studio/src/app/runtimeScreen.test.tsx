@@ -13,6 +13,7 @@ import { shortcutTable } from '../chrome/menuModel';
 import { resetActiveLocale, setActiveLocale } from '../i18n/active';
 import { enMessages, t } from '../i18n/messages';
 import { accentMessage, pseudoCatalogue, rightToLeftMessage } from '../i18n/pseudo';
+import type { Api } from '../lib/api';
 import { demoApi } from '../lib/demoApi';
 import { FAKE_OPTIONS } from '../lib/fakeRuntime';
 import { previewForOption, previewForOutcome } from '../lib/runtimeWording';
@@ -29,13 +30,18 @@ afterEach(() => {
 const WEB = 'windows-x86_64:web';
 const CLASSIC = 'windows-x86_64:win32-classic';
 
-async function mountRuntime(target: string = WEB, locale?: 'en-XA' | 'ar-XB') {
+async function mountRuntime(
+	target: string = WEB,
+	locale?: 'en-XA' | 'ar-XB',
+	adjust?: (api: Api) => void,
+) {
 	if (locale)
 		setActiveLocale(
 			locale,
 			pseudoCatalogue(enMessages, locale === 'en-XA' ? accentMessage : rightToLeftMessage),
 		);
 	const api = demoApi();
+	adjust?.(api);
 	const chrome = createChromeStore(browserSettings(undefined));
 	await chrome.init();
 	const root = document.createElement('div');
@@ -120,15 +126,85 @@ describe('the Runtime screen', () => {
 		expect(winui.textContent).toContain('Experimental');
 	});
 
-	it('shows Lintel disabled, with its spike in progress, and refuses to choose it', async () => {
-		const { card, click } = await mountRuntime();
+	it('offers Lintel as an experimental option with its lines, and chooses it with the Accent setting', async () => {
+		const { root, card, click, flush, choose } = await mountRuntime();
 		const lintel = card('lintel');
-		expect(lintel.getAttribute('aria-disabled')).toBe('true');
-		expect(lintel.textContent).toContain('Placeholder: spike in progress');
-		expect(lintel.textContent).toContain('Spike in progress; not built yet');
-		await click(lintel);
-		expect(lintel.getAttribute('aria-checked')).toBe('false');
-		expect(card('web-native').getAttribute('aria-checked')).toBe('true');
+		expect(lintel.getAttribute('aria-disabled')).toBeNull();
+		expect(lintel.getAttribute('aria-label')).toBe('Lintel canvas, Experimental');
+		expect([...lintel.querySelectorAll('dd')].map((x) => x.textContent)).toEqual([
+			'About 12.5 MB, an estimate',
+			'Nothing',
+			'Windows 10, build 17763 and later, 64-bit only',
+			'Runs the fallback target, or says it needs a newer Windows and stops',
+		]);
+		expect(lintel.textContent).toContain('Lintel draws its own title bar.');
+		expect(lintel.textContent).toContain('No Mica or Acrylic yet.');
+		// The demo has no canvas runner, so the card is the approximate look, badged as such.
+		const thumb = lintel.querySelector('[data-lintel="approximate"]')!;
+		expect(thumb.textContent).toContain('Approximate: Lintel draws this page itself');
+		expect(thumb.querySelector('[data-frame="win11"]')).not.toBeNull();
+		// The web target names a fallback first: choosing Lintel keeps it and the window settings.
+		const add = [...root.querySelectorAll('button')].find(
+			(b) => b.textContent === 'Add a classic fallback',
+		);
+		await click(add);
+		await flush();
+		await choose(
+			root.querySelector<HTMLSelectElement>('[data-field="window.accent"] select')!,
+			'theme',
+		);
+		await flush();
+		await click(card('lintel'));
+		await flush();
+		expect(card('lintel').getAttribute('aria-checked')).toBe('true');
+		const fields = [...root.querySelectorAll<HTMLElement>('[data-field]')].map(
+			(f) => f.dataset.field,
+		);
+		expect(fields).toEqual(['window.accent']);
+		expect(
+			root.querySelector<HTMLSelectElement>('[data-field="window.accent"] select')!.value,
+		).toBe('theme');
+		const fallback = [...root.querySelectorAll<HTMLSelectElement>('select')].find(
+			(s) => s.labels?.[0]?.textContent === 'Fallback target',
+		)!;
+		expect(fallback.value).toBe('windows-x86:win32-classic');
+		const rows = root.querySelector('[data-testid="runtime-matrix"]')!;
+		expect(rows.querySelector('[data-os="windows11"]')!.textContent).toContain('The Lintel window');
+	});
+
+	it('shows the Lintel runner’s own frame inside the marked frame when the backend draws one', async () => {
+		const asked: unknown[] = [];
+		const { card, flush } = await mountRuntime(WEB, undefined, (api) => {
+			api.realRenderTools = async () => [{ runtime: 'canvas', ready: true, missing: [], hint: '' }];
+			api.realRenderStart = async (target, step, _state, options) => {
+				asked.push({ target, step, options });
+				return {
+					job: 'render-1',
+					key: 'k',
+					target,
+					step,
+					state: 'done',
+					elapsed_ms: 0,
+					image: {
+						key: 'k',
+						runtime: 'canvas',
+						path: '/cache/k.png',
+						png_base64: '',
+						elapsed_ms: 30,
+						stages: [],
+						cached: true,
+					},
+				};
+			};
+			api.realRenderImageSrc = (image) => image.path;
+		});
+		await flush();
+		const thumb = card('lintel').querySelector('[data-lintel="frame"]')!;
+		expect(thumb.querySelector('[data-frame="win11"] img')?.getAttribute('src')).toBe(
+			'/cache/k.png',
+		);
+		expect(thumb.textContent).toContain('Drawn by the Lintel runner');
+		expect(asked[0]).toMatchObject({ target: WEB, step: 'welcome', options: { lintel: true } });
 	});
 
 	it('moves between cards with the arrow keys and chooses the one in focus with Enter', async () => {
@@ -356,7 +432,7 @@ describe('the Runtime screen', () => {
 });
 
 describe('the previews', () => {
-	it('pass the frame for their option, and the placeholder for Lintel', () => {
+	it('pass the frame for their option, and the real frame for Lintel', () => {
 		const specs = Object.fromEntries(FAKE_OPTIONS.map((o) => [o.id, previewForOption(o)] as const));
 		expect(specs['win32-modern']).toMatchObject({
 			renderer: 'win32-classic',
@@ -365,7 +441,14 @@ describe('the previews', () => {
 		});
 		expect(specs['web-native']).toMatchObject({ renderer: 'web', frame: 'win11' });
 		expect(specs['winui3']).toMatchObject({ renderer: 'winui3', frame: 'win11', badge: true });
-		expect(specs['lintel']).toMatchObject({ placeholder: 'lintel' });
+		expect(specs['lintel']).toMatchObject({ lintel: true, renderer: 'web', frame: 'win11' });
+		expect(specs['lintel']!.placeholder).toBeUndefined();
+		// On Linux the Lintel window has no Windows frame round it.
+		const lintel = FAKE_OPTIONS.find((o) => o.id === 'lintel')!;
+		expect(
+			previewForOption({ ...lintel, reach: { name: 'linux', build: null, x64_only: true } }).frame,
+		).toBe('none');
+		expect(previewForOutcome('canvas-window', 'windows11', null)).toMatchObject({ lintel: true });
 		// The Windows 95, Windows 3.1 and DOS looks are whole windows or screens of their own.
 		for (const id of ['win32-classic', 'win16', 'dos-text'])
 			expect(specs[id]!.frame).toBeUndefined();
@@ -391,7 +474,8 @@ describe('the previews', () => {
 		expect(card('winui3').querySelector('[data-frame="win11"]')).not.toBeNull();
 		expect(card('win32-modern').querySelector('[data-frame="win11"]')).not.toBeNull();
 		expect(card('win32-classic').querySelector('[data-frame]')).toBeNull();
-		expect(card('lintel').querySelector('[data-placeholder="lintel"]')).not.toBeNull();
+		expect(card('lintel').querySelector('[data-frame="win11"]')).not.toBeNull();
+		expect(card('lintel').querySelector('[data-placeholder="lintel"]')).toBeNull();
 	});
 });
 
@@ -428,7 +512,7 @@ describe('the pseudo-locales', () => {
 				status: t('runtime.status.ready'),
 			}),
 		);
-		expect(card('lintel').textContent).toContain(t('runtime.card.notBuilt'));
+		expect(card('lintel').textContent).toContain(t('runtime.card.lintelApproximate'));
 	});
 
 	it('draw it mirrored for a right-to-left locale', async () => {

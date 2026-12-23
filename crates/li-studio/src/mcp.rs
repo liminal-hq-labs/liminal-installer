@@ -75,9 +75,9 @@ pub fn tool_list() -> Value {
 		{"name": "tui_render", "description": "Open a live terminal session on a `tui` target (os-arch:renderer) and return the real terminal screen as text and ANSI. `page` is an install-flow step or a layout id; `state` is the page state; `keys` are pressed first (names such as Tab, Enter, Escape, ArrowDown, Space, or single characters). Returns the session id for `tui_key`; pass `close` to free it at once.", "inputSchema": schema(json!({"target": {"type": "string"}, "page": {"type": "string"}, "state": {"type": "object"}, "keys": {"type": "array", "items": {"type": "string"}}, "cols": {"type": "integer"}, "rows": {"type": "integer"}, "close": {"type": "boolean"}, "grid": {"type": "boolean", "description": "Also return the cell grid, for clients that draw their own terminal."}}), &["target", "page"])},
 		{"name": "tui_key", "description": "Press keys in a terminal session and return the real screen as text and ANSI, with what the last key did: nothing, a changed value, a chosen button (`activate`) or Esc (`cancel`). Pass `close` to free the session afterwards.", "inputSchema": schema(json!({"session": {"type": "string"}, "key": {"type": "string"}, "keys": {"type": "array", "items": {"type": "string"}}, "close": {"type": "boolean"}, "grid": {"type": "boolean"}}), &["session"])},
 		{"name": "get_compiled_page", "description": "What the real runtime of a retro target (tui-retro, win16, win32-classic) puts on a page, with no emulator: the flow is compiled as `liminst build` does and run on the host to the step. Returns the title, \"Step n of m\", every widget's text and kind, check and radio states, field values, which buttons are enabled, the DOS cells, the layout nodes the runtime does not draw, and the compiler's warnings for the layout. `state` holds text values for the page's controls (not the first page).", "inputSchema": schema(json!({"target": {"type": "string"}, "step": {"type": "string"}, "state": {"type": "object"}}), &["target", "step"])},
-		{"name": "real_render_tools", "description": "Which runtimes can be rendered for real on this machine (win32, win16, dos): what is missing (wine, xvfb-run, xdotool, ImageMagick, DOSBox, the runtime's SETUP.EXE) and what to install.", "inputSchema": schema(json!({}), &[])},
-		{"name": "real_render_key", "description": "The cache key a real render of this page has now, and whether a picture is cached. A picture held with another key is stale.", "inputSchema": schema(json!({"target": {"type": "string"}, "step": {"type": "string"}, "state": {"type": "object"}}), &["target", "step"])},
-		{"name": "real_render", "description": "Run the real runtime headless (Wine and Xvfb, or DOSBox) to one page and save a picture, cached by its inputs under ~/.cache/liminal-installer/realshots. Linux only. With `wait` it returns when the job ends (seconds); otherwise poll `real_render_status`. The result has the picture's `path`; `png` adds it base64.", "inputSchema": schema(json!({"target": {"type": "string"}, "step": {"type": "string"}, "state": {"type": "object"}, "wait": {"type": "boolean"}, "png": {"type": "boolean"}}), &["target", "step"])},
+		{"name": "real_render_tools", "description": "Which runtimes can be rendered for real on this machine (win32, win16, dos, canvas): what is missing (wine, xvfb-run, xdotool, ImageMagick, DOSBox, the runtime's SETUP.EXE, the canvas runner built for this machine) and what to install.", "inputSchema": schema(json!({}), &[])},
+		{"name": "real_render_key", "description": "The cache key a real render of this page has now, and whether a picture is cached. A picture held with another key is stale. `lintel` and `scheme` as for `real_render`.", "inputSchema": schema(json!({"target": {"type": "string"}, "step": {"type": "string"}, "state": {"type": "object"}, "lintel": {"type": "boolean"}, "scheme": {"type": "string", "enum": ["light", "dark"]}}), &["target", "step"])},
+		{"name": "real_render", "description": "Run the real runtime headless (Wine and Xvfb, or DOSBox; a `canvas` target's page is drawn by this machine's canvas runner with `--shot`) to one page and save a picture, cached by its inputs under ~/.cache/liminal-installer/realshots. `lintel` draws any target's page as the Lintel window would; `scheme` (light or dark) is the Lintel frame's. Linux only for the retro runtimes. With `wait` it returns when the job ends (seconds); otherwise poll `real_render_status`. The result has the picture's `path`; `png` adds it base64.", "inputSchema": schema(json!({"target": {"type": "string"}, "step": {"type": "string"}, "state": {"type": "object"}, "lintel": {"type": "boolean"}, "scheme": {"type": "string", "enum": ["light", "dark"]}, "wait": {"type": "boolean"}, "png": {"type": "boolean"}}), &["target", "step"])},
 		{"name": "real_render_status", "description": "Where a real render job is (queued, running, done, failed, cancelled) with its picture when done.", "inputSchema": schema(json!({"job": {"type": "string"}, "png": {"type": "boolean"}}), &["job"])},
 		{"name": "real_render_cancel", "description": "Stop a queued or running real render; only its own processes are ended.", "inputSchema": schema(json!({"job": {"type": "string"}}), &["job"])},
 		{"name": "get_build_plan", "description": "What a build of a target needs before it starts: the version it would use and whether one must be entered (a project that reads its version from a git tag and has none), the outputs and where they go, each runtime it carries and whether it was found (the Studio never builds one), and the errors that would refuse the build.", "inputSchema": schema(json!({"target": {"type": "string"}}), &["target"])},
@@ -86,8 +86,8 @@ pub fn tool_list() -> Value {
 		{"name": "build_status", "description": "Where a build is: its state (pending, running, done, failed, cancelled, refused), phase (check, compile, pack, runtime, write, package), bytes, the log tail and, per target, the report (each output with its path, size and SHA-256) or the causes.", "inputSchema": schema(json!({"job": {"type": "string"}}), &["job"])},
 		{"name": "build_cancel", "description": "Stop a running build. Nothing it was writing is left in the output folder and the last good outputs stay; a build all stops after the target it is on.", "inputSchema": schema(json!({"job": {"type": "string"}}), &["job"])},
 		{"name": "list_builds", "description": "The builds of this session, newest first.", "inputSchema": schema(json!({}), &[])},
-		{"name": "get_build_runtimes", "description": "The SETUP.EXE of each retro runtime (dos, win32, win16), the web runner, the WinUI 3 shell folder and `liminal-engine` a build can carry: what Preferences names, whether it is found and where, and what is missing.", "inputSchema": schema(json!({}), &[])},
-		{"name": "set_build_runtime", "description": "Name the file a build carries for `runtime` (dos, win32, win16, web-runner, engine or winui-shell; the last is a folder), kept in Preferences; omit `path` to clear it. The file must exist.", "inputSchema": schema(json!({"runtime": {"type": "string"}, "path": {"type": "string"}}), &["runtime"])},
+		{"name": "get_build_runtimes", "description": "The SETUP.EXE of each retro runtime (dos, win32, win16), the web runner, the WinUI 3 shell folder, the Lintel runners (the Windows program, and this machine's for previews) and `liminal-engine` a build can carry: what Preferences names, whether it is found and where, and what is missing.", "inputSchema": schema(json!({}), &[])},
+		{"name": "set_build_runtime", "description": "Name the file a build carries for `runtime` (dos, win32, win16, web-runner, engine, winui-shell, canvas-runner or canvas-host-runner; winui-shell is a folder), kept in Preferences; omit `path` to clear it. The file must exist.", "inputSchema": schema(json!({"runtime": {"type": "string"}, "path": {"type": "string"}}), &["runtime"])},
 		{"name": "get_tauri", "description": "Read the Tauri state: what `tauri.conf.json` was imported, whether it drifted since (and what importing again would change), the product fields and which are overridden, the WebView2 choice with each mode's cost, the Windows install mode (native or wrap) and the update settings.", "inputSchema": schema(json!({}), &[])},
 		{"name": "import_tauri", "description": "Import a Tauri 2 `tauri.conf.json` (default: the one `[tauri] config` names; a relative path is read from installer/): writes tauri.json, fills [product] and the generated components, and returns what changed. One undoable change.", "inputSchema": schema(json!({"config": {"type": "string"}, "label": label}), &[])},
 		{"name": "update_tauri_settings", "description": "Change the project's Tauri settings: `windows` (native or wrap), `overrides` (product fields the project keeps over the import), `webview2` (replaces [tauri.webview2]: mode downloadBootstrapper, embedBootstrapper, offlineInstaller, fixedRuntime or skip, plus silent, path, min_version; {} drops the override) and `updates` (replaces [updates]: mode none, liminal, tauri or both, with feed, channel and check_interval_hours). One undoable change.", "inputSchema": schema(json!({"windows": {"type": "string", "enum": ["native", "wrap"]}, "overrides": {"type": "array", "items": {"type": "string"}}, "webview2": {"type": "object"}, "updates": {"type": "object"}, "label": label}), &[])},
@@ -260,11 +260,31 @@ fn job_value(job: crate::RealRenderJob, args: &Value) -> Result<Value, StudioErr
 	}
 }
 
+/// `lintel` and `scheme`, for a Lintel frame.
+fn render_options(args: &Value) -> Result<crate::RenderOptions, StudioError> {
+	let scheme = match args.get("scheme").and_then(Value::as_str) {
+		None => None,
+		Some("light") => Some(crate::Scheme::Light),
+		Some("dark") => Some(crate::Scheme::Dark),
+		Some(other) => {
+			return Err(StudioError::invalid(
+				"scheme",
+				format!("`{other}` is not light or dark"),
+			));
+		}
+	};
+	Ok(crate::RenderOptions {
+		lintel: args.get("lintel").and_then(Value::as_bool) == Some(true),
+		scheme,
+	})
+}
+
 fn real_render(studio: &Studio, args: &Value) -> Result<Value, StudioError> {
-	let mut job = studio.real_render_start(
+	let mut job = studio.real_render_start_with(
 		str_arg(args, "target")?,
 		str_arg(args, "step")?,
 		&state_arg(args)?,
+		&render_options(args)?,
 	)?;
 	if args.get("wait").and_then(Value::as_bool) == Some(true) {
 		while matches!(
@@ -654,10 +674,11 @@ pub fn call_tool(studio: &Studio, name: &str, args: &Value) -> Result<Value, Stu
 			&state_arg(args)?,
 		)?),
 		"real_render_tools" => to_value(&studio.real_render_tools()),
-		"real_render_key" => to_value(&studio.real_render_key(
+		"real_render_key" => to_value(&studio.real_render_key_with(
 			str_arg(args, "target")?,
 			str_arg(args, "step")?,
 			&state_arg(args)?,
+			&render_options(args)?,
 		)?),
 		"real_render" => real_render(studio, args),
 		"real_render_status" => {

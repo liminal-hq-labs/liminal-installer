@@ -27,4 +27,12 @@ engine?: string,
 /**
  * The folder of the WinUI 3 shell a `winui3` target's `setup.exe` carries.
  */
-winui_shell?: string, };
+winui_shell?: string, 
+/**
+ * The Windows canvas runner (`liminal-canvas.exe`) a Windows `canvas` target's `setup.exe` carries.
+ */
+canvas_runner?: string, 
+/**
+ * The canvas runner built for this machine, which draws the Lintel previews.
+ */
+canvas_host_runner?: string, };

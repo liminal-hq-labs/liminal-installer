@@ -19,7 +19,8 @@ import type {
 	Runtime,
 } from './types';
 
-const PICTURES: Record<Runtime, string> = {
+/** The demo's stand-in pictures; it has no canvas runner, so a Lintel card draws its approximate look. */
+const PICTURES: Partial<Record<Runtime, string>> = {
 	win32: win32Picture,
 	win16: win16Picture,
 	dos: dosPicture,
@@ -146,7 +147,7 @@ export function demoLook(deps: DemoLookDeps): LookApi {
 	const image = (key: string, runtime: Runtime, cached: boolean) => ({
 		key,
 		runtime,
-		path: PICTURES[runtime],
+		path: PICTURES[runtime] ?? '',
 		png_base64: '',
 		elapsed_ms: DEMO_RENDER_MS,
 		stages: ['demo sample picture'],

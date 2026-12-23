@@ -27,9 +27,9 @@ use li_studio::templates::{
 use li_studio::theme_edit::{AssetResult, ThemeEdit, ThemeSummary, ThemeView};
 use li_studio::{
 	BuildPlan, BuildStatus, CompiledPage, EngineBackend, ErrorKind, Preview, Problem,
-	RealRenderJob, RealRenderKey, RealRenderTool, RuntimeKind, RuntimeStatus, ScriptDiagnostic,
-	ScriptReport, Source, Studio, StudioError, TauriImportResult, TauriSettingsChange, TauriView,
-	TuiFrame, TuiKey, TuiKeyResult, TuiOpened,
+	RealRenderJob, RealRenderKey, RealRenderTool, RenderOptions, RuntimeKind, RuntimeStatus,
+	ScriptDiagnostic, ScriptReport, Source, Studio, StudioError, TauriImportResult,
+	TauriSettingsChange, TauriView, TuiFrame, TuiKey, TuiKeyResult, TuiOpened,
 };
 use serde::Serialize;
 use tauri::{Emitter, Manager, State};
@@ -318,10 +318,14 @@ fn real_render_key(
 	target: String,
 	step_id: String,
 	page_state: Option<serde_json::Map<String, serde_json::Value>>,
+	options: Option<RenderOptions>,
 ) -> Res<RealRenderKey> {
-	state
-		.studio
-		.real_render_key(&target, &step_id, &page_state.unwrap_or_default())
+	state.studio.real_render_key_with(
+		&target,
+		&step_id,
+		&page_state.unwrap_or_default(),
+		&options.unwrap_or_default(),
+	)
 }
 
 /// Lets the webview read a finished render's picture through the asset protocol (`convertFileSrc`) and
@@ -343,10 +347,14 @@ fn real_render_start(
 	target: String,
 	step_id: String,
 	page_state: Option<serde_json::Map<String, serde_json::Value>>,
+	options: Option<RenderOptions>,
 ) -> Res<RealRenderJob> {
-	let job = state
-		.studio
-		.real_render_start(&target, &step_id, &page_state.unwrap_or_default())?;
+	let job = state.studio.real_render_start_with(
+		&target,
+		&step_id,
+		&page_state.unwrap_or_default(),
+		&options.unwrap_or_default(),
+	)?;
 	serve_image(&app, job)
 }
 

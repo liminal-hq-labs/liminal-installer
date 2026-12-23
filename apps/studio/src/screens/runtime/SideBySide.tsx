@@ -72,6 +72,7 @@ function Figure({
 					summary={summary}
 					theme={themeFor(spec.renderer, target, summary, row.runs)}
 					targetTheme={target.theme}
+					target={target.full_id}
 					label={label}
 				/>
 			) : (

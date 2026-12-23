@@ -42,3 +42,14 @@ serde_json = "1"
 tauri-plugin-mcp-bridge = "0.13"
 
 [workspace]
+
+# As in the main workspace: unoptimized, gzip and SHA-256 make a Lintel preview key or a build take
+# seconds in a dev Studio.
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+
+[profile.dev.package.flate2]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3

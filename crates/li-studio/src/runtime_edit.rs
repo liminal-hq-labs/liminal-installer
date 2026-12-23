@@ -47,14 +47,20 @@ pub const RUNTIME_CODES: [&str; 9] = [
 	"fallback-not-lower",
 	"fallback-placeholder",
 	"window-field-unused",
-	"runtime-placeholder",
 	"webview2-no-fallback",
 	"runtime-outweighs-product",
+	"canvas-theme-invalid",
 ];
 
-/// The renderers that draw a modern window and so may name a classic fallback.
+/// The renderers that draw a modern window: they read `[target.window]` and may name a fallback.
 fn is_windowed(renderer: &str) -> bool {
-	matches!(renderer, "web" | "winui3")
+	matches!(renderer, "web" | "winui3" | "canvas")
+}
+
+/// Whether the project's classic Windows target can be a fallback of `t`: a modern window on Windows.
+/// A Linux Lintel window has no classic Windows setup below it.
+fn takes_classic_fallback(t: &Target) -> bool {
+	is_windowed(&t.renderer) && li_build::catalogue::family_of(&t.id) == "windows"
 }
 
 /// A reason a change is not allowed, as a code and a sentence.
@@ -481,26 +487,40 @@ fn classic_theme(project: &Project) -> Option<String> {
 /// A runtime found on disk, with its size read.
 struct Measured {
 	id: &'static str,
+	/// The target id it is measured for, when the option carries a different file on each system.
+	for_target: Option<&'static str>,
 	bytes: u64,
 	files: Option<u32>,
 	source: String,
 }
 
+/// The target id whose Lintel window is the canvas runner built for this machine: a Linux target's,
+/// when the Studio runs on 64-bit Linux.
+fn host_canvas_target() -> Option<&'static str> {
+	(cfg!(target_os = "linux") && cfg!(target_arch = "x86_64")).then_some("linux-x86_64")
+}
+
 impl Studio {
 	/// The sizes of the runtime files a build would carry, found as a build finds them: DOS,
-	/// Windows 3.1, Win32, the web runner and the WinUI 3 shell's folder.
+	/// Windows 3.1, Win32, the web runner, the WinUI 3 shell's folder and the canvas runner (the
+	/// Windows program for a Windows target, this machine's for a target of this system).
 	fn measured_sizes(&self) -> Vec<Measured> {
 		let Ok(found) = self.get_build_runtimes() else {
 			return Vec::new();
 		};
 		let mut out = Vec::new();
 		for status in found.iter().filter(|s| s.found) {
-			let id = match status.kind {
-				RuntimeKind::Dos => "dos-text",
-				RuntimeKind::Win16 => "win16",
-				RuntimeKind::Win32 => "win32-classic",
-				RuntimeKind::WebRunner => "web-native",
-				RuntimeKind::WinuiShell => "winui3",
+			let (id, for_target) = match status.kind {
+				RuntimeKind::Dos => ("dos-text", None),
+				RuntimeKind::Win16 => ("win16", None),
+				RuntimeKind::Win32 => ("win32-classic", None),
+				RuntimeKind::WebRunner => ("web-native", None),
+				RuntimeKind::WinuiShell => ("winui3", None),
+				RuntimeKind::CanvasRunner => ("lintel", Some("windows-x86_64")),
+				RuntimeKind::CanvasHostRunner => match host_canvas_target() {
+					Some(target) => ("lintel", Some(target)),
+					None => continue,
+				},
 				RuntimeKind::Engine => continue,
 			};
 			let Some(path) = status.path.as_deref() else {
@@ -511,17 +531,28 @@ impl Studio {
 				if let Ok(folder) = li_build::runtimes::scan_winui_shell(Path::new(path)) {
 					out.push(Measured {
 						id,
+						for_target,
 						bytes: folder.bytes,
 						files: Some(folder.files.len() as u32),
 						source: format!("the shell folder, found at {path}"),
 					});
 				}
 			} else if let Ok(meta) = std::fs::metadata(path) {
+				let canvas = matches!(
+					status.kind,
+					RuntimeKind::CanvasRunner | RuntimeKind::CanvasHostRunner
+				);
 				out.push(Measured {
 					id,
+					for_target,
 					bytes: meta.len(),
-					files: None,
-					source: format!("the runtime file, found at {path}"),
+					// The canvas runner is one file, and says so.
+					files: canvas.then_some(1),
+					source: if canvas {
+						format!("the canvas runner, found at {path}")
+					} else {
+						format!("the runtime file, found at {path}")
+					},
 				});
 			}
 		}
@@ -533,7 +564,10 @@ impl Studio {
 		options_for_target_id(&t.id)
 			.into_iter()
 			.map(|mut option| {
-				if let Some(m) = measured.iter().find(|m| m.id == option.id) {
+				if let Some(m) = measured
+					.iter()
+					.find(|m| m.id == option.id && m.for_target.is_none_or(|id| id == t.id))
+				{
 					option.size.bytes = Some(m.bytes);
 					option.size.files = m.files;
 					option.size.compressed_bytes = None;
@@ -609,7 +643,7 @@ impl Studio {
 				choices: Self::choices_for(p, t, &measured),
 				matrix: runtime_matrix(&eng, t),
 				fallback_candidates: candidates,
-				can_add_classic_fallback: is_windowed(&t.renderer)
+				can_add_classic_fallback: takes_classic_fallback(t)
 					&& t.fallback.is_none()
 					&& classic_theme(p).is_some(),
 				problems: findings(&eng, t)
@@ -812,8 +846,8 @@ impl Studio {
 
 	/// Adds the project's classic target (`windows-x86:win32-classic`, with its classic theme
 	/// and a `zip`) when it has none, and links it as the target's fallback, as one undoable
-	/// change. A target that already has a fallback, or one that is not a web or WinUI 3 window,
-	/// is refused.
+	/// change. A target that already has a fallback, or one that is not a web, WinUI 3 or Lintel
+	/// window on Windows, is refused.
 	pub fn add_classic_fallback(
 		&self,
 		target: &str,
@@ -826,8 +860,17 @@ impl Studio {
 				return Err(refuse(
 					"fallback-needs-window",
 					format!(
-						"only a `web` or `winui3` target has a fallback; this one is `{}`",
+						"only a `web`, `winui3` or `canvas` target has a fallback; this one is `{}`",
 						t.renderer
+					),
+				));
+			}
+			if !takes_classic_fallback(t) {
+				return Err(refuse(
+					"fallback-family",
+					format!(
+						"the classic Windows setup cannot be the fallback of a `{}` target",
+						t.id
 					),
 				));
 			}
@@ -1240,6 +1283,146 @@ mod tests {
 		assert!(size.source.contains("SETUP.EXE"));
 		// The modern look has no file of its own yet: an estimate, said as such.
 		assert_eq!(classic[1].option.size.kind, SizeKind::Estimate);
+	}
+
+	fn lintel_of(s: &Studio, target: &str) -> RuntimeChoice {
+		s.list_runtime_options(target)
+			.unwrap()
+			.into_iter()
+			.find(|c| c.option.id == "lintel")
+			.unwrap()
+	}
+
+	#[test]
+	fn the_lintel_card_is_measured_from_each_systems_runner() {
+		let (d, s, _root) = open_example("planboard");
+		let windows = "windows-x86_64:canvas";
+		let linux = "linux-x86_64:canvas";
+		if std::env::var_os(li_build::runtimes::CANVAS_RUNNER_ENV).is_none() {
+			assert_eq!(lintel_of(&s, windows).option.size.kind, SizeKind::Estimate);
+		}
+		let exe = d.path().join("liminal-canvas.exe");
+		std::fs::write(&exe, vec![0u8; 1234]).unwrap();
+		s.set_build_runtime(RuntimeKind::CanvasRunner, Some(exe.to_str().unwrap()))
+			.unwrap();
+		let size = lintel_of(&s, windows).option.size;
+		assert_eq!(
+			(size.kind, size.bytes, size.files, size.compressed_bytes),
+			(SizeKind::Measured, Some(1234), Some(1), None)
+		);
+		assert!(size.source.contains("canvas runner"), "{}", size.source);
+		// The Windows program is not a Linux target's size.
+		if std::env::var_os(li_build::runtimes::CANVAS_HOST_RUNNER_ENV).is_none() {
+			assert_ne!(lintel_of(&s, linux).option.size.bytes, Some(1234));
+		}
+		let host = d.path().join("liminal-canvas");
+		std::fs::write(&host, vec![0u8; 999]).unwrap();
+		s.set_build_runtime(RuntimeKind::CanvasHostRunner, Some(host.to_str().unwrap()))
+			.unwrap();
+		let linux_size = lintel_of(&s, linux).option.size;
+		if host_canvas_target() == Some("linux-x86_64") {
+			assert_eq!(
+				(linux_size.kind, linux_size.bytes, linux_size.files),
+				(SizeKind::Measured, Some(999), Some(1))
+			);
+		} else {
+			assert_eq!(linux_size.kind, SizeKind::Unknown);
+		}
+		assert_eq!(lintel_of(&s, windows).option.size.bytes, Some(1234));
+	}
+
+	#[test]
+	fn choosing_lintel_keeps_the_window_table_and_the_fallback() {
+		let (_d, s, root) = open_example("lt-fizz");
+		s.add_classic_fallback(WEB, "Fallback", Source::Ui).unwrap();
+		s.set_target_runtime_field(WEB, "window.accent", "theme", "Accent", Source::Ui)
+			.unwrap();
+		let r = s
+			.set_target_runtime(
+				WEB,
+				"lintel",
+				None,
+				Some(&["setup-exe".to_owned()]),
+				"Lintel",
+				Source::Ui,
+			)
+			.unwrap();
+		assert_eq!(r.option.as_deref(), Some("lintel"));
+		assert_eq!(r.target, "windows-x86_64:canvas");
+		let text = read(&root);
+		assert!(text.contains("renderer = \"canvas\""), "{text}");
+		assert!(
+			text.contains("fallback = \"windows-x86:win32-classic\""),
+			"{text}"
+		);
+		assert!(
+			text.contains("[target.window]\naccent = \"theme\""),
+			"{text}"
+		);
+		let fields: Vec<(&str, &str, bool)> = r
+			.fields
+			.iter()
+			.map(|f| (f.key.as_str(), f.value.as_str(), f.written))
+			.collect();
+		assert_eq!(fields, [("window.accent", "theme", true)]);
+		assert_eq!(r.fallback.as_deref(), Some(CLASSIC));
+		assert!(!r.can_add_classic_fallback);
+		assert!(codes(&r).is_empty(), "{:?}", codes(&r));
+		assert!(
+			r.matrix
+				.iter()
+				.any(|row| row.runs.as_deref() == Some(CLASSIC))
+		);
+	}
+
+	#[test]
+	fn a_lintel_target_takes_a_classic_fallback_on_windows_only() {
+		let (_d, s, root) = open_example("planboard");
+		let windows = "windows-x86_64:canvas";
+		let r = s.get_target_runtime(windows).unwrap();
+		assert!(r.can_add_classic_fallback);
+		assert!(r.fallback_candidates.contains(&CLASSIC.to_owned()));
+		let r = s
+			.add_classic_fallback(windows, "Fallback", Source::Ui)
+			.unwrap();
+		assert_eq!(r.fallback.as_deref(), Some(CLASSIC));
+		assert!(read(&root).contains("fallback = \"windows-x86:win32-classic\""));
+		let linux = s.get_target_runtime("linux-x86_64:canvas").unwrap();
+		assert!(!linux.can_add_classic_fallback);
+		assert!(!linux.fallback_candidates.contains(&CLASSIC.to_owned()));
+		let e = s
+			.add_classic_fallback("linux-x86_64:canvas", "Fallback", Source::Ui)
+			.unwrap_err();
+		assert!(refused(e).starts_with("fallback-family: "));
+		let e = s
+			.add_classic_fallback(CLASSIC, "Fallback", Source::Ui)
+			.unwrap_err();
+		assert!(refused(e).contains("`web`, `winui3` or `canvas`"));
+	}
+
+	#[test]
+	fn a_bad_canvas_colour_file_is_one_of_the_targets_checks() {
+		let (_d, s, root) = open_example("planboard");
+		let windows = "windows-x86_64:canvas";
+		assert!(!codes(&s.get_target_runtime(windows).unwrap()).contains(&"canvas-theme-invalid"));
+		let dir = root.join("themes/afterglow/canvas");
+		std::fs::create_dir_all(&dir).unwrap();
+		std::fs::write(
+			dir.join("light.json"),
+			"{ \"roles\": { \"surface.app\": \"blue\" } }",
+		)
+		.unwrap();
+		let r = s.get_target_runtime(windows).unwrap();
+		let found = r
+			.problems
+			.iter()
+			.find(|p| p.code.as_deref() == Some("canvas-theme-invalid"))
+			.expect("the bad colour is listed");
+		assert!(
+			found.message.contains("canvas/light.json"),
+			"{}",
+			found.message
+		);
 	}
 
 	#[test]

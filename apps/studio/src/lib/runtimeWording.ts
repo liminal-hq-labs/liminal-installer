@@ -201,12 +201,17 @@ export interface PreviewSpec {
 	renderer: string;
 	win32Look?: 'classic' | 'modern' | 'auto';
 	/** A frame the preview draws round a page that is only a client area (D229); never passed by a runner. */
-	frame?: 'win11' | 'win10' | 'classic';
+	frame?: 'win11' | 'win10' | 'classic' | 'none';
 	/** A host of this natural size, scaled down to fit, for a page the renderer draws at the window's size. */
 	natural?: { w: number; h: number };
 	placeholder?: 'lintel';
 	/** The renderer's own badge says something the card relies on (WinUI 3 draws its own controls). */
 	badge?: boolean;
+	/**
+	 * The page is the Lintel runner's own frame when the backend can draw one (D275); the rest of the spec is the
+	 * approximate look drawn otherwise, badged as such.
+	 */
+	lintel?: boolean;
 }
 
 /** The size of the window a native-fit page is drawn in for a preview, as the runner's default. */
@@ -229,13 +234,24 @@ const SPEC: Record<PreviewKind, PreviewSpec> = {
 		natural: NATURAL_WINDOW,
 		badge: true,
 	},
-	'lintel-frame': { renderer: 'canvas', placeholder: 'lintel' },
+	'lintel-frame': {
+		renderer: 'web',
+		frame: 'win11',
+		natural: NATURAL_WINDOW,
+		badge: false,
+		lintel: true,
+	},
 	placeholder: { renderer: 'canvas', placeholder: 'lintel' },
 };
 
-/** How an option's card draws the project's first page: the option's own `preview` kind says which look. */
-export const previewForOption = (option: Pick<RuntimeOption, 'preview'>): PreviewSpec =>
-	SPEC[option.preview];
+/**
+ * How an option's card draws the project's first page: the option's own `preview` kind says which look. A window
+ * on Linux (the option reaches Linux) has no Windows frame round it.
+ */
+export function previewForOption(option: Pick<RuntimeOption, 'preview' | 'reach'>): PreviewSpec {
+	const spec = SPEC[option.preview];
+	return option.reach.name === 'linux' && spec.frame ? { ...spec, frame: 'none' } : spec;
+}
 
 /**
  * How a row of the matrix draws the page, from what the matrix says a person sees there; null when no
@@ -267,7 +283,7 @@ export function previewForOutcome(
 		case 'runs-fallback':
 			return fallbackRenderer ? previewForRenderer(fallbackRenderer) : null;
 		case 'canvas-window':
-			return previewForRenderer('canvas');
+			return { renderer: 'web', frame, natural: NATURAL_WINDOW, badge: false, lintel: true };
 		case 'message':
 		case 'not-built':
 			return null;

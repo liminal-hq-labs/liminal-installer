@@ -215,6 +215,14 @@ pub struct BuildRuntimes {
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	#[ts(optional)]
 	pub winui_shell: Option<String>,
+	/// The Windows canvas runner (`liminal-canvas.exe`) a Windows `canvas` target's `setup.exe` carries.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	#[ts(optional)]
+	pub canvas_runner: Option<String>,
+	/// The canvas runner built for this machine, which draws the Lintel previews.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	#[ts(optional)]
+	pub canvas_host_runner: Option<String>,
 }
 
 /// Which of the files in [`BuildRuntimes`].
@@ -230,16 +238,22 @@ pub enum RuntimeKind {
 	Engine,
 	/// The WinUI 3 shell's folder (`LiminalSetup.exe`, `li_setup.dll` and the Windows App SDK).
 	WinuiShell,
+	/// The Windows canvas runner, `liminal-canvas.exe`.
+	CanvasRunner,
+	/// The canvas runner built for this machine, for previews.
+	CanvasHostRunner,
 }
 
 impl RuntimeKind {
-	pub const ALL: [RuntimeKind; 6] = [
+	pub const ALL: [RuntimeKind; 8] = [
 		RuntimeKind::Dos,
 		RuntimeKind::Win32,
 		RuntimeKind::Win16,
 		RuntimeKind::WebRunner,
 		RuntimeKind::Engine,
 		RuntimeKind::WinuiShell,
+		RuntimeKind::CanvasRunner,
+		RuntimeKind::CanvasHostRunner,
 	];
 
 	fn name(self) -> &'static str {
@@ -250,6 +264,8 @@ impl RuntimeKind {
 			RuntimeKind::WebRunner => "web-runner",
 			RuntimeKind::Engine => "engine",
 			RuntimeKind::WinuiShell => "winui-shell",
+			RuntimeKind::CanvasRunner => "canvas-runner",
+			RuntimeKind::CanvasHostRunner => "canvas-host-runner",
 		}
 	}
 
@@ -261,6 +277,8 @@ impl RuntimeKind {
 			RuntimeKind::WebRunner => "Web runner",
 			RuntimeKind::Engine => "liminal-engine",
 			RuntimeKind::WinuiShell => "WinUI 3 shell",
+			RuntimeKind::CanvasRunner => "Lintel runner",
+			RuntimeKind::CanvasHostRunner => "Lintel runner for previews",
 		}
 	}
 
@@ -273,7 +291,8 @@ impl RuntimeKind {
 		}
 	}
 
-	/// Parses the wire name (`dos`, `win32`, `win16`, `web-runner`, `engine`, `winui-shell`).
+	/// Parses the wire name (`dos`, `win32`, `win16`, `web-runner`, `engine`, `winui-shell`, `canvas-runner`,
+	/// `canvas-host-runner`).
 	pub fn parse(name: &str) -> Result<RuntimeKind, StudioError> {
 		RuntimeKind::ALL
 			.into_iter()
@@ -282,7 +301,7 @@ impl RuntimeKind {
 				StudioError::invalid(
 					"runtime",
 					format!(
-						"`{name}` is not one of dos, win32, win16, web-runner, engine or winui-shell"
+						"`{name}` is not one of dos, win32, win16, web-runner, engine, winui-shell, canvas-runner or canvas-host-runner"
 					),
 				)
 			})
@@ -298,6 +317,8 @@ impl BuildRuntimes {
 			RuntimeKind::WebRunner => self.web_runner.as_deref(),
 			RuntimeKind::Engine => self.engine.as_deref(),
 			RuntimeKind::WinuiShell => self.winui_shell.as_deref(),
+			RuntimeKind::CanvasRunner => self.canvas_runner.as_deref(),
+			RuntimeKind::CanvasHostRunner => self.canvas_host_runner.as_deref(),
 		}
 		.filter(|p| !p.is_empty())
 	}
@@ -310,6 +331,8 @@ impl BuildRuntimes {
 			RuntimeKind::WebRunner => &mut self.web_runner,
 			RuntimeKind::Engine => &mut self.engine,
 			RuntimeKind::WinuiShell => &mut self.winui_shell,
+			RuntimeKind::CanvasRunner => &mut self.canvas_runner,
+			RuntimeKind::CanvasHostRunner => &mut self.canvas_host_runner,
 		};
 		*slot = path.filter(|p| !p.is_empty());
 	}
@@ -725,6 +748,28 @@ fn runtime_status(
 		}
 		return status;
 	}
+	if matches!(
+		kind,
+		RuntimeKind::CanvasRunner | RuntimeKind::CanvasHostRunner
+	) {
+		// One program, found as a build finds it: the path named, the environment, a checkout's release build.
+		let hints = runtime_hints(kind, runtimes, root);
+		let found = if kind == RuntimeKind::CanvasRunner {
+			runtimes::find_canvas_runner(&hints)
+		} else {
+			runtimes::find_canvas_host_runner(&hints)
+		};
+		match found {
+			Ok(found) => {
+				status.found = true;
+				status.path = Some(found.path.display().to_string());
+				status.source = Some(source_name(found.source).to_owned());
+				status.build_id = Some(found.build_id);
+			}
+			Err(e) => status.message = Some(e.to_string()),
+		}
+		return status;
+	}
 	let Some(flavour) = kind.flavour() else {
 		// The web runner and the engine are files a person names; with none, a build carries a
 		// placeholder or a plain `.run`.
@@ -923,6 +968,20 @@ impl Studio {
 			));
 			statuses.push(runtime_status(
 				RuntimeKind::WinuiShell,
+				false,
+				&runtimes,
+				&eng.root,
+			));
+		} else if t.renderer == "canvas" && t.id == "windows-x86_64" {
+			// The same one-file setup, with the canvas runner inside it (D266).
+			statuses.push(runtime_status(
+				RuntimeKind::Win32,
+				true,
+				&runtimes,
+				&eng.root,
+			));
+			statuses.push(runtime_status(
+				RuntimeKind::CanvasRunner,
 				false,
 				&runtimes,
 				&eng.root,
@@ -1373,7 +1432,7 @@ fn build_item(
 		web_runner: runtimes.path(RuntimeKind::WebRunner),
 		build_web_runner: false,
 		winui_shell: runtimes.path(RuntimeKind::WinuiShell),
-		canvas_runner: None,
+		canvas_runner: runtimes.path(RuntimeKind::CanvasRunner),
 		win32_runtime: runtimes.path(RuntimeKind::Win32),
 		win16_runtime: runtimes.path(RuntimeKind::Win16),
 		allow_runtime_build: false,

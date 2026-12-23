@@ -65,7 +65,7 @@ Every key is optional, and a table that is missing stays missing when the file i
 
 ## What an option asks of a machine
 
-`runtime_options()` in `li-build` returns, for each option, its size, what it needs, the Windows it reaches and what happens below that. A size is `measured` when a build found the runtime file, `estimate` when it is a spike's number, and `unknown` when nobody has measured it. The Studio and the build swap an estimate for a measured size when they find the runtime file (D239, D241): the Classic Windows runtime and the WinUI 3 shell's folder have been measured that way.
+`runtime_options()` in `li-build` returns, for each option, its size, what it needs, the Windows it reaches and what happens below that. A size is `measured` when a build found the runtime file, `estimate` when it is a spike's number, and `unknown` when nobody has measured it. The Studio and the build swap an estimate for a measured size when they find the runtime file (D239, D241): the Classic Windows runtime, the WinUI 3 shell's folder and the Lintel runner have been measured that way (the Windows program for a Windows target, the runner built for this machine for a Linux one; D275).
 
 | Option | Setup size (estimate) | Needs | Reaches | Below its reach |
 |---|---|---|---|---|
@@ -181,7 +181,7 @@ These are recorded, not hidden. The decisions that raised them are D229 to D246;
 - **Matrix rows.** Windows 11 and the Windows 95 to Me row are verified, the latter by runs on Windows Me and Windows 95 OSR2.5; nothing has run on Windows 98. The other rows are by reading or not verified.
 - **Payload twice.** The composite carries the product's files twice (D240). The first stage unpacks the runtime before the window; WP-RTO-12 measured the web file at about 1.0 s from launch to window on Windows 11 (the earlier 4.3 s did not reproduce), a quarter of a second of it the stage's own unpacking and most of the rest Windows scanning the freshly written runner and the runner's own start. Nothing in the stage is worth changing (`WP-RTO-12/findings-startup.md`).
 - **Classic look and an em dash.** The stock font has no em dash on Windows 11, Me and 95 (on Me and 95 it is the system's own font, which draws the same bar in the Start menu, not ours), so a product name such as "Lieutenant Fizz — Episode One" draws a bar in the banner; ReactOS and the modern look draw it.
-- **Lintel.** A build finds a canvas runner and does not build one. The table's size is an estimate until a runner is found, no matrix row is verified and the Studio draws a placeholder for its preview. On Linux the runner is built from `canvas/` but no package carries it. A `titlebar` or `backdrop` left at its default is told apart from a written one only by reading `installer.toml`.
+- **Lintel.** A build finds a canvas runner and does not build one. The table's size is an estimate until a runner is found and no matrix row is verified. The Studio's card is the runner's own frame when a runner built for this machine is found, else an approximate look badged as one; the frame is drawn on Linux, so a Windows target's picture has the title bar the runner draws there, not Windows' (D275). On Linux the runner is built from `canvas/` but no package carries it. A `titlebar` or `backdrop` left at its default is told apart from a written one only by reading `installer.toml`.
 
 ## Where the rules live
 

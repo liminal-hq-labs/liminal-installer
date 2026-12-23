@@ -377,7 +377,9 @@ function PathRows({
 		| 'win32RuntimePath'
 		| 'win16RuntimePath'
 		| 'webRunnerPath'
-		| 'winuiRuntimePath';
+		| 'winuiRuntimePath'
+		| 'canvasRuntimePath'
+		| 'canvasHostRuntimePath';
 	label: string;
 	description: ReactNode;
 	kind: 'folder' | 'file';
@@ -476,6 +478,22 @@ export function RuntimesPage(p: PageProps) {
 					kind="folder"
 					title={t('prefs.winuiRuntime.title')}
 					description={t('prefs.winuiRuntime.desc')}
+				/>
+				<PathRows
+					p={p}
+					name="canvasRuntimePath"
+					label={t('prefs.canvasRuntime.label')}
+					kind="file"
+					title={t('prefs.canvasRuntime.title')}
+					description={t('prefs.canvasRuntime.desc')}
+				/>
+				<PathRows
+					p={p}
+					name="canvasHostRuntimePath"
+					label={t('prefs.canvasHostRuntime.label')}
+					kind="file"
+					title={t('prefs.canvasHostRuntime.title')}
+					description={t('prefs.canvasHostRuntime.desc')}
 				/>
 			</SettingsGroup>
 			<SettingsGroup title={t('prefs.group.tools')}>

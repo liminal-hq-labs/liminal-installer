@@ -155,6 +155,7 @@ export function OptionCards({
 									summary={summary}
 									theme={theme}
 									targetTheme={target.theme}
+									target={target.full_id}
 									label={t('runtime.card.preview', { name })}
 								/>
 								<dl id={factsId} className={styles.lines}>

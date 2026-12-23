@@ -135,12 +135,26 @@ describe('the Tauri commands', () => {
 			target: 'win16:win16',
 			stepId: 'folder',
 			pageState: { 'licence.accepted': 'yes' },
+			options: null,
 		});
 		await api.realRenderStart('win16:win16', 'folder');
 		expect(invoke).toHaveBeenLastCalledWith('real_render_start', {
 			target: 'win16:win16',
 			stepId: 'folder',
 			pageState: null,
+			options: null,
+		});
+		await api.realRenderStart(
+			'windows-x86_64:web',
+			'welcome',
+			{},
+			{ lintel: true, scheme: 'dark' },
+		);
+		expect(invoke).toHaveBeenLastCalledWith('real_render_start', {
+			target: 'windows-x86_64:web',
+			stepId: 'welcome',
+			pageState: {},
+			options: { lintel: true, scheme: 'dark' },
 		});
 		await api.realRenderStatus('job-1');
 		expect(invoke).toHaveBeenLastCalledWith('real_render_status', { job: 'job-1' });

@@ -129,7 +129,9 @@ export type { RealRenderJob } from '@liminal-hq/installer-protocol/generated/Rea
 export type { RealRenderKey } from '@liminal-hq/installer-protocol/generated/RealRenderKey';
 export type { RealRenderTool } from '@liminal-hq/installer-protocol/generated/RealRenderTool';
 export type { RenderState } from '@liminal-hq/installer-protocol/generated/RenderState';
+export type { RenderOptions } from '@liminal-hq/installer-protocol/generated/RenderOptions';
 export type { Runtime } from '@liminal-hq/installer-protocol/generated/Runtime';
+export type { Scheme } from '@liminal-hq/installer-protocol/generated/Scheme';
 
 // The Layouts inspector's pickers and the check of one property value.
 export type { ArtPreset } from '@liminal-hq/installer-protocol/generated/ArtPreset';

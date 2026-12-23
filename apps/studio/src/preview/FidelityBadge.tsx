@@ -26,6 +26,7 @@ const RUNTIME_NAMES: Record<Runtime, Parameters<typeof t>[0]> = {
 	win32: 'runtime.win32',
 	win16: 'runtime.win16',
 	dos: 'runtime.dos',
+	canvas: 'runtime.canvas',
 };
 
 /** The name of the setup program that draws a retro renderer's pages, or an empty string for any other renderer. */

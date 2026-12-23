@@ -88,6 +88,10 @@ export interface Settings {
 	webRunnerPath: string;
 	/** The folder of the WinUI 3 shell a `winui3` target's `setup.exe` carries; empty looks for this repository's `winui/out/shell`. */
 	winuiRuntimePath: string;
+	/** The Windows canvas runner a Windows `canvas` target's `setup.exe` carries; empty looks for this repository's cross-build. */
+	canvasRuntimePath: string;
+	/** The canvas runner built for this computer, which draws the Lintel previews; empty looks for this repository's release build. */
+	canvasHostRuntimePath: string;
 }
 
 export type SettingKey = keyof Settings;
@@ -126,6 +130,8 @@ export const defaultSettings: Settings = {
 	win16RuntimePath: '',
 	webRunnerPath: '',
 	winuiRuntimePath: '',
+	canvasRuntimePath: '',
+	canvasHostRuntimePath: '',
 };
 
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
@@ -177,6 +183,8 @@ const CHECKS: { [K in Exclude<SettingKey, 'version'>]: [(v: unknown) => boolean,
 	win16RuntimePath: [text, 'not a valid path'],
 	webRunnerPath: [text, 'not a valid path'],
 	winuiRuntimePath: [text, 'not a valid path'],
+	canvasRuntimePath: [text, 'not a valid path'],
+	canvasHostRuntimePath: [text, 'not a valid path'],
 };
 
 /** The reason a patch cannot be applied, or null when it can. An unknown key or a bad value refuses the whole patch. */

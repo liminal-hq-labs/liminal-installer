@@ -100,6 +100,12 @@ pub struct Settings {
 	/// The folder of the WinUI 3 shell a `winui3` target's `setup.exe` carries; empty looks for this repository's
 	/// `winui/out/shell`.
 	pub winui_runtime_path: String,
+	/// The Windows canvas runner (`liminal-canvas.exe`) a Windows `canvas` target's `setup.exe` carries; empty
+	/// looks in the environment, then for this repository's cross-build.
+	pub canvas_runtime_path: String,
+	/// The canvas runner built for this machine, which draws the Lintel previews; empty looks in the
+	/// environment, then for this repository's release build.
+	pub canvas_host_runtime_path: String,
 
 	/// Keys this build does not know, kept so a newer or older Studio finds its own settings intact.
 	#[serde(flatten)]
@@ -142,6 +148,8 @@ impl Default for Settings {
 			win16_runtime_path: String::new(),
 			web_runner_path: String::new(),
 			winui_runtime_path: String::new(),
+			canvas_runtime_path: String::new(),
+			canvas_host_runtime_path: String::new(),
 			extra: Map::new(),
 		}
 	}
@@ -200,6 +208,11 @@ impl Settings {
 		clean_path("the Windows 3.1 runtime path", &self.win16_runtime_path)?;
 		clean_path("the web runner path", &self.web_runner_path)?;
 		clean_path("the WinUI 3 shell path", &self.winui_runtime_path)?;
+		clean_path("the Lintel runner path", &self.canvas_runtime_path)?;
+		clean_path(
+			"the Lintel runner for previews path",
+			&self.canvas_host_runtime_path,
+		)?;
 		clean_path("the preview target", &self.preview_target)?;
 		if self.recent_projects.iter().any(|p| p.is_empty()) {
 			return Err("a recent project has no path".into());
@@ -406,6 +419,16 @@ pub fn check_machine(next: &Settings, patch: &Value) -> Result<(), String> {
 			&next.win16_runtime_path,
 		),
 		("webRunnerPath", "the web runner", &next.web_runner_path),
+		(
+			"canvasRuntimePath",
+			"the Lintel runner",
+			&next.canvas_runtime_path,
+		),
+		(
+			"canvasHostRuntimePath",
+			"the Lintel runner for previews",
+			&next.canvas_host_runtime_path,
+		),
 	] {
 		if names(key) && !path.is_empty() && !Path::new(path).is_file() {
 			return Err(format!("{label}: `{path}` is not a file"));
@@ -431,6 +454,8 @@ pub fn build_runtimes(settings: &Settings) -> BuildRuntimes {
 		web_runner: some(&settings.web_runner_path),
 		engine: some(&settings.runner_path),
 		winui_shell: some(&settings.winui_runtime_path),
+		canvas_runner: some(&settings.canvas_runtime_path),
+		canvas_host_runner: some(&settings.canvas_host_runtime_path),
 	}
 }
 
@@ -455,6 +480,8 @@ pub fn keep_build_runtimes(app: &AppHandle, runtimes: &BuildRuntimes) {
 		web_runner_path: runtimes.web_runner.clone().unwrap_or_default(),
 		runner_path: runtimes.engine.clone().unwrap_or_default(),
 		winui_runtime_path: runtimes.winui_shell.clone().unwrap_or_default(),
+		canvas_runtime_path: runtimes.canvas_runner.clone().unwrap_or_default(),
+		canvas_host_runtime_path: runtimes.canvas_host_runner.clone().unwrap_or_default(),
 		..current
 	};
 	if save(&path, &next).is_ok() {
@@ -803,6 +830,21 @@ mod tests {
 		fs::write(shell.join("li_setup.dll"), b"MZ").unwrap();
 		assert!(check_machine(&bare, &named).is_ok());
 		assert_eq!(build_runtimes(&bare).winui_shell.as_deref(), shell.to_str());
+		// The two Lintel runners are files: the Windows program and this machine's.
+		let lintel = json!({
+			"canvasRuntimePath": exe.to_string_lossy(),
+			"canvasHostRuntimePath": exe.to_string_lossy(),
+		});
+		let both = defaults.merged(&lintel).unwrap();
+		assert!(check_machine(&both, &lintel).is_ok());
+		assert_eq!(build_runtimes(&both).canvas_runner.as_deref(), exe.to_str());
+		assert_eq!(
+			build_runtimes(&both).canvas_host_runner.as_deref(),
+			exe.to_str()
+		);
+		let gone = json!({ "canvasHostRuntimePath": dir.join("none").to_string_lossy() });
+		let refused = check_machine(&defaults.merged(&gone).unwrap(), &gone).unwrap_err();
+		assert!(refused.contains("Lintel runner for previews"), "{refused}");
 		assert!(
 			defaults
 				.merged(&json!({ "win32RuntimePath": "a\nb" }))
