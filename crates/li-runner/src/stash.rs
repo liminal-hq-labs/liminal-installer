@@ -16,6 +16,44 @@ pub const PAYLOAD: &str = "payload.lip";
 pub const FEED_KEY: &str = "feed.pub";
 pub const FEED_SEEN: &str = "feed-seen.json";
 
+/// The folder a `.run` extracts its programs into.
+const BOOTSTRAP_DIR: &str = "engine";
+
+/// What a `.run` with a window holds in [`BOOTSTRAP_DIR`] (`li-build`'s `canvas_linux`): the script that picks
+/// the window or the terminal, both programs and what the window reads. All of them are kept, so
+/// the installed copy starts the same way the `.run` did.
+const WINDOW_SET: [&str; 7] = [
+	"liminal-setup",
+	"liminal-canvas",
+	BINARY,
+	"NOTICE.txt",
+	"theme-light.json",
+	"theme-dark.json",
+	"setup.ico",
+];
+
+/// Whether `folder` is the programs of a `.run` with a window.
+fn holds_window_set(folder: &Path) -> bool {
+	folder.file_name().is_some_and(|n| n == BOOTSTRAP_DIR)
+		&& WINDOW_SET[..3].iter().all(|n| folder.join(n).is_file())
+}
+
+/// Copies the rest of a window set from `from` into `to`, keeping each file's mode. `skip` is the
+/// running program, which is copied already.
+fn copy_window_set(from: &Path, to: &Path, skip: &std::ffi::OsStr) -> RunnerResult<()> {
+	for name in WINDOW_SET {
+		let source = from.join(name);
+		if skip == name || !source.is_file() {
+			continue;
+		}
+		let dest = to.join(name);
+		make_writable(&dest).map_err(|e| io(&dest, e))?;
+		std::fs::copy(&source, &dest).map_err(|e| io(&dest, e))?;
+		make_writable(&dest).map_err(|e| io(&dest, e))?;
+	}
+	Ok(())
+}
+
 fn io(path: &Path, e: std::io::Error) -> RunnerError {
 	RunnerError::new(format!("{}: {e}", path.display()))
 }
@@ -132,6 +170,9 @@ pub fn save(install_dir: &Path, lip: &[u8], key: Option<&VerifyingKey>) -> Runne
 				.map_err(|e| io(&dest, e))?;
 		}
 	}
+	if let Some(folder) = exe.parent().filter(|f| holds_window_set(f)) {
+		copy_window_set(folder, &d, &exe_name(&exe))?;
+	}
 	write(install_dir, PAYLOAD, lip)?;
 	if let Some(k) = key {
 		write(
@@ -153,8 +194,14 @@ pub fn clean_bootstrap(from: &Path, install_dir: &Path) {
 	if !from.join("engine").join(&name).is_file() {
 		return;
 	}
-	let _ = std::fs::remove_file(from.join("engine").join(name));
-	let _ = std::fs::remove_dir(from.join("engine"));
+	let programs = from.join(BOOTSTRAP_DIR);
+	if holds_window_set(&programs) {
+		for file in WINDOW_SET {
+			let _ = std::fs::remove_file(programs.join(file));
+		}
+	}
+	let _ = std::fs::remove_file(programs.join(name));
+	let _ = std::fs::remove_dir(programs);
 	let _ = std::fs::remove_file(from.join(PAYLOAD));
 	if from != install_dir {
 		let _ = std::fs::remove_dir(from);
@@ -225,6 +272,25 @@ mod tests {
 		assert_eq!(std::fs::read(&dest).unwrap(), b"runner, second build");
 		assert!(!std::fs::metadata(&dest).unwrap().permissions().readonly());
 		copy_program(&exe, &dest).unwrap();
+	}
+
+	#[test]
+	fn a_window_set_is_kept_whole_and_cleared_from_where_it_was_extracted() {
+		let scratch = tempfile::tempdir().unwrap();
+		let from = scratch.path().join("prefix");
+		let programs = from.join(BOOTSTRAP_DIR);
+		std::fs::create_dir_all(&programs).unwrap();
+		for name in ["liminal-setup", "liminal-canvas", BINARY, "NOTICE.txt"] {
+			std::fs::write(programs.join(name), name).unwrap();
+		}
+		assert!(holds_window_set(&programs));
+		let kept = scratch.path().join("kept");
+		std::fs::create_dir_all(&kept).unwrap();
+		copy_window_set(&programs, &kept, std::ffi::OsStr::new("liminal-canvas")).unwrap();
+		assert!(kept.join("liminal-setup").is_file() && kept.join(BINARY).is_file());
+		assert!(kept.join("NOTICE.txt").is_file() && !kept.join("liminal-canvas").is_file());
+		std::fs::remove_file(programs.join("liminal-setup")).unwrap();
+		assert!(!holds_window_set(&programs), "a plain engine folder");
 	}
 
 	#[test]

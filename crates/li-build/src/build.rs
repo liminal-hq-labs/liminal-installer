@@ -58,6 +58,10 @@ pub struct BuildRequest<'a> {
 	/// The canvas runner to carry in a Windows `canvas` target's `setup-exe`; without it one is looked for as
 	/// `crate::runtimes::find_canvas_runner` says, and `setup-exe` is skipped when there is none.
 	pub canvas_runner: Option<PathBuf>,
+	/// The canvas runner built for Linux to carry as the window of a `linux-x86_64:canvas` target's `.run`; without it
+	/// one is looked for as `crate::runtimes::find_canvas_host_runner` says. It needs `engine`, which is the window's
+	/// fallback; see `crate::canvas_linux`.
+	pub canvas_host_runner: Option<PathBuf>,
 	/// The `SETUP.EXE` to carry in a `win32-classic` target's outputs (see `crate::dos`).
 	pub win32_runtime: Option<PathBuf>,
 	/// The `SETUP.EXE` to carry in a `win16` target's outputs (see `crate::dos`).
@@ -355,11 +359,19 @@ fn build_one(
 	{
 		return themed_run(info, req, engine, dir);
 	}
+	if matches!(name, "run" | "self-extracting")
+		&& let Some(named) = &req.canvas_host_runner
+		&& crate::canvas_linux::is_linux_canvas(req.target)
+	{
+		let mut built = vec![build_native(name, info, req, dir)?];
+		built.push(crate::canvas_linux::needs_engine(named));
+		return Ok(built);
+	}
 	build_native(name, info, req, dir).map(|b| vec![b])
 }
 
-/// The themed `.run`: the runner and the `.lip`, nothing else. The runner makes the install, so
-/// the receipt records what it did.
+/// The themed `.run`: the runner and the `.lip`, and for a Linux `canvas` target the window too
+/// (`crate::canvas_linux`). The runner makes the install, so the receipt records what it did.
 fn themed_run(
 	info: &PackageInfo,
 	req: &BuildRequest,
@@ -370,7 +382,7 @@ fn themed_run(
 	let bytes = std::fs::read(&lip).map_err(|e| PackageError::io(&lip, e))?;
 	let mut themed = info.clone();
 	themed.engine = Some("engine/liminal-engine".into());
-	let entries = [
+	let mut entries = vec![
 		Entry {
 			dest: "engine/liminal-engine".into(),
 			content: Content::File(engine.to_owned()),
@@ -378,6 +390,15 @@ fn themed_run(
 		},
 		Entry::bytes("payload.lip", &bytes, false),
 	];
+	let mut note = "themed; runs the install flow".to_owned();
+	let mut warnings = Vec::new();
+	if crate::canvas_linux::is_linux_canvas(req.target)
+		&& let Some(window) = crate::canvas_linux::window(req, &mut warnings)?
+	{
+		themed.engine = Some(window.engine.to_owned());
+		entries.extend(window.entries);
+		note = window.note;
+	}
 	let out = dir.join(format!(
 		"{}-{}-{}.run",
 		info.slug(),
@@ -385,10 +406,12 @@ fn themed_run(
 		req.target.id
 	));
 	run::build_engine(&themed, &entries, &out)?;
-	Ok(vec![
-		done("run", out, Some("themed; runs the install flow")),
+	let mut built = vec![
+		done("run", out, Some(&note)),
 		done("lip", lip, Some("publish it with `liminst feed add`")),
-	])
+	];
+	built.extend(warnings);
+	Ok(built)
 }
 
 fn build_native(

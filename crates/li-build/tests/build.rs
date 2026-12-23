@@ -31,6 +31,7 @@ fn request<'a>(project: &'a Project, target_id: &str, out: &Path) -> BuildReques
 		build_web_runner: false,
 		winui_shell: None,
 		canvas_runner: None,
+		canvas_host_runner: None,
 		win32_runtime: None,
 		win16_runtime: None,
 		allow_runtime_build: false,

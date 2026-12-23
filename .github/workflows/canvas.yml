@@ -142,6 +142,13 @@ jobs:
           NEXTEST_PROFILE: ci
         run: bash canvas/tools/check.sh runner
 
+      # The Linux `.run` with the window inside, installed, updated, repaired and uninstalled with no display, so every step falls
+      # back to the terminal engine. The runner is the debug build the tests made, without its symbols.
+      - name: Install the Linux .run with a window
+        run: |
+          strip -o "$RUNNER_TEMP/liminal-canvas" canvas/target/debug/liminal-canvas
+          E2E_BUILD=host E2E_IMAGE=ubuntu:24.04 E2E_CANVAS="$RUNNER_TEMP/liminal-canvas" bash scripts/e2e-linux.sh
+
       - name: Upload the Windows program
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:

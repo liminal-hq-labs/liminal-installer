@@ -14,6 +14,8 @@ set -euo pipefail
 # the test container has. Environment:
 #   E2E_IMAGE        the container the installer runs in (default debian:stable-slim)
 #   E2E_BUILD_IMAGE  where the runner is built (default rust:1-slim)
+#   E2E_CANVAS       a Linux `liminal-canvas`, carried as the `.run`'s window; the container has no
+#                    display, so what is checked is the terminal fallback and the kept copy
 #   E2E_BUILD=host   build the runner on this machine instead (fast, but only runs where the
 #                    container's glibc is at least as new as this machine's)
 # Exits 0 when every step passed.
@@ -21,6 +23,8 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel 2>/dev/null || dirname "$(dirname "${BASH_SOURCE[0]}")")"
 root="$PWD"
 image="${E2E_IMAGE:-debian:stable-slim}"
+# The window only when asked for: never one a checkout happens to hold. Empty means none.
+export LIMINST_CANVAS_HOST_RUNNER="${E2E_CANVAS:-}"
 build_image="${E2E_BUILD_IMAGE:-rust:1-slim}"
 
 cargo build --locked -p li-cli
@@ -58,6 +62,8 @@ write_payload() {
 }
 
 run init --id hq.test.demo --name "Demo App" --publisher "Test Co" >/dev/null
+# The window is carried for a `canvas` target; the scaffold's is `tui`.
+[ -z "${E2E_CANVAS:-}" ] || sed -i 's/^renderer = "tui"$/renderer = "canvas"/' "$project/installer/installer.toml"
 run keygen --out keys/feed >/dev/null
 printf '\n[signing]\nfeed_key = "keys/feed.pub"\n' >>"$project/installer/installer.toml"
 cat >"$project/installer/components.toml" <<'TOML'
@@ -85,5 +91,5 @@ done
 
 cp "$root/scripts/e2e-linux-container.sh" "$work/inside.sh"
 echo "Running in $image"
-docker run --rm -v "$work:/work:ro" "$image" sh /work/inside.sh
+docker run --rm -e "E2E_WINDOW=${E2E_CANVAS:+1}" -v "$work:/work:ro" "$image" sh /work/inside.sh
 echo "e2e-linux: passed"

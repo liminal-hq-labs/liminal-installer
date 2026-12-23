@@ -254,6 +254,9 @@ pub struct BuildArgs {
 	/// The canvas runner (`liminal-canvas.exe`) to carry in a `windows-x86_64:canvas` target's `setup-exe`; without it `LIMINST_CANVAS_RUNNER` or a checkout's build in `canvas/target` is used, else `setup-exe` is skipped
 	#[arg(long, value_name = "PATH")]
 	pub canvas_runner: Option<PathBuf>,
+	/// The canvas runner for Linux (`liminal-canvas`) to carry as the window of a `linux-x86_64:canvas` target's `.run`, beside `--engine`; without it `LIMINST_CANVAS_HOST_RUNNER` or a checkout's build in `canvas/target/release` is used, else the `.run` draws in the terminal
+	#[arg(long, value_name = "PATH")]
+	pub canvas_host_runner: Option<PathBuf>,
 	/// The `SETUP.EXE` Win32 runtime to carry in a `win32-classic` target's outputs; without it one is found or built from `win32/`
 	#[arg(long, value_name = "PATH")]
 	pub win32_runtime: Option<PathBuf>,
@@ -515,6 +518,7 @@ pub fn execute(cli: &Cli) -> CliResult<u8> {
 				build_web_runner: a.build_web_runner,
 				winui_shell: a.winui_shell.clone(),
 				canvas_runner: a.canvas_runner.clone(),
+				canvas_host_runner: a.canvas_host_runner.clone(),
 				win32_runtime: a.win32_runtime.clone(),
 				win16_runtime: a.win16_runtime.clone(),
 				allow_runtime_build: true,

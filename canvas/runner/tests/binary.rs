@@ -235,6 +235,20 @@ fn no_display_is_exit_4_and_changes_nothing() {
 }
 
 #[test]
+fn a_probe_says_whether_a_window_can_open_and_starts_nothing() {
+	let work = scratch();
+	let output = scratch_command(Path::new(CANVAS), work.path())
+		.env_remove("DISPLAY")
+		.env_remove("WAYLAND_DISPLAY")
+		.env_remove("WAYLAND_SOCKET")
+		.arg("--probe")
+		.output()
+		.unwrap();
+	assert_eq!(output.status.code(), Some(4));
+	assert!(String::from_utf8_lossy(&output.stderr).contains("cannot show a window"));
+}
+
+#[test]
 fn the_raw_one_file_setup_keeps_what_it_carries() {
 	let tools = root_tools();
 	let work = scratch();
