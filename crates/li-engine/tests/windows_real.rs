@@ -8,9 +8,9 @@
 
 #![cfg(windows)]
 
-use li_engine::RealMachine;
 use li_engine::machine::{Machine, registry_entry_key};
 use li_engine::real_windows::{self, KeyPath};
+use li_engine::{DirPayload, InstallRequest, Project, RealMachine, RunOptions};
 use li_model::{Operation, Scope};
 
 fn unique(tag: &str) -> String {
@@ -160,4 +160,89 @@ fn a_shortcut_carries_its_app_user_model_id() {
 	let plain = dir.path().join("Plain.lnk");
 	m.write_shortcut(&plain, &target, None, None).unwrap();
 	assert_eq!(real_windows::read_link(&plain).unwrap().app_id, None);
+}
+
+/// A one-file Windows product with a test-only id, so its Installed apps entry is its own.
+fn tiny_product(root: &std::path::Path, id: &str) -> Project {
+	let installer = root.join("installer");
+	std::fs::create_dir_all(installer.join("dist")).unwrap();
+	std::fs::write(installer.join("dist/APP.EXE"), b"MZ").unwrap();
+	std::fs::write(
+		installer.join("installer.toml"),
+		format!(
+			"[product]\nid = \"{id}\"\nname = \"Liminal test {id}\"\npublisher = \"Liminal HQ\"\nversion = \"1.0.0\"\n\n[defaults]\nscope = \"user\"\n\n[[target]]\nid = \"windows-x86_64\"\nrenderer = \"canvas\"\noutputs = [\"lip\"]\n"
+		),
+	)
+	.unwrap();
+	std::fs::write(
+		installer.join("components.toml"),
+		"[[component]]\nid = \"app\"\nname = \"App\"\nrequired = true\nfiles = [{ from = \"dist/APP.EXE\", to = \"{install}/\" }]\n",
+	)
+	.unwrap();
+	Project::load(root).unwrap()
+}
+
+#[test]
+fn a_per_user_install_is_listed_in_installed_apps_until_it_is_uninstalled() {
+	let tmp = tempfile::tempdir().unwrap();
+	let id = format!("hq.liminal.test-arp-{}", std::process::id());
+	let project = tiny_product(tmp.path(), &id);
+	let payload = DirPayload::new(&project.dir).unwrap();
+	let dir = tmp.path().join("Apps").join("Test");
+	let req = InstallRequest {
+		target: "windows-x86_64".into(),
+		install_dir: dir.clone(),
+		scope: Scope::User,
+		components: None,
+		version: None,
+		feed: None,
+		channel: None,
+		uninstaller: Some("{install}/.liminal/runner/liminal-canvas.exe".into()),
+	};
+	let mut m = RealMachine::from_environment_scoped(Scope::User);
+	li_engine::install(&mut m, &project, &payload, &req, &mut RunOptions::default()).unwrap();
+	let key = KeyPath::parse(&format!(
+		r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{id}"
+	))
+	.unwrap();
+	let read = |name: &str| real_windows::read_value(&key, name);
+	assert_eq!(read("DisplayName"), Some(format!("Liminal test {id}")));
+	assert_eq!(read("DisplayVersion").as_deref(), Some("1.0.0"));
+	let runner = dir.join(r".liminal\runner\liminal-canvas.exe");
+	assert_eq!(
+		read("UninstallString"),
+		Some(format!("\"{}\" uninstall", runner.display()))
+	);
+	assert_eq!(
+		read("QuietUninstallString"),
+		Some(format!("\"{}\" --headless uninstall", runner.display()))
+	);
+	assert_eq!(read("InstallLocation"), Some(dir.display().to_string()));
+	assert_eq!(read("NoModify").as_deref(), Some("dword:00000001"));
+	assert_eq!(read("EstimatedSize").as_deref(), Some("dword:00000001"));
+	// The 64-bit view of the machine's list is not touched by a per-user install.
+	let machine = KeyPath::parse(&format!(
+		r"HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\{id}"
+	))
+	.unwrap();
+	assert!(!real_windows::key_exists(&machine));
+
+	// A reinstall rewrites the one entry.
+	let mut again = req.clone();
+	again.version = Some("1.0.1".into());
+	li_engine::install(
+		&mut m,
+		&project,
+		&payload,
+		&again,
+		&mut RunOptions::default(),
+	)
+	.unwrap();
+	assert_eq!(read("DisplayVersion").as_deref(), Some("1.0.1"));
+
+	li_engine::uninstall(&mut m, None, &dir, &mut RunOptions::default()).unwrap();
+	assert!(
+		!real_windows::key_exists(&key),
+		"the key goes with its last value"
+	);
 }

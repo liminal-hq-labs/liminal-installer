@@ -30,6 +30,7 @@
 //! The receipt lists what each operation did in placeholder form. `uninstall` reads it and
 //! undoes the operations in reverse; `update`, `modify` and `repair` start from it.
 
+pub mod apps;
 pub mod bundle;
 pub mod check;
 pub mod cond;
@@ -63,7 +64,9 @@ pub use lifecycle::{
 };
 pub use machine::{Dirs, Machine, NodeKind, Resolver};
 pub use payload::{DirPayload, LipPayload, MemPayload, Payload, expand_sources, pack_payload};
-pub use plan::{build_plan, build_plan_scoped, op_key, receipt_path, select_components};
+pub use plan::{
+	build_plan, build_plan_scoped, finish_registration, op_key, receipt_path, select_components,
+};
 pub use progress::{Phase, Progress, RunOptions};
 pub use project::{Project, ThemeData};
 pub use real::RealMachine;

@@ -92,6 +92,7 @@ fn request(scope: Scope) -> InstallRequest {
 		version: None,
 		feed: None,
 		channel: None,
+		uninstaller: None,
 	}
 }
 

@@ -33,6 +33,7 @@ pub fn request(install_dir: &Path) -> InstallRequest {
 		version: None,
 		feed: Some("https://example.org/feed.json".into()),
 		channel: Some("stable".into()),
+		uninstaller: None,
 	}
 }
 

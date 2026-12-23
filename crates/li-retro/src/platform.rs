@@ -158,6 +158,16 @@ pub enum GroupAdd {
 	Added { made_group: bool },
 }
 
+/// Whether an Add/Remove Programs `UninstallString` starts a retro runtime's own uninstaller
+/// (`UNINST.EXE`), so that its uninstall may remove the entry. A modern install of the same product
+/// writes the same key, naming the runner it keeps instead.
+pub fn is_retro_uninstall(command: &str) -> bool {
+	command
+		.as_bytes()
+		.windows(10)
+		.any(|w| w.eq_ignore_ascii_case(b"UNINST.EXE"))
+}
+
 /// The parts of an install that depend on the machine's shell. It is separate from [`Gui`]: a page
 /// presenter is the same on Windows 3.1 and Windows 95, a shell is not. The defaults are the
 /// Windows 95 behaviour except where a method says otherwise.
@@ -313,11 +323,13 @@ pub trait Shell {
 		false
 	}
 	/// Adds the product to Add/Remove Programs: the key's name, its values and the command that
-	/// removes it.
+	/// removes it. The entry replaces whatever the key held, so nothing of another setup's entry
+	/// for the product (a `QuietUninstallString` naming another program) is left in it.
 	fn register_uninstall(&mut self, _key: &str, _values: &[(&str, &str)]) -> Result<(), Error> {
 		Ok(())
 	}
-	/// Removes the entry [`Shell::register_uninstall`] made.
+	/// Removes the entry [`Shell::register_uninstall`] made, while it is still this runtime's
+	/// ([`is_retro_uninstall`]): another setup of the product may have taken the key over since.
 	fn unregister_uninstall(&mut self, _key: &str) {}
 	/// Whether the install writes `UNINST.DAT` itself, a chunk at a time from the pack, and
 	/// [`Shell::install_uninstaller`] gets no project and copies the program only. For a runtime

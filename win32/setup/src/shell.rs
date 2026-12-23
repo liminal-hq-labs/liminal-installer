@@ -178,12 +178,15 @@ unsafe fn set_number(key: usize, name: &str, value: u32) {
 
 /// Adds the product to Add/Remove Programs under `HKEY_LOCAL_MACHINE`, or under the current user when
 /// the machine key is closed to this account. `extra` is what Windows 2000 and later show beside the name.
+/// The key is deleted first, so nothing another setup of the product wrote there (a modern install's
+/// `QuietUninstallString`) is left beside this entry.
 pub fn register_uninstall(key: &str, values: &[(&str, &str)], extra: Option<&ArpExtra<'_>>) -> Result<(), i32> {
 	let sub = ansi(&alloc::format!("{UNINSTALL}{key}"));
 	let mut last = 0;
 	for root in [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER] {
 		// SAFETY: registry calls on NUL-ended names and values.
 		unsafe {
+			RegDeleteKeyA(root, sub.as_ptr());
 			let mut k = 0usize;
 			let mut disp = 0u32;
 			let r = RegCreateKeyExA(root, sub.as_ptr(), 0, null(), 0, KEY_ALL_ACCESS, null(), &mut k, &mut disp);
@@ -211,10 +214,15 @@ pub fn register_uninstall(key: &str, values: &[(&str, &str)], extra: Option<&Arp
 	Err(last)
 }
 
-/// Removes the entry from both places it may have been written.
+/// Removes the entry from both places it may have been written, leaving one that another setup of the
+/// product has written since (its `UninstallString` names another program than `UNINST.EXE`).
 pub fn unregister_uninstall(key: &str) {
-	let sub = ansi(&alloc::format!("{UNINSTALL}{key}"));
+	let path = alloc::format!("{UNINSTALL}{key}");
+	let sub = ansi(&path);
 	for root in [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER] {
+		if registry_string(root, &path, "UninstallString").is_some_and(|c| !li_retro::platform::is_retro_uninstall(&c)) {
+			continue;
+		}
 		// SAFETY: a registry call on a NUL-ended name.
 		unsafe { RegDeleteKeyA(root, sub.as_ptr()) };
 	}

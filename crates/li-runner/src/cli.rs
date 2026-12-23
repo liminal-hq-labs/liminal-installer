@@ -486,6 +486,7 @@ fn install(cli: &Cli, a: &InstallArgs, ui: &mut dyn UiProvider) -> RunnerResult<
 			version: version.clone(),
 			feed: feed.clone(),
 			channel: channel.clone(),
+			uninstaller: Some(stash::kept_program()),
 		};
 		done = Some((
 			li_engine::install(&mut m, &project, &payload, &req, opts)?,

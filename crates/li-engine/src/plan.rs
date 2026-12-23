@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use li_model::{Operation, Plan, Receipt, Scope};
+use li_model::{AppsEntry, Operation, Plan, Receipt, ReplacedEntry, Scope};
 
 use crate::error::{EngineError, Result};
 use crate::payload::{Payload, expand_sources};
@@ -183,6 +183,15 @@ pub fn build_plan_scoped(
 		let so_far = Plan { ops: ops.clone() };
 		ops.extend(scripts.on_commit(&so_far)?);
 	}
+	// A Tauri product writes the entry its own installer would (`registry.set`) instead.
+	if tauri::plan::is_windows(target) && tauri.is_none() {
+		let entry = apps_entry(project, payload, target, scope, &ops);
+		ops.push(Operation::OsRegister {
+			product: project.installer.product.id.clone(),
+			version: project.literal_version().unwrap_or_default().to_owned(),
+			entry: Some(entry),
+		});
+	}
 	// Last before the receipt, so an uninstall (which undoes the plan backwards) reaches it first.
 	for pre in &project.installer.uninstall.pre {
 		ops.push(Operation::UninstallPre {
@@ -198,8 +207,69 @@ pub fn build_plan_scoped(
 	Ok(Plan { ops })
 }
 
+/// The Installed apps entry of a Windows install, from what the plan does so far. The version and
+/// the uninstaller are the run's to fill in ([`finish_registration`]).
+fn apps_entry(
+	project: &Project,
+	payload: &dyn Payload,
+	target: &str,
+	scope: Scope,
+	ops: &[Operation],
+) -> AppsEntry {
+	let bytes: u64 = ops
+		.iter()
+		.filter_map(|o| match o {
+			Operation::Copy { from, .. } => payload.size(from),
+			_ => None,
+		})
+		.sum();
+	let icon = ops.iter().find_map(|o| match o {
+		Operation::Shortcut { target, .. } if target.to_ascii_lowercase().ends_with(".exe") => {
+			Some(target.clone())
+		}
+		_ => None,
+	});
+	let product = &project.installer.product;
+	AppsEntry {
+		hive: crate::apps::hive_for(target, scope == Scope::Machine).to_owned(),
+		name: product.name.clone(),
+		publisher: product.publisher.clone(),
+		icon,
+		uninstaller: None,
+		size_kb: u32::try_from(bytes.div_ceil(1024)).unwrap_or(u32::MAX),
+		homepage: product.homepage.clone(),
+		support: product.support.clone(),
+		replaced: None,
+	}
+}
+
+/// Fills in the `os.register` operation what only the run knows: the version being installed,
+/// the program kept to uninstall it (a placeholder path, such as
+/// `{install}/.liminal/runner/liminal-canvas.exe`) and the entry an earlier install of this
+/// product took the place of.
+pub fn finish_registration(
+	ops: &mut [Operation],
+	installed: &str,
+	uninstaller: Option<&str>,
+	replaced: Option<&ReplacedEntry>,
+) {
+	for op in ops {
+		if let Operation::OsRegister {
+			version,
+			entry: Some(entry),
+			..
+		} = op
+		{
+			installed.clone_into(version);
+			entry.uninstaller = uninstaller.map(str::to_owned);
+			entry.replaced = replaced.cloned();
+		}
+	}
+}
+
 /// Whether two operations ask for the same thing: the outcome an operation records after it ran
-/// (what a WebView2 step found, the uninstall entry a wrapped installer left) is not part of it.
+/// (what a WebView2 step found, the uninstall entry a wrapped installer left, the entry an
+/// Installed apps entry took the place of) is not part of it.
 pub fn same_plan(a: &Operation, b: &Operation) -> bool {
 	fn plain(op: &Operation) -> Operation {
 		let mut op = op.clone();
@@ -209,6 +279,9 @@ pub fn same_plan(a: &Operation, b: &Operation) -> bool {
 				*ran = false;
 			}
 			Operation::TauriWrap { external, .. } => *external = None,
+			Operation::OsRegister {
+				entry: Some(entry), ..
+			} => entry.replaced = None,
 			_ => {}
 		}
 		op

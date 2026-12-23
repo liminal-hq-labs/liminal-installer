@@ -19,7 +19,7 @@ pub mod theme;
 pub use feed::{Artefact, Feed, FeedProduct, Release};
 pub use flow::{Branch, Flow, FlowError, Step, StepType};
 pub use node_schema::{NodeKindSpec, NodeSchema, PropSpec, PropType, node_schema};
-pub use plan::{Operation, Plan};
+pub use plan::{AppsEntry, Operation, Plan, ReplacedEntry};
 pub use project::{
 	CAPABILITIES, Component, ComponentsFile, InstallerFile, PreCommand, Product, Scope, Target,
 	UninstallSection,

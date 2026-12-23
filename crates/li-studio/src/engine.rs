@@ -380,6 +380,7 @@ impl StudioBackend for EngineBackend {
 					version: None,
 					feed: None,
 					channel: None,
+					uninstaller: None,
 				};
 				li_engine::preview(&eng, &payload, &req, sim).unwrap_or_else(|e| {
 					problems.push(Problem::error(format!("target:{target}"), e.to_string()));

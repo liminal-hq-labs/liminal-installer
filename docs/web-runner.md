@@ -35,7 +35,7 @@ The runner takes the commands of `liminal-engine`:
 | `repair` | none | The renderer draws its own progress and end screens |
 | `uninstall` | the uninstall flow | |
 
-A project with no flow for a mode gets the renderer's own screens, drawn inside the theme's stage. After an install the runner keeps itself, the `.lip` and the pinned key in `{install}/.liminal/runner/`, under its own file name, so later modes need nothing that was not installed.
+A project with no flow for a mode gets the renderer's own screens, drawn inside the theme's stage. After an install the runner keeps itself, the `.lip` and the pinned key in `{install}/.liminal/runner/`, under its own file name, so later modes need nothing that was not installed. On Windows the install's Installed apps entry names that copy: `UninstallString` is `"<copy>" uninstall` and `QuietUninstallString` is `"<copy>" --headless uninstall` (SPEC §8, D280); the WinUI 3 shell and the canvas runner keep theirs the same way.
 
 ## Window and look
 

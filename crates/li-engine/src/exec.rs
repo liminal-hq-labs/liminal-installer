@@ -780,6 +780,10 @@ impl<'a, 'o> Session<'a, 'o> {
 					"receipt.write is handled by the Record phase".into(),
 				));
 			}
+			Operation::OsRegister { entry: Some(_), .. } => {
+				let recorded = self.apply_register(op)?;
+				done.push(recorded);
+			}
 			Operation::RegistrySet { key, name, value } => {
 				// The machine holds the value with its placeholders resolved (`{install}` in a
 				// path); the receipt keeps the placeholder form.
@@ -896,6 +900,93 @@ impl<'a, 'o> Session<'a, 'o> {
 		}
 		set(&mut recorded, found.map(|d| d.version), true);
 		Ok(recorded)
+	}
+
+	/// Writes one registry value (`None` deletes it), journalled like a `registry.set`.
+	fn put_value(&mut self, key: &str, name: &str, value: Option<&str>) -> Result<()> {
+		let entry = crate::machine::registry_entry_key(key, name);
+		match value {
+			Some(value) => {
+				let stored = Operation::RegistrySet {
+					key: key.to_owned(),
+					name: name.to_owned(),
+					value: value.to_owned(),
+				};
+				let json = serde_json::to_string(&stored)
+					.map_err(|e| EngineError::Other(e.to_string()))?;
+				self.set_registry(&entry, Some(&json))
+			}
+			None if self.m.registry_get(&entry).is_some() => self.set_registry(&entry, None),
+			None => Ok(()),
+		}
+	}
+
+	/// Removes every value a Liminal setup writes from the entry under `key`.
+	fn clear_entry(&mut self, key: &str) -> Result<()> {
+		for name in crate::apps::VALUES {
+			self.put_value(key, name, None)?;
+		}
+		Ok(())
+	}
+
+	/// Writes the Installed apps entry, taking the place of another install's entry of the same
+	/// product (recorded in the returned operation), in this view or the other one.
+	fn apply_register(&mut self, op: &Operation) -> Result<Operation> {
+		use crate::apps;
+		let Operation::OsRegister {
+			product,
+			version,
+			entry: Some(entry),
+		} = op
+		else {
+			unreachable!("checked by the caller");
+		};
+		let key = apps::key(&entry.hive, product);
+		let mut replaced = entry.replaced.clone();
+		let others = std::iter::once(key.clone())
+			.chain(apps::other_view(&entry.hive).map(|h| apps::key(h, product)));
+		for other in others {
+			if apps::exists(&*self.m, &other) && !apps::is_ours(&*self.m, self.res, entry, &other) {
+				let values = apps::read(&*self.m, &other);
+				if other != key {
+					self.clear_entry(&other)?;
+				}
+				replaced = Some(li_model::ReplacedEntry { key: other, values });
+				break;
+			}
+		}
+		let values = apps::values(&*self.m, self.res, entry, version)?;
+		for name in apps::VALUES {
+			let value = values
+				.iter()
+				.find(|(n, _)| *n == name)
+				.map(|(_, v)| v.as_str());
+			self.put_value(&key, name, value)?;
+		}
+		let mut recorded = op.clone();
+		if let Operation::OsRegister { entry: Some(e), .. } = &mut recorded {
+			e.replaced = replaced;
+		}
+		Ok(recorded)
+	}
+
+	/// Removes the Installed apps entry while it is still this install's, then puts back the entry
+	/// it took the place of while that install is still on the machine.
+	fn revert_register(&mut self, product: &str, entry: &li_model::AppsEntry) -> Result<()> {
+		use crate::apps;
+		let key = apps::key(&entry.hive, product);
+		if apps::is_ours(&*self.m, self.res, entry, &key) {
+			self.clear_entry(&key)?;
+		}
+		if let Some(replaced) = &entry.replaced
+			&& !apps::exists(&*self.m, &replaced.key)
+			&& apps::still_installed(&*self.m, replaced)
+		{
+			for (name, value) in &replaced.values {
+				self.put_value(&replaced.key, name, Some(value))?;
+			}
+		}
+		Ok(())
 	}
 
 	/// Runs Tauri's setup silently and records the uninstall entry it left.
@@ -1045,6 +1136,11 @@ impl<'a, 'o> Session<'a, 'o> {
 					crate::tauri::nsis::run_uninstall(self.m, ext)?;
 				}
 			}
+			Operation::OsRegister {
+				product,
+				entry: Some(entry),
+				..
+			} => self.revert_register(product, entry)?,
 			other => {
 				let key = Self::registry_entry(other).expect("registry operation");
 				if self.m.registry_get(&key).is_some() {
@@ -1105,6 +1201,17 @@ pub(crate) fn is_intact(m: &dyn Machine, res: &Resolver, op: &Operation) -> bool
 						.is_some()
 			}
 			Operation::TauriWrap { .. } => false,
+			Operation::OsRegister {
+				product,
+				version,
+				entry: Some(entry),
+			} => {
+				let key = crate::apps::key(&entry.hive, product);
+				crate::apps::is_ours(m, res, entry, &key)
+					&& crate::apps::values(m, res, entry, version)?
+						.iter()
+						.all(|(name, value)| m.registry_value(&key, name).as_ref() == Some(value))
+			}
 			other => Session::registry_entry(other).is_some_and(|k| m.registry_get(&k).is_some()),
 		})
 	};

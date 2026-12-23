@@ -10,7 +10,8 @@ Components: game, levels, bonus (off)
 
 Registrations
     shortcut Lieutenant Fizz -> {install}/FIZZ.EXE in {start_menu}  [game]
+    register hq.liminal.lt-fizz -> Installed apps (HKCU)
     receipt {install}/.liminal/receipt.json
 
-Totals: 3 files, 1 folders, 107 bytes; 2 registrations
+Totals: 3 files, 1 folders, 107 bytes; 3 registrations
 Free space on the sample machine: 12,400,000,000 bytes
