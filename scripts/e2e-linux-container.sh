@@ -21,12 +21,25 @@ snapshot() {
 
 snapshot >/tmp/e2e-before.txt
 
-sh /work/demo-1.0.0-linux-x86_64.run --prefix "$prefix" -- --headless
+if [ -n "${E2E_WINDOW:-}" ]; then
+	# A display that does not answer: the window is asked first, then the terminal engine installs.
+	DISPLAY=:77 sh /work/demo-1.0.0-linux-x86_64.run --prefix "$prefix" 2>/tmp/e2e-window.txt ||
+		fail "the install did not fall back to the terminal"
+	grep -q "continuing in the terminal" /tmp/e2e-window.txt || fail "the fallback was not said"
+	for kept in liminal-setup liminal-canvas liminal-engine; do
+		[ -x "$prefix/.liminal/runner/$kept" ] || fail "$kept was not kept"
+	done
+	[ ! -e "$prefix/engine" ] || fail "the extracted programs are still there"
+	rm /tmp/e2e-window.txt
+else
+	sh /work/demo-1.0.0-linux-x86_64.run --prefix "$prefix" -- --headless
+fi
 [ "$("$prefix/bin/demo")" = "demo 1.0.0" ] || fail "v1 did not install"
 [ -f "$prefix/.liminal/receipt.json" ] || fail "no receipt"
 grep -q '"installed": "1.0.0"' "$prefix/.liminal/receipt.json" || fail "receipt is not 1.0.0"
 
 runner="$prefix/.liminal/runner/liminal-engine"
+[ -z "${E2E_WINDOW:-}" ] || runner="$prefix/.liminal/runner/liminal-setup"
 "$runner" --headless update --feed /work/feed
 [ "$("$prefix/bin/demo")" = "demo 2.0.0" ] || fail "update did not install v2"
 

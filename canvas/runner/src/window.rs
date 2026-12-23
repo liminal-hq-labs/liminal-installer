@@ -291,6 +291,21 @@ fn mode_of(command: &li_runner::Command) -> RunMode {
 	}
 }
 
+/// Whether the desktop can be reached at all, with no run started: exit 0, or 4 with the reason.
+/// A run with no flow, such as a repair, begins its work before there is a window, so a caller
+/// with a terminal engine to fall back to asks this first.
+pub fn probe() -> ExitCode {
+	// winit panics, not only errors, when a system library is missing.
+	let made = std::panic::catch_unwind(|| winit::event_loop::EventLoop::new().map(drop));
+	let why = match made {
+		Ok(Ok(())) => return ExitCode::SUCCESS,
+		Ok(Err(error)) => error.to_string(),
+		Err(_) => "a library the window needs is missing".to_owned(),
+	};
+	eprintln!("liminal-canvas: cannot show a window: {why}");
+	ExitCode::from(EXIT_NO_WINDOW)
+}
+
 /// Opens the window over a new session and runs until it closes; returns the run's exit code, or 4
 /// when there is no window to show.
 pub fn run(cli: CanvasCli) -> ExitCode {

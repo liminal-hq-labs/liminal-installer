@@ -23,6 +23,7 @@ The commands and options of `liminal-runner`, with `install` when none is given,
 | `--theme light` or `dark` | Forces the scheme; otherwise the window follows the system, live |
 | `--shot STEP --out FILE.png` | Draws the page of that step with no window. A step after the commit installs first |
 | `--scale N` | The scale of a `--shot` picture |
+| `--probe` | Exits 0 if the desktop can be reached, else 4; nothing runs |
 
 Exit codes: 0 success, 1 failure (changes rolled back), 2 bad arguments, 3 cancelled, 4 no window.
 
@@ -33,6 +34,12 @@ The Studio's Lintel card is a `--shot` of the target's first page by the runner 
 The theme's size plus the title bar, fixed, centred (Wayland places windows itself), with `setup.ico` as its icon. The title bar is Lintel's, in the Windows 11 style on Windows and GNOME's elsewhere, with Minimise and Close. Cancel, Escape and Close ask “Exit setup?” in a child window; on the finish page Close is Finish. A run with no flow, such as a repair, shows its progress and an end screen.
 
 Browse opens the system's chooser: the common item dialog on Windows, the desktop's portal on Linux, else `zenity`. With neither, the window says so and the folder can be typed. The box takes the folder picked plus the product's folder name.
+
+## In a Linux .run
+
+A `linux-x86_64:canvas` target's `.run` carries this program as its window, beside the terminal engine and a script that picks one ([runtime-options.md](runtime-options.md#the-run-for-a-lintel-target), D276). `--probe` is what the script asks first: it makes winit's event loop and exits 0, or 4 with the reason, and starts no run. A run with no flow, such as a repair, begins its work before there is a window, so asking by opening one would be too late.
+
+Build it on the oldest distribution the product supports: it needs a glibc at least as new as the one it was built against.
 
 ## Files beside the program
 

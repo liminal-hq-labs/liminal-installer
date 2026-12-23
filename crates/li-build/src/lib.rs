@@ -22,6 +22,7 @@
 
 pub mod build;
 pub mod canvas;
+pub mod canvas_linux;
 pub mod canvas_theme;
 pub mod catalogue;
 pub mod check;

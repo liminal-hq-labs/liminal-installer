@@ -41,6 +41,9 @@ pub fn run() -> ExitCode {
 			return ExitCode::from(code);
 		}
 	};
+	if cli.probe {
+		return window::probe();
+	}
 	// An uninstall started from the copy an install keeps runs from a temporary copy, so the folder
 	// it came from can be removed.
 	if let Some(code) = li_runner::rerun_uninstall_from_temp(&cli.web.runner) {

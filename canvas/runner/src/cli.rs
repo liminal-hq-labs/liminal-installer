@@ -41,6 +41,10 @@ pub struct CanvasCli {
 	/// answered from `--answer`; a step after the commit installs first
 	#[arg(long, value_name = "STEP", global = true, requires = "out")]
 	pub shot: Option<String>,
+	/// Check that a window could open here, and nothing else: exit 0, or 4. The Linux `.run` asks
+	/// this before it starts a run it might have to hand to the terminal engine
+	#[arg(long, global = true, hide = true)]
+	pub probe: bool,
 	/// The PNG `--shot` writes
 	#[arg(long, value_name = "FILE", global = true, requires = "shot")]
 	pub out: Option<PathBuf>,

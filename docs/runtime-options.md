@@ -8,6 +8,7 @@ A project chooses, per Windows target, how its setup program is built, what it c
 - [In installer.toml](#in-installertoml)
 - [What an option asks of a machine](#what-an-option-asks-of-a-machine)
 - [What runs where](#what-runs-where)
+- [The .run for a Lintel target](#the-run-for-a-lintel-target)
 - [What has been run](#what-has-been-run)
 - [Checks](#checks)
 - [The title bar](#the-title-bar)
@@ -28,7 +29,7 @@ A project chooses, per Windows target, how its setup program is built, what it c
 
 `win32-classic` keeps its renderer id although it can now look modern: renaming it would break projects, receipts and goldens (D227). A target with the `tui` renderer, or on a system no option lists, has no option.
 
-The `lintel` option's window is `liminal-canvas` ([canvas.md](canvas.md)). A `windows-x86_64` target's `setup-exe` carries it when a build of it is given or found, and is skipped with a note otherwise. A Linux `canvas` target builds what a `canvas` target builds without it.
+The `lintel` option's window is `liminal-canvas` ([canvas.md](canvas.md)). A `windows-x86_64` target's `setup-exe` carries it when a build of it is given or found, and is skipped with a note otherwise. A `linux-x86_64` target's `.run` carries the Linux build of it beside the terminal engine ([The `.run` for a Lintel target](#the-run-for-a-lintel-target)).
 
 ## In installer.toml
 
@@ -74,7 +75,7 @@ Every key is optional, and a table that is missing stays missing when the file i
 | Web window, native fit | 14.1 MB runner | Microsoft Edge WebView2 | Windows 10 1809 and later, 64-bit | The fallback target, or a message |
 | WinUI 3 | 68 MB in 240 files, 26 MB zipped | Nothing; it carries its own runtime | Windows 10 1809 and later, 64-bit | The fallback target, or a message |
 | Lintel canvas, Windows | 12.5 MB in one file | Nothing | Windows 10 1809 and later, 64-bit | The fallback target, or a message |
-| Lintel canvas, Linux | Unknown | Nothing | 64-bit Linux | Not applicable |
+| Lintel canvas, Linux | Unknown | X11 or Wayland libraries for the window; see below | 64-bit Linux | The terminal setup |
 
 The Lintel estimate is the Lintel spike's CPU build (7.8 MB) plus the engine as `li_setup.dll` measures it (4.6 MB). The runner itself, cross-built with the static C runtime, measures 12,884,992 bytes, 5,386,952 deflated, and imports only system DLLs; `canvas/tools/size.sh` holds it to 13 MB and 6 MB.
 
@@ -129,9 +130,30 @@ SETUP.EXE (stamped stub) | SETUP.LPK (the fallback's, when one is named) | defla
 
 `setup-exe-raw` is the runner with the same files appended under the `LISETUP1` trailer (D151), with no first stage.
 
-**Finding the runner.** `--canvas-runner PATH`, then `LIMINST_CANVAS_RUNNER`, then a checkout's `canvas/target/x86_64-pc-windows-msvc/release/liminal-canvas.exe`; an empty `LIMINST_CANVAS_RUNNER` means there is none. A named file that cannot be read fails the build. With no runner, `setup-exe` and `setup-exe-raw` are skipped with the "not available yet" note, as before. `NOTICE.txt` is read from beside the runner, else from `canvas/NOTICE.txt` of the checkout the runner is in; with neither, the build warns (`canvas-notice-missing`) and carries none. A Linux `canvas` target, and any other `canvas` target, builds as before.
+**Finding the runner.** `--canvas-runner PATH`, then `LIMINST_CANVAS_RUNNER`, then a checkout's `canvas/target/x86_64-pc-windows-msvc/release/liminal-canvas.exe`; an empty `LIMINST_CANVAS_RUNNER` means there is none. A named file that cannot be read fails the build. With no runner, `setup-exe` and `setup-exe-raw` are skipped with the "not available yet" note, as before. `NOTICE.txt` is read from beside the runner, else from `canvas/NOTICE.txt` of the checkout the runner is in; with neither, the build warns (`canvas-notice-missing`) and carries none. A Linux `canvas` target has its own path, [below](#the-run-for-a-lintel-target), and any other `canvas` target builds as before.
 
 **What the first stage does.** The runner needs Windows 10 1809 and 64-bit and nothing else. With Windows' high contrast on and a `fallback` named, the classic setup runs instead, since the runner does not draw high contrast; `/MODERN` overrides that, and `/CLASSIC` and exit code 4 work as for the web runner.
+
+## The .run for a Lintel target
+
+A `linux-x86_64:canvas` target's `.run`, built with `--engine`, carries the window and the terminal engine (D276):
+
+| In `engine/` | Is |
+|---|---|
+| `liminal-setup` | the script the `.run` starts: the window when one can open, else the terminal engine |
+| `liminal-canvas` | the canvas runner for Linux |
+| `liminal-engine` | the terminal engine |
+| `NOTICE.txt` | the licences of what the runner is built from |
+| `theme-light.json`, `theme-dark.json` | the theme's `canvas/light.json` and `canvas/dark.json`, when it has them |
+| `setup.ico` | the product's `icon`, when it names one |
+
+The install keeps all of them in `.liminal/runner/`, so `.liminal/runner/liminal-setup repair` and `uninstall` choose the same way.
+
+**The terminal engine runs** when neither `DISPLAY`, `WAYLAND_DISPLAY` nor `WAYLAND_SOCKET` is set, when the window program cannot load or reach the display (`liminal-canvas --probe`, asked before any work), when the window cannot be shown (exit 4), or with `--text`, `--headless` or `--look`: `sh product.run -- --text`. A run that fails or is cancelled in the window is not run again.
+
+**Finding the runner.** `--canvas-host-runner PATH`, then `LIMINST_CANVAS_HOST_RUNNER`, then a checkout's `canvas/target/release/liminal-canvas`; an empty variable means there is none. It must be an x86-64 Linux program. With none, or without `--engine`, the `.run` is the one a canvas target had before, byte for byte, and the build says why it has no window. Other output formats (`deb`, `rpm`, `arch`) carry no window.
+
+**What the machine needs.** The terminal engine and the window are dynamically linked, so each needs a glibc at least as new as the one it was built against; the build's note on the `.run` names the window's. Build both on the oldest distribution the product supports. The window also loads, as it starts, the X11 libraries (`libX11`, `libXcursor`, `libXi`, `libxkbcommon-x11`) or the Wayland ones (`libwayland-client`, `libxkbcommon`), which desktops have and servers and containers often do not; the Browse button needs a desktop portal or `zenity`. A machine without them gets the terminal setup.
 
 ## What has been run
 
@@ -181,7 +203,7 @@ These are recorded, not hidden. The decisions that raised them are D229 to D246;
 - **Matrix rows.** Windows 11 and the Windows 95 to Me row are verified, the latter by runs on Windows Me and Windows 95 OSR2.5; nothing has run on Windows 98. The other rows are by reading or not verified.
 - **Payload twice.** The composite carries the product's files twice (D240). The first stage unpacks the runtime before the window; WP-RTO-12 measured the web file at about 1.0 s from launch to window on Windows 11 (the earlier 4.3 s did not reproduce), a quarter of a second of it the stage's own unpacking and most of the rest Windows scanning the freshly written runner and the runner's own start. Nothing in the stage is worth changing (`WP-RTO-12/findings-startup.md`).
 - **Classic look and an em dash.** The stock font has no em dash on Windows 11, Me and 95 (on Me and 95 it is the system's own font, which draws the same bar in the Start menu, not ours), so a product name such as "Lieutenant Fizz — Episode One" draws a bar in the banner; ReactOS and the modern look draw it.
-- **Lintel.** A build finds a canvas runner and does not build one. The table's size is an estimate until a runner is found and no matrix row is verified. The Studio's card is the runner's own frame when a runner built for this machine is found, else an approximate look badged as one; the frame is drawn on Linux, so a Windows target's picture has the title bar the runner draws there, not Windows' (D275). On Linux the runner is built from `canvas/` but no package carries it. A `titlebar` or `backdrop` left at its default is told apart from a written one only by reading `installer.toml`.
+- **Lintel.** A build finds a canvas runner and does not build one. The table's size is an estimate until a runner is found and no matrix row is verified. The Studio's card is the runner's own frame when a runner built for this machine is found, else an approximate look badged as one; the frame is drawn on Linux, so a Windows target's picture has the title bar the runner draws there, not Windows' (D275). On Linux only the `.run` carries the runner. A `titlebar` or `backdrop` left at its default is told apart from a written one only by reading `installer.toml`.
 
 ## Where the rules live
 

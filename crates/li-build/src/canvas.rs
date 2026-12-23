@@ -21,7 +21,7 @@
 //!
 //! `liminst build --canvas-runner PATH` and `LIMINST_CANVAS_RUNNER` name the runner; a checkout's release
 //! build in `canvas/target` is found too. With none, [`build`] does nothing and the outputs are skipped as
-//! any output this build cannot write is. Linux `canvas` targets do not come here.
+//! any output this build cannot write is. Linux `canvas` targets go to `crate::canvas_linux`.
 
 use std::path::Path;
 
@@ -58,7 +58,7 @@ pub fn is_setup_output(name: &str) -> bool {
 	matches!(name, "setup-exe" | "setup-exe-raw")
 }
 
-fn warn(code: &str, text: String) -> BuiltArtefact {
+pub(crate) fn warn(code: &str, text: String) -> BuiltArtefact {
 	BuiltArtefact {
 		kind: "warning".to_owned(),
 		path: None,
@@ -188,7 +188,7 @@ fn pack_files(
 }
 
 /// `NOTICE.txt` beside the runner, or the `canvas/NOTICE.txt` of the checkout the runner was built in.
-fn find_notice(runner: &Path) -> Option<std::path::PathBuf> {
+pub(crate) fn find_notice(runner: &Path) -> Option<std::path::PathBuf> {
 	let beside = runner.with_file_name("NOTICE.txt");
 	if beside.is_file() {
 		return Some(beside);
