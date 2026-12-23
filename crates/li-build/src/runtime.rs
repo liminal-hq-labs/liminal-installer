@@ -663,12 +663,8 @@ pub fn runtime_matrix(project: &Project, target: &Target) -> Vec<OsRow> {
 				"winui3" => WinuiWindow,
 				_ => CanvasWindow,
 			};
-			// No Lintel window has been run through a build on any Windows.
-			let on_11 = if window == CanvasWindow {
-				NotVerified
-			} else {
-				Verified
-			};
+			// Each window has run through a real build's `setup.exe` on Windows 11 (D278 for Lintel).
+			let on_11 = Verified;
 			let fallback = fallback_of(project, target).map(Target::full_id);
 			OsRowId::ALL
 				.into_iter()
@@ -983,7 +979,7 @@ mod tests {
 	}
 
 	#[test]
-	fn a_canvas_target_shows_the_lintel_window_within_reach_and_nothing_is_verified() {
+	fn a_canvas_target_shows_the_lintel_window_within_reach_and_only_windows_11_is_verified() {
 		let classic = Target::new("windows-x86", "win32-classic");
 		let mut lintel = Target::new("windows-x86_64", "canvas");
 		for fallback in [Some("windows-x86:win32-classic"), None] {
@@ -991,7 +987,14 @@ mod tests {
 			let p = project(vec![classic.clone(), lintel.clone()]);
 			let rows = runtime_matrix(&p, &lintel);
 			assert_eq!(rows.len(), OsRowId::ALL.len());
-			assert!(rows.iter().all(|r| r.certainty == Certainty::NotVerified));
+			for r in &rows {
+				let want = if r.id == OsRowId::Windows11 {
+					Certainty::Verified
+				} else {
+					Certainty::NotVerified
+				};
+				assert_eq!(r.certainty, want, "{:?}", r.id);
+			}
 			for r in rows {
 				let own = matches!(
 					r.id,

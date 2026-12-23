@@ -81,10 +81,21 @@ A tagged release attaches `liminal-canvas-windows-x86_64.exe` (the size-gated cr
 | Linux program | 13.9 MB | x86_64 release |
 | Launch to first paint | 275 ms median of three; 763 ms the first launch after copying | Windows 11 VM, 1100 by 720 window at 175 percent |
 | Working set | 53 MB (29 MB private) at 1100 by 720; 34 MB at 640 by 480 | the same |
+| One-file `setup.exe` to first paint | 1.11 s median of four at 100 and 200 percent, 1.43 s at 175 percent on a fresh boot; the runner starts about 0.83 s after launch | Windows 11 VM, Lt. Fizz's composite (6.0 MB), 1100 by 760 |
+| Working set through `setup.exe` | 39 MB at 100 percent, 59 MB at 175, 68 MB at 200 (14, 28 and 34 MB private) | the same |
+
+The runner's own start is the 275 ms above; the rest is the first stage inflating 5.4 MB to the program in `%TEMP%` and Windows scanning the file it has just written. The pass, its pictures and what it does not cover are in `~/Documents/Liminal HQ/Liminal Installer/runtime-options/WP-RTO-11/h/`.
+
+## Run on Windows 11
+
+Through a real `liminst build` composite, with the network cable off: every page of Lt. Fizz and the neutral example at 100, 175 and 200 percent in light and dark; install, the kept runner in `.liminal\runner\`, uninstall from it with and without its window, and nothing left in `%TEMP%`; `/CLASSIC`, `/MODERN`, a runner exit code 4 running the classic setup (and returning 4 with `/MODERN`); high contrast running the classic setup when the file has one; Browse with the system chooser adding the product folder; Windows' default accent drawn in its readable shade (D273). The UI Automation tree matches the view's accessibility goldens node for node, except that the heading has no `HeadingLevel`, automation ids and access keys are empty, and a component switch is a button.
 
 ## Not yet
 
-- Narrator, an input method, Windows text scaling, high contrast, Windows 10 and ARM64 have not been run.
+- Narrator, an input method, Windows text scaling, a live scale change, Windows 10 and ARM64 have not been run.
+- The window draws its own colours under high contrast; the first stage runs the classic setup instead when the file has one.
+- No Installed apps entry is written; the product is removed through the kept runner.
+- Alt+Left does not go back while the focus is in a text box.
 - Access keys, the default-button role, automation ids and heading levels wait on Lintel and accesskit ([the view's README](../canvas/view/README.md#what-waits-on-lintel-wp-rto-11b)).
 - The runner's own words are English only.
 - The window shows before its first frame is drawn.
