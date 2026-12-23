@@ -26,6 +26,8 @@ The commands and options of `liminal-runner`, with `install` when none is given,
 
 Exit codes: 0 success, 1 failure (changes rolled back), 2 bad arguments, 3 cancelled, 4 no window.
 
+The Studio's Lintel card is a `--shot` of the target's first page by the runner built for the Studio's machine, in a scratch home, with the theme's colour files beside a copy of the program ([studio.md](studio.md#compiled-content-and-real-render), D275).
+
 ## The window
 
 The theme's size plus the title bar, fixed, centred (Wayland places windows itself), with `setup.ico` as its icon. The title bar is Lintel's, in the Windows 11 style on Windows and GNOME's elsewhere, with Minimise and Close. Cancel, Escape and Close ask “Exit setup?” in a child window; on the finish page Close is Finish. A run with no flow, such as a repair, shows its progress and an end screen.

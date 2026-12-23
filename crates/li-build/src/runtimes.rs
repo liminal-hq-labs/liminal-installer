@@ -371,6 +371,55 @@ fn canvas_runner_from(
 		)
 }
 
+/// The environment variable that names the canvas runner built for this machine, which draws previews
+/// and is a Linux target's window. Set but empty, it means there is none.
+pub const CANVAS_HOST_RUNNER_ENV: &str = "LIMINST_CANVAS_HOST_RUNNER";
+/// Where a checkout's release build of the runner for this machine is, from the repository's root.
+const CANVAS_HOST_CHECKOUT: &str = "canvas/target/release";
+
+/// The canvas runner's file name on this machine (`liminal-canvas`, `liminal-canvas.exe` on Windows).
+pub fn canvas_host_runner_name() -> String {
+	format!("liminal-canvas{}", std::env::consts::EXE_SUFFIX)
+}
+
+/// Finds the canvas runner built for this machine, in the order of [`find`]: the path named (a
+/// Preferences entry), `LIMINST_CANVAS_HOST_RUNNER`, then this repository's own release build of it.
+/// Nothing here builds it.
+pub fn find_canvas_host_runner(hints: &RuntimeHints) -> Result<RuntimeFound, BuildError> {
+	canvas_host_runner_from(hints, std::env::var_os(CANVAS_HOST_RUNNER_ENV))
+}
+
+fn canvas_host_runner_from(
+	hints: &RuntimeHints,
+	env: Option<std::ffi::OsString>,
+) -> Result<RuntimeFound, BuildError> {
+	let label = "canvas (this machine's)";
+	let name = canvas_host_runner_name();
+	let missing = || {
+		BuildError::RuntimeMissing(format!(
+			"no canvas runner for this machine: name one in Preferences > Runtimes, set {CANVAS_HOST_RUNNER_ENV}, or build one in {CANVAS_HOST_CHECKOUT} (`cargo build --release -p liminal-canvas` in canvas/)"
+		))
+	};
+	if let Some(p) = hints.named.clone() {
+		return found(p, RuntimeSource::Named, label, true);
+	}
+	match env {
+		Some(p) if p.is_empty() => return Err(missing()),
+		Some(p) => return found(PathBuf::from(p), RuntimeSource::Environment, label, true),
+		None => {}
+	}
+	hints
+		.search_from
+		.iter()
+		.flat_map(|start| start.ancestors())
+		.map(|d| d.join(CANVAS_HOST_CHECKOUT).join(&name))
+		.find(|p| p.is_file())
+		.map_or_else(
+			|| Err(missing()),
+			|p| found(p, RuntimeSource::Checkout, label, false),
+		)
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -571,5 +620,36 @@ mod tests {
 			e.contains("--canvas-runner") && e.contains(CANVAS_RUNNER_ENV),
 			"{e}"
 		);
+	}
+
+	#[test]
+	fn the_host_canvas_runner_is_named_then_the_environments_then_the_release_build() {
+		let tmp = tempfile::tempdir().unwrap();
+		let dir = tmp.path().join(CANVAS_HOST_CHECKOUT);
+		std::fs::create_dir_all(&dir).unwrap();
+		std::fs::write(dir.join(canvas_host_runner_name()), b"ELF-checkout").unwrap();
+		// The Windows build beside it is not this machine's program.
+		std::fs::create_dir_all(tmp.path().join(CANVAS_CHECKOUT)).unwrap();
+		std::fs::write(
+			tmp.path().join(CANVAS_CHECKOUT).join(CANVAS_RUNNER_EXE),
+			b"MZ",
+		)
+		.unwrap();
+		let other = tmp.path().join("other");
+		std::fs::write(&other, b"ELF-other").unwrap();
+		let mut h = hints(&tmp.path().join("a/b"));
+		let f = canvas_host_runner_from(&h, None).unwrap();
+		assert_eq!(
+			(f.source, f.bytes.as_slice()),
+			(RuntimeSource::Checkout, &b"ELF-checkout"[..])
+		);
+		let f = canvas_host_runner_from(&h, Some(other.clone().into())).unwrap();
+		assert_eq!(f.source, RuntimeSource::Environment);
+		let e = canvas_host_runner_from(&h, Some("".into())).unwrap_err();
+		assert!(matches!(e, BuildError::RuntimeMissing(_)), "{e}");
+		assert!(e.to_string().contains(CANVAS_HOST_RUNNER_ENV), "{e}");
+		h.named = Some(other);
+		let f = canvas_host_runner_from(&h, Some("".into())).unwrap();
+		assert_eq!(f.source, RuntimeSource::Named);
 	}
 }

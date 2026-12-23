@@ -153,6 +153,8 @@ describe('applying changes', () => {
 			['Windows 3.1 runtime', 'win16RuntimePath', '/rt/win16/SETUP.EXE'],
 			['Web runner', 'webRunnerPath', '/rt/web'],
 			['WinUI 3 shell', 'winuiRuntimePath', '/rt/winui/shell'],
+			['Lintel runner', 'canvasRuntimePath', '/rt/canvas/liminal-canvas.exe'],
+			['Lintel runner for previews', 'canvasHostRuntimePath', '/rt/canvas/liminal-canvas'],
 		] as const) {
 			const box = screen.getByRole('textbox', { name: label });
 			fireEvent.change(box, { target: { value } });

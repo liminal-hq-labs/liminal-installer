@@ -79,8 +79,8 @@ pub use live_preview::{PreviewEvent, PreviewOutcome};
 pub use mock::MockBackend;
 pub use project::{Doc, DocKey, Project};
 pub use realrender::{
-	RealRenderImage, RealRenderJob, RealRenderKey, RealRenderTool, RenderRunner, RenderSpec,
-	RenderState, Runtime, ShellRunner,
+	RealRenderImage, RealRenderJob, RealRenderKey, RealRenderTool, RenderOptions, RenderRunner,
+	RenderSpec, RenderState, Runtime, Scheme, ShellRunner,
 };
 pub use script_step::ScriptStep;
 pub use studio::{ChangeEvent, Studio};

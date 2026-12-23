@@ -4,6 +4,8 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 //
 // The renderer takes `frame` only from the Studio's previews: a runner is the real window and draws none (D229).
+// A Lintel card shows the canvas runner's own frame when the backend can draw one (D275), else the approximate look
+// with a badge that says so.
 
 import { LayoutPreview } from '@liminal-hq/installer-renderer';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -17,6 +19,7 @@ import { useSidePicture, wizardFor } from '../../preview/useWizard';
 import text from '../../ui/text.module.css';
 import type { Loaded, RailPage } from '../../ui/useRailData';
 import styles from './Runtime.module.css';
+import { useLintelFrame, useStudioScheme } from './useLintelFrame';
 
 /** A page with nothing on it, for the card that draws a placeholder instead of a page. */
 const EMPTY: Layout = {
@@ -112,17 +115,58 @@ export interface RuntimePreviewProps {
 	targetTheme: string | null;
 	/** Accessible name of the picture. */
 	label: string;
+	/** The target, as `os-arch:renderer`, whose page a Lintel frame is drawn for. */
+	target?: string;
 }
 
 /** The picture, or a note while the page loads. It only shows; nothing in it takes a click or focus. */
-export function RuntimePreview({
+export function RuntimePreview(props: RuntimePreviewProps) {
+	if (props.spec.lintel && props.target) return <LintelPreview {...props} target={props.target} />;
+	return <DrawnPreview {...props} />;
+}
+
+/**
+ * The Lintel runner's frame of the page, inside the corners and shadow the system adds (marked `data-frame`), or the
+ * approximate look badged as one. The runner draws the target's own theme, so a card drawn in another theme is
+ * always approximate.
+ */
+function LintelPreview(props: RuntimePreviewProps & { target: string }) {
+	const studio = useStudio();
+	const scheme = useStudioScheme();
+	const sameTheme = props.theme === props.targetTheme;
+	const step = sameTheme ? (props.page.data?.step.id ?? null) : null;
+	const frame = useLintelFrame(studio.api, props.target, props.page.loading ? null : step, scheme);
+	const approximate = { ...props.spec, lintel: false };
+	if (frame.state === 'frame')
+		return (
+			<div className={styles.thumb} role="img" aria-label={props.label} data-lintel="frame">
+				<div className={styles.thumbInner} aria-hidden="true" inert>
+					<div className={styles.lintelFrame} data-frame={props.spec.frame ?? 'none'}>
+						<img src={studio.api.realRenderImageSrc(frame.image)} alt="" />
+					</div>
+				</div>
+				<span className={styles.lintelBadge}>{t('runtime.card.lintelFrame')}</span>
+			</div>
+		);
+	if (frame.state === 'drawing' && step !== null)
+		return (
+			<div className={styles.thumb} role="img" aria-label={props.label} data-lintel="drawing">
+				<span className={text.dim}>{t('runtime.card.lintelDrawing')}</span>
+			</div>
+		);
+	return <DrawnPreview {...props} spec={approximate} note={t('runtime.card.lintelApproximate')} />;
+}
+
+/** The page drawn by the shared renderer, with `note` over its foot when the picture is only a likeness. */
+function DrawnPreview({
 	spec,
 	page: read,
 	summary,
 	theme,
 	targetTheme,
 	label,
-}: RuntimePreviewProps) {
+	note,
+}: RuntimePreviewProps & { note?: string }) {
 	const studio = useStudio();
 	const page = useThemedPage(studio.api, read, targetTheme, theme);
 	const side = useSidePicture(studio.api, theme, spec.renderer);
@@ -158,7 +202,13 @@ export function RuntimePreview({
 		/>
 	);
 	return (
-		<div className={styles.thumb} role="img" aria-label={label} data-frame-spec={spec.frame}>
+		<div
+			className={styles.thumb}
+			role="img"
+			aria-label={label}
+			data-frame-spec={spec.frame}
+			{...(note ? { 'data-lintel': 'approximate' } : {})}
+		>
 			<div className={styles.thumbInner} aria-hidden="true" inert>
 				{spec.natural ? (
 					<ScaledHost w={spec.natural.w} h={spec.natural.h}>
@@ -168,6 +218,7 @@ export function RuntimePreview({
 					draw(false)
 				)}
 			</div>
+			{note ? <span className={styles.lintelBadge}>{note}</span> : null}
 		</div>
 	);
 }

@@ -179,17 +179,37 @@ export const FAKE_OPTIONS: readonly RuntimeOption[] = [
 		id: 'lintel',
 		renderer: 'canvas',
 		look: null,
-		status: 'placeholder',
+		status: 'experimental',
 		target_ids: ['windows-x86_64', 'linux-x86_64'],
-		size: unknownSize('the Lintel spike has not reported'),
-		needs: ['unknown'],
-		notes: [],
-		reach: { name: 'unknown', build: null, x64_only: false },
-		below_reach: 'unknown',
-		preview: 'placeholder',
-		fields: [],
+		size: estimate(
+			12_500_000,
+			1,
+			null,
+			"the Lintel spike's CPU build, 7.8 MB, plus the engine as `li_setup.dll` measures it, 4.6 MB",
+		),
+		needs: [],
+		notes: ['draws-own-title-bar', 'no-backdrop'],
+		reach: WIN10,
+		below_reach: 'fallback-or-message',
+		preview: 'lintel-frame',
+		fields: [choice('window.accent', ['system', 'theme'], 'system')],
 	},
 ];
+
+/** The Lintel option as a Linux target sees it, as `lintel_on_linux` states it: no Windows facts carry over. */
+const lintelOnLinux = (option: RuntimeOption): RuntimeOption => ({
+	...option,
+	size: unknownSize('the Linux runner is not built yet'),
+	notes: ['linux-window-not-built', 'draws-own-title-bar'],
+	reach: { name: 'linux', build: null, x64_only: true },
+	below_reach: 'not-applicable',
+});
+
+/** The options a target id may choose, with the facts that hold on its system (`options_for_target_id`). */
+const optionsFor = (id: string): RuntimeOption[] =>
+	FAKE_OPTIONS.filter((o) => o.target_ids.includes(id)).map((o) =>
+		o.id === 'lintel' && id === 'linux-x86_64' ? lintelOnLinux(o) : o,
+	);
 
 const ROWS: readonly OsRowId[] = [
 	'windows9x',
@@ -238,7 +258,11 @@ const refuse = (code: string, message: string) =>
 const names = (items: string[]) =>
 	items.length === 0 ? 'none' : items.map((i) => `\`${i}\``).join(', ');
 const fullOf = (t: Pick<TargetInfo, 'id' | 'renderer'>) => `${t.id}:${t.renderer}`;
-const isWindowed = (renderer: string) => renderer === 'web' || renderer === 'winui3';
+const isWindowed = (renderer: string) =>
+	renderer === 'web' || renderer === 'winui3' || renderer === 'canvas';
+/** A modern window on Windows, which the classic Windows target can stand in for. */
+const takesClassic = (t: Pick<TargetInfo, 'id' | 'renderer'>) =>
+	isWindowed(t.renderer) && /^windows-/.test(t.id);
 
 export function fakeRuntime(host: FakeRuntimeHost): RuntimeCalls {
 	const written = new Map<string, Written>();
@@ -265,7 +289,7 @@ export function fakeRuntime(host: FakeRuntimeHost): RuntimeCalls {
 			case 'winui3':
 				return 'winui3';
 			case 'canvas':
-				return 'lintel';
+				return t.id === 'windows-x86_64' || t.id === 'linux-x86_64' ? 'lintel' : null;
 			default:
 				return null;
 		}
@@ -352,24 +376,24 @@ export function fakeRuntime(host: FakeRuntimeHost): RuntimeCalls {
 					return row(id, 'modern-look', 'not-verified');
 				return row(id, 'modern-look', 'by-reading');
 			});
-		if (t.renderer === 'web' || t.renderer === 'winui3') {
-			const window: Outcome = t.renderer === 'web' ? 'web-window' : 'winui-window';
+		if (t.renderer === 'web' || t.renderer === 'winui3' || t.renderer === 'canvas') {
+			const window: Outcome =
+				t.renderer === 'web'
+					? 'web-window'
+					: t.renderer === 'winui3'
+						? 'winui-window'
+						: 'canvas-window';
 			return ROWS.map((id): OsRow => {
 				if (id === 'windows10-from1809') return row(id, window, 'not-verified');
-				if (id === 'windows11') return row(id, window, 'verified');
+				// No Lintel window has been run through a build on any Windows.
+				if (id === 'windows11')
+					return row(id, window, window === 'canvas-window' ? 'not-verified' : 'verified');
 				if (id === 'windows11-arm64') return row(id, window, 'not-verified');
 				return w.fallback
 					? { id, outcome: 'runs-fallback', runs: w.fallback, certainty: 'not-verified' }
 					: { id, outcome: 'message', runs: null, certainty: 'not-verified' };
 			});
 		}
-		if (t.renderer === 'canvas')
-			return ROWS.map((id) => ({
-				id,
-				outcome: 'not-built',
-				runs: null,
-				certainty: 'not-verified',
-			}));
 		return [];
 	};
 
@@ -382,13 +406,16 @@ export function fakeRuntime(host: FakeRuntimeHost): RuntimeCalls {
 		const t = info(target);
 		const w = own(t.full_id);
 		const id = optionId(t, w);
-		const option = optionOf(id);
-		const candidates = host
-			.targets()
-			.filter(
-				(x) => x.full_id !== t.full_id && x.renderer === 'win32-classic' && /^windows-/.test(x.id),
-			)
-			.map((x) => x.full_id);
+		const option = optionsFor(t.id).find((o) => o.id === id) ?? optionOf(id);
+		const candidates = takesClassic(t)
+			? host
+					.targets()
+					.filter(
+						(x) =>
+							x.full_id !== t.full_id && x.renderer === 'win32-classic' && /^windows-/.test(x.id),
+					)
+					.map((x) => x.full_id)
+			: [];
 		const problems: TargetRuntime['problems'] = [];
 		if (t.renderer === 'winui3')
 			problems.push({
@@ -404,7 +431,7 @@ export function fakeRuntime(host: FakeRuntimeHost): RuntimeCalls {
 			theme: themeIn(t),
 			fields: (option?.fields ?? []).map((spec) => fieldValue(w, spec)),
 			fallback: w.fallback ?? null,
-			choices: FAKE_OPTIONS.filter((o) => o.target_ids.includes(t.id)).map((o): RuntimeChoice => ({
+			choices: optionsFor(t.id).map((o): RuntimeChoice => ({
 				option: o,
 				selected: o.id === id,
 				refusal: o.id === id ? null : refusalFor(t, o),
@@ -412,7 +439,7 @@ export function fakeRuntime(host: FakeRuntimeHost): RuntimeCalls {
 			})),
 			matrix: matrix(t, w),
 			fallback_candidates: candidates,
-			can_add_classic_fallback: isWindowed(t.renderer) && !w.fallback && classicTheme() !== null,
+			can_add_classic_fallback: takesClassic(t) && !w.fallback && classicTheme() !== null,
 			problems,
 		};
 	};
@@ -574,7 +601,12 @@ export function fakeRuntime(host: FakeRuntimeHost): RuntimeCalls {
 			if (!isWindowed(t.renderer))
 				throw refuse(
 					'fallback-needs-window',
-					`only a \`web\` or \`winui3\` target has a fallback; this one is \`${t.renderer}\``,
+					`only a \`web\`, \`winui3\` or \`canvas\` target has a fallback; this one is \`${t.renderer}\``,
+				);
+			if (!takesClassic(t))
+				throw refuse(
+					'fallback-family',
+					`the classic Windows setup cannot be the fallback of a \`${t.id}\` target`,
 				);
 			const w = own(t.full_id);
 			if (w.fallback)

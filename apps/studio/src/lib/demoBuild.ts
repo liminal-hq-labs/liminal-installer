@@ -275,6 +275,8 @@ const RUNTIME_LABEL: Record<RuntimeKind, string> = {
 	'web-runner': 'Web runner',
 	engine: 'liminal-engine',
 	'winui-shell': 'WinUI 3 shell',
+	'canvas-runner': 'Lintel runner',
+	'canvas-host-runner': 'Lintel runner for previews',
 };
 
 /** The runtime a renderer carries. */

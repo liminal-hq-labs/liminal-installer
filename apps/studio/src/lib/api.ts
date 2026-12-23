@@ -50,6 +50,7 @@ import type {
 	RealRenderJob,
 	RealRenderKey,
 	RealRenderTool,
+	RenderOptions,
 	Scenario,
 	ScriptDiagnostic,
 	ScriptReport,
@@ -134,12 +135,14 @@ export interface LookApi {
 		target: string,
 		step: string,
 		state?: Record<string, unknown>,
+		options?: RenderOptions,
 	): Promise<RealRenderKey>;
-	/** Starts a job (or answers at once from the cache). */
+	/** Starts a job (or answers at once from the cache). `options.lintel` draws the page as the Lintel window would. */
 	realRenderStart(
 		target: string,
 		step: string,
 		state?: Record<string, unknown>,
+		options?: RenderOptions,
 	): Promise<RealRenderJob>;
 	realRenderStatus(job: string): Promise<RealRenderJob>;
 	realRenderCancel(job: string): Promise<RealRenderJob>;
@@ -642,10 +645,20 @@ async function tauriApi(): Promise<Api> {
 		getCompiledPage: (target, step, state) =>
 			invoke('get_compiled_page', { target, stepId: step, pageState: state ?? null }),
 		realRenderTools: () => invoke('real_render_tools'),
-		realRenderKey: (target, step, state) =>
-			invoke('real_render_key', { target, stepId: step, pageState: state ?? null }),
-		realRenderStart: (target, step, state) =>
-			invoke('real_render_start', { target, stepId: step, pageState: state ?? null }),
+		realRenderKey: (target, step, state, options) =>
+			invoke('real_render_key', {
+				target,
+				stepId: step,
+				pageState: state ?? null,
+				options: options ?? null,
+			}),
+		realRenderStart: (target, step, state, options) =>
+			invoke('real_render_start', {
+				target,
+				stepId: step,
+				pageState: state ?? null,
+				options: options ?? null,
+			}),
 		realRenderStatus: (job) => invoke('real_render_status', { job }),
 		realRenderCancel: (job) => invoke('real_render_cancel', { job }),
 		// The backend allows each picture for the asset protocol as it hands the job over.

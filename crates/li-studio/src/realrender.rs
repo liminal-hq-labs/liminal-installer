@@ -1,4 +1,4 @@
-// Real render: the real retro runtime, run headless, takes a picture of one page, cached by its inputs.
+// Real render: the real runtime, run headless, takes a picture of one page, cached by its inputs.
 //
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
@@ -15,7 +15,14 @@
 //! and an edit gives a different key: the caller asks [`Studio::real_render_key`] and shows a
 //! "Stale" tag when the key it holds no longer matches, never a silent old picture.
 //!
-//! The work is behind [`RenderRunner`]. The real one runs the shell script; tests use a fake.
+//! A `canvas` page is drawn by the Lintel runner built for this machine, `liminal-canvas --shot`,
+//! run as a child program with no Wine and no display (D275): the project is bundled as a `.lip`
+//! the way `liminst build` bundles it, and the picture is the frame the window draws. The Runtime
+//! screen asks for one for any Windows or Linux target (`RenderOptions::lintel`), to show what the
+//! Lintel window would draw.
+//!
+//! The work is behind [`RenderRunner`]. The real one runs the shell script or the runner; tests
+//! use a fake.
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -39,6 +46,8 @@ use crate::studio::Studio;
 
 /// Bump when `scripts/realshot.sh` changes what a picture shows, so old pictures are not reused.
 const SCRIPT_VERSION: &str = "realshot-1";
+/// Bump when the way a Lintel frame is asked for changes what it shows.
+const CANVAS_VERSION: &str = "canvas-shot-1";
 /// Finished jobs kept for status calls.
 const KEEP_JOBS: usize = 64;
 
@@ -54,6 +63,8 @@ pub enum Runtime {
 	Win16,
 	/// DOS (`tui-retro`), in DOSBox.
 	Dos,
+	/// The Lintel window (`canvas`), drawn by this machine's canvas runner.
+	Canvas,
 }
 
 impl Runtime {
@@ -70,6 +81,7 @@ impl Runtime {
 			Runtime::Win32 => "win32",
 			Runtime::Win16 => "win16",
 			Runtime::Dos => "dos",
+			Runtime::Canvas => "canvas",
 		}
 	}
 
@@ -78,6 +90,7 @@ impl Runtime {
 			Runtime::Win32 => RuntimeKind::Win32,
 			Runtime::Win16 => RuntimeKind::Win16,
 			Runtime::Dos => RuntimeKind::Dos,
+			Runtime::Canvas => RuntimeKind::CanvasHostRunner,
 		}
 	}
 
@@ -91,14 +104,19 @@ impl Runtime {
 	}
 
 	fn env_var(self) -> &'static str {
-		self.flavour().env_var()
+		match self.flavour() {
+			Some(flavour) => flavour.env_var(),
+			None => li_build::runtimes::CANVAS_HOST_RUNNER_ENV,
+		}
 	}
 
-	fn flavour(self) -> li_build::dos::Flavour {
+	/// The retro runtime's flavour; none for the canvas runner.
+	fn flavour(self) -> Option<li_build::dos::Flavour> {
 		match self {
-			Runtime::Win32 => li_build::dos::Flavour::Win32,
-			Runtime::Win16 => li_build::dos::Flavour::Win16,
-			Runtime::Dos => li_build::dos::Flavour::Dos,
+			Runtime::Win32 => Some(li_build::dos::Flavour::Win32),
+			Runtime::Win16 => Some(li_build::dos::Flavour::Win16),
+			Runtime::Dos => Some(li_build::dos::Flavour::Dos),
+			Runtime::Canvas => None,
 		}
 	}
 
@@ -108,8 +126,47 @@ impl Runtime {
 			Runtime::Win32 => ("win32/dist/SETUP.EXE", "win32/build.sh"),
 			Runtime::Win16 => ("retro/win16/out/SETUP.EXE", "retro/win16/build.sh"),
 			Runtime::Dos => ("dos/dist/SETUP.EXE", "dos/build.sh"),
+			Runtime::Canvas => (
+				"canvas/target/release/liminal-canvas",
+				"`cargo build --release -p liminal-canvas` in canvas/",
+			),
 		}
 	}
+}
+
+/// Light or dark, for a Lintel frame.
+#[derive(ts_rs::TS)]
+#[ts(export)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Scheme {
+	#[default]
+	Light,
+	Dark,
+}
+
+impl Scheme {
+	fn name(self) -> &'static str {
+		match self {
+			Scheme::Light => "light",
+			Scheme::Dark => "dark",
+		}
+	}
+}
+
+/// How a page is drawn, beyond the target's own runtime.
+#[derive(ts_rs::TS)]
+#[ts(export)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RenderOptions {
+	/// Draw the page with the Lintel runner whatever the target's renderer: what the target would
+	/// show as a `canvas` target with the same theme (the Runtime screen's Lintel card).
+	#[serde(default)]
+	pub lintel: bool,
+	/// Light or dark, for a Lintel frame; light when not given. The retro runtimes ignore it.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	#[ts(optional)]
+	pub scheme: Option<Scheme>,
 }
 
 /// Whether one runtime can be rendered here, and what to install when it cannot.
@@ -201,6 +258,11 @@ pub struct RenderSpec {
 	pub keys: Vec<String>,
 	/// A run that goes past the last page before copying really installs: use a throwaway prefix.
 	pub fresh: bool,
+	/// Canvas: the `--answer key=value` pairs, the scheme, and the theme's colour files to put
+	/// beside the runner (`theme-light.json`, `theme-dark.json`). `lpk` holds the `.lip`.
+	pub answers: Vec<String>,
+	pub scheme: Scheme,
+	pub sidecars: Vec<(String, Vec<u8>)>,
 }
 
 /// Where a render looks for a runtime: the paths saved in Preferences and the project's folder,
@@ -280,6 +342,24 @@ impl Default for ShellRunner {
 
 impl RenderRunner for ShellRunner {
 	fn tools(&self, search: &RuntimeSearch) -> Vec<RealRenderTool> {
+		// The canvas runner draws on its own: no display, no Wine, no script.
+		let canvas = {
+			let found = self.runtime_exe(Runtime::Canvas, search);
+			RealRenderTool {
+				runtime: Runtime::Canvas,
+				ready: found.is_ok(),
+				missing: if found.is_ok() {
+					Vec::new()
+				} else {
+					vec!["the canvas runner for this machine".to_owned()]
+				},
+				hint: if found.is_ok() {
+					String::new()
+				} else {
+					Runtime::Canvas.where_to_set()
+				},
+			}
+		};
 		[Runtime::Win32, Runtime::Win16, Runtime::Dos]
 			.into_iter()
 			.map(|rt| {
@@ -300,7 +380,7 @@ impl RenderRunner for ShellRunner {
 				need("xvfb-run", "Install Xvfb (xorg-server-xvfb or xvfb).");
 				match rt {
 					Runtime::Win32 | Runtime::Win16 => need("wine", "Install Wine."),
-					Runtime::Dos => {}
+					Runtime::Dos | Runtime::Canvas => {}
 				}
 				if rt == Runtime::Win16 {
 					need("xdotool", "Install xdotool.");
@@ -336,6 +416,7 @@ impl RenderRunner for ShellRunner {
 					missing,
 				}
 			})
+			.chain(std::iter::once(canvas))
 			.collect()
 	}
 
@@ -346,7 +427,12 @@ impl RenderRunner for ShellRunner {
 	) -> Result<PathBuf, StudioError> {
 		let mut hints = runtime_hints(runtime.kind(), &search.runtimes, &search.root);
 		hints.search_from.extend(self.root.iter().cloned());
-		if let Ok(found) = li_build::runtimes::find(runtime.flavour(), &hints) {
+		let Some(flavour) = runtime.flavour() else {
+			return li_build::runtimes::find_canvas_host_runner(&hints)
+				.map(|found| found.path)
+				.map_err(|e| StudioError::new(ErrorKind::NotFound, e.to_string()));
+		};
+		if let Ok(found) = li_build::runtimes::find(flavour, &hints) {
 			return Ok(found.path);
 		}
 		Err(StudioError::new(
@@ -365,6 +451,9 @@ impl RenderRunner for ShellRunner {
 		out: &Path,
 		cancel: &AtomicBool,
 	) -> Result<Vec<String>, StudioError> {
+		if spec.runtime == Runtime::Canvas {
+			return run_canvas(spec, out, cancel);
+		}
 		let root = self.root.as_ref().ok_or_else(|| {
 			StudioError::new(
 				ErrorKind::NotFound,
@@ -397,7 +486,7 @@ impl RenderRunner for ShellRunner {
 			Runtime::Dos => {
 				cmd.args(["--keys", &spec.keys.join(" ")]);
 			}
-			Runtime::Win32 => {}
+			Runtime::Win32 | Runtime::Canvas => {}
 		}
 		if spec.fresh {
 			cmd.arg("--fresh");
@@ -455,6 +544,105 @@ impl RenderRunner for ShellRunner {
 		};
 		Err(StudioError::new(kind, reason))
 	}
+}
+
+/// Waits for `child`, ending it when `cancel` becomes true.
+fn wait_or_cancel(
+	child: &mut std::process::Child,
+	cancel: &AtomicBool,
+) -> Result<std::process::ExitStatus, StudioError> {
+	loop {
+		if cancel.load(Ordering::SeqCst) {
+			let _ = child.kill();
+			let _ = child.wait();
+			return Err(StudioError::new(ErrorKind::Internal, "cancelled"));
+		}
+		match child.try_wait() {
+			Ok(Some(s)) => return Ok(s),
+			Ok(None) => std::thread::sleep(Duration::from_millis(10)),
+			Err(e) => return Err(StudioError::new(ErrorKind::Internal, e)),
+		}
+	}
+}
+
+/// Runs `liminal-canvas --shot`: the `.lip` installed headless in a scratch home up to the step, that
+/// page drawn to `out`. Nothing outside the scratch folder is touched, even for a step after the
+/// commit. The theme's colour files are read from beside the program, so with any to carry the
+/// runner is copied into the scratch folder with them.
+fn run_canvas(
+	spec: &RenderSpec,
+	out: &Path,
+	cancel: &AtomicBool,
+) -> Result<Vec<String>, StudioError> {
+	let began = Instant::now();
+	let work = tempfile::tempdir().map_err(|e| StudioError::io("temporary folder", e))?;
+	let lip = work.path().join("payload.lip");
+	std::fs::write(&lip, &spec.lpk).map_err(|e| StudioError::io(&lip, e))?;
+	let home = work.path().join("home");
+	let tmp = work.path().join("tmp");
+	for dir in [&home, &tmp] {
+		std::fs::create_dir_all(dir).map_err(|e| StudioError::io(dir, e))?;
+	}
+	let exe = if spec.sidecars.is_empty() {
+		spec.exe.clone()
+	} else {
+		let bin = work.path().join("bin");
+		std::fs::create_dir_all(&bin).map_err(|e| StudioError::io(&bin, e))?;
+		let copy = bin.join(li_build::runtimes::canvas_host_runner_name());
+		std::fs::copy(&spec.exe, &copy).map_err(|e| StudioError::io(&copy, e))?;
+		for (name, bytes) in &spec.sidecars {
+			let path = bin.join(name);
+			std::fs::write(&path, bytes).map_err(|e| StudioError::io(&path, e))?;
+		}
+		copy
+	};
+	let log = work.path().join("canvas.log");
+	let log_file = std::fs::File::create(&log).map_err(|e| StudioError::io(&log, e))?;
+	let mut cmd = Command::new(&exe);
+	cmd.arg("--shot")
+		.arg(&spec.step)
+		.arg("--out")
+		.arg(out)
+		.args(["--theme", spec.scheme.name(), "--scale", "1"])
+		.arg("--install-dir")
+		.arg(work.path().join("app"));
+	for answer in &spec.answers {
+		cmd.arg("--answer").arg(answer);
+	}
+	cmd.arg("install")
+		.arg("--lip")
+		.arg(&lip)
+		.env("HOME", &home)
+		.env("XDG_DATA_HOME", home.join("data"))
+		.env("XDG_CONFIG_HOME", home.join("config"))
+		.env("XDG_CACHE_HOME", home.join("cache"))
+		.env("TMPDIR", &tmp)
+		.current_dir(work.path())
+		.stdin(Stdio::null())
+		.stdout(Stdio::null())
+		.stderr(Stdio::from(log_file));
+	let mut child = cmd.spawn().map_err(|e| {
+		StudioError::new(
+			ErrorKind::NotFound,
+			format!("could not start the canvas runner {}: {e}", exe.display()),
+		)
+	})?;
+	let status = wait_or_cancel(&mut child, cancel)?;
+	let said = std::fs::read_to_string(&log).unwrap_or_default();
+	if status.success() && out.is_file() {
+		return Ok(vec![format!("shot {:.2}s", began.elapsed().as_secs_f64())]);
+	}
+	let reason = said
+		.lines()
+		.rev()
+		.find_map(|l| l.strip_prefix("liminal-canvas: "))
+		.unwrap_or("the canvas runner drew nothing")
+		.to_owned();
+	let kind = match status.code() {
+		Some(2) => ErrorKind::InvalidInput,
+		_ => ErrorKind::Backend,
+	};
+	Err(StudioError::new(kind, reason))
 }
 
 /// A render planned: what to run and the key it will be cached under.
@@ -523,6 +711,9 @@ fn plan(
 		page: run.ordinal,
 		keys,
 		fresh: commit_or_later,
+		answers: Vec::new(),
+		scheme: Scheme::Light,
+		sidecars: Vec::new(),
 	};
 	let mut h = Sha256::new();
 	let mut part = |label: &str, bytes: &[u8]| {
@@ -540,6 +731,120 @@ fn plan(
 	part("keys", spec.keys.join(" ").as_bytes());
 	let key = hex(&h.finalize());
 	Ok(Plan { spec, key })
+}
+
+/// The target the `.lip` names: the `os-arch` id, or `os-arch:renderer` when the project has more
+/// than one target of that id, as `liminst build` writes it.
+fn bundle_target(eng: &li_engine::Project, t: &li_model::Target) -> String {
+	let same = eng
+		.installer
+		.targets
+		.iter()
+		.filter(|x| x.id == t.id)
+		.count();
+	if same > 1 { t.full_id() } else { t.id.clone() }
+}
+
+/// Plans a Lintel frame of `step` for `target`: the project bundled as the build bundles it, drawn
+/// by this machine's canvas runner. The target need not be a `canvas` one: the runner draws its
+/// theme as the Lintel window would.
+/// The SHA-256 of a canvas runner, remembered by its path, size and modified time: the runner is about
+/// 14 MB, and hashing it for every key would cost more than the frame itself.
+fn runner_digest(exe: &Path) -> Result<[u8; 32], StudioError> {
+	type Seen = BTreeMap<PathBuf, (u64, SystemTime, [u8; 32])>;
+	static SEEN: Mutex<Seen> = Mutex::new(BTreeMap::new());
+	let meta = std::fs::metadata(exe).map_err(|e| StudioError::io(exe, e))?;
+	let modified = meta.modified().unwrap_or(UNIX_EPOCH);
+	let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+	if let Some((len, when, digest)) = seen.get(exe)
+		&& *len == meta.len()
+		&& *when == modified
+	{
+		return Ok(*digest);
+	}
+	let bytes = std::fs::read(exe).map_err(|e| StudioError::io(exe, e))?;
+	let digest: [u8; 32] = Sha256::digest(&bytes).into();
+	seen.insert(exe.to_owned(), (meta.len(), modified, digest));
+	Ok(digest)
+}
+
+fn plan_canvas(
+	runner: &dyn RenderRunner,
+	eng: &li_engine::Project,
+	search: &RuntimeSearch,
+	target: &str,
+	step: &str,
+	state: &Map<String, Value>,
+	scheme: Scheme,
+) -> Result<Plan, StudioError> {
+	let t = eng
+		.installer
+		.targets
+		.iter()
+		.find(|t| t.full_id() == target)
+		.or_else(|| eng.target(target))
+		.ok_or_else(|| StudioError::NotFound(format!("target `{target}`")))?;
+	if step.is_empty() {
+		return Err(StudioError::invalid("step", "name the step to draw"));
+	}
+	let answers: Vec<String> = string_state(state)?
+		.into_iter()
+		.map(|(k, v)| format!("{k}={v}"))
+		.collect();
+	let payload = li_engine::pack_payload(eng, &t.id)
+		.map_err(|e| StudioError::new(ErrorKind::Backend, e.to_string()))?;
+	// The version the pages show: the project's, or a sample one while it is read from elsewhere.
+	let version =
+		li_build::build::resolve_version(eng, None).unwrap_or_else(|_| "1.0.0".to_owned());
+	let lip =
+		li_engine::bundle::bundle_project(eng, &payload, &bundle_target(eng, t), &version, None)
+			.map_err(|e| StudioError::new(ErrorKind::Backend, e.to_string()))?;
+	let mut sidecars = Vec::new();
+	if let Some(theme) = eng.theme_id_for(t).and_then(|id| eng.themes.get(id)) {
+		for (file, packed) in li_build::canvas_theme::CANVAS_THEME_FILES
+			.iter()
+			.zip(["theme-light.json", "theme-dark.json"])
+		{
+			if let Ok(bytes) = std::fs::read(theme.dir.join(file)) {
+				sidecars.push((packed.to_owned(), bytes));
+			}
+		}
+	}
+	let exe = runner.runtime_exe(Runtime::Canvas, search)?;
+	let exe_digest = runner_digest(&exe)?;
+	let mut h = Sha256::new();
+	let mut part = |label: &str, bytes: &[u8]| {
+		h.update(label.as_bytes());
+		h.update((bytes.len() as u64).to_le_bytes());
+		h.update(bytes);
+	};
+	part("script", CANVAS_VERSION.as_bytes());
+	part("runtime", Runtime::Canvas.name().as_bytes());
+	part("runtime-build", &exe_digest);
+	part("project", &Sha256::digest(&lip));
+	part("step", step.as_bytes());
+	part("answers", answers.join("\n").as_bytes());
+	part("scheme", scheme.name().as_bytes());
+	for (name, bytes) in &sidecars {
+		part(name, bytes);
+	}
+	let key = hex(&h.finalize());
+	Ok(Plan {
+		spec: RenderSpec {
+			runtime: Runtime::Canvas,
+			exe,
+			lpk: lip,
+			step: step.to_owned(),
+			play: String::new(),
+			page: 0,
+			keys: Vec::new(),
+			fresh: true,
+			answers,
+			scheme,
+			sidecars,
+		},
+		key,
+	})
 }
 
 fn b64(bytes: &[u8]) -> String {
@@ -666,10 +971,31 @@ impl Studio {
 		target: &str,
 		step: &str,
 		state: &Map<String, Value>,
+		options: &RenderOptions,
 	) -> Result<Plan, StudioError> {
 		let runner = self.render_runner();
-		let root = self.with_project(|p| Ok(p.root.clone()))?;
+		let (root, eng) =
+			self.with_project(|p| Ok((p.root.clone(), crate::engine::engine_project(p)?)))?;
 		let search = self.runtime_search(root.clone());
+		let canvas = options.lintel
+			|| eng
+				.installer
+				.targets
+				.iter()
+				.find(|t| t.full_id() == target)
+				.or_else(|| eng.target(target))
+				.is_some_and(|t| t.renderer == "canvas");
+		if canvas {
+			return plan_canvas(
+				runner.as_ref(),
+				&eng,
+				&search,
+				target,
+				step,
+				state,
+				options.scheme.unwrap_or_default(),
+			);
+		}
 		plan(runner.as_ref(), &root, &search, target, step, state)
 	}
 
@@ -696,7 +1022,18 @@ impl Studio {
 		step: &str,
 		state: &Map<String, Value>,
 	) -> Result<RealRenderKey, StudioError> {
-		let plan = self.render_plan(target, step, state)?;
+		self.real_render_key_with(target, step, state, &RenderOptions::default())
+	}
+
+	/// [`Studio::real_render_key`] with the render's options: a Lintel frame, and its scheme.
+	pub fn real_render_key_with(
+		&self,
+		target: &str,
+		step: &str,
+		state: &Map<String, Value>,
+		options: &RenderOptions,
+	) -> Result<RealRenderKey, StudioError> {
+		let plan = self.render_plan(target, step, state, options)?;
 		let cached = self
 			.render_cache()
 			.join(format!("{}.png", plan.key))
@@ -716,7 +1053,18 @@ impl Studio {
 		step: &str,
 		state: &Map<String, Value>,
 	) -> Result<RealRenderJob, StudioError> {
-		let plan = self.render_plan(target, step, state)?;
+		self.real_render_start_with(target, step, state, &RenderOptions::default())
+	}
+
+	/// [`Studio::real_render_start`] with the render's options: a Lintel frame, and its scheme.
+	pub fn real_render_start_with(
+		&self,
+		target: &str,
+		step: &str,
+		state: &Map<String, Value>,
+		options: &RenderOptions,
+	) -> Result<RealRenderJob, StudioError> {
+		let plan = self.render_plan(target, step, state, options)?;
 		let cache = self.render_cache();
 		let runner = self.render_runner();
 		let tools = runner.tools(&self.runtime_search(self.with_project(|p| Ok(p.root.clone()))?));
@@ -1272,6 +1620,199 @@ mod tests {
 				again.elapsed().as_millis()
 			);
 		}
+	}
+
+	/// A stand-in for `liminal-canvas`: it writes its arguments, its environment's `HOME` and the colour
+	/// files beside it to `calls.txt` next to itself, and a tiny PNG to `--out`.
+	fn fake_canvas(dir: &Path) -> PathBuf {
+		use std::os::unix::fs::PermissionsExt;
+		let bin = dir.join("canvas-bin");
+		fs::create_dir_all(&bin).unwrap();
+		let exe = bin.join("liminal-canvas");
+		let log = bin.join("calls.txt");
+		fs::write(
+			&exe,
+			format!(
+				"#!/bin/sh\nhere=$(dirname \"$0\")\necho \"$@ HOME=$HOME light=$(cat \"$here/theme-light.json\" 2>/dev/null)\" >> {}\nout=\"\"\nwhile [ $# -gt 0 ]; do [ \"$1\" = --out ] && out=\"$2\"; [ \"$1\" = --shot ] && [ \"$2\" = nowhere ] && {{ echo 'liminal-canvas: no page for the step `nowhere`' >&2; exit 1; }}; shift; done\nprintf '\\211PNG' > \"$out\"\n",
+				log.display()
+			),
+		)
+		.unwrap();
+		fs::set_permissions(&exe, fs::Permissions::from_mode(0o755)).unwrap();
+		exe
+	}
+
+	#[test]
+	fn a_lintel_frame_is_drawn_by_the_canvas_runner_and_cached_by_scheme() {
+		let (dir, s, _) = open_example("planboard");
+		s.set_real_render(Arc::new(ShellRunner::new()), dir.path().join("cache"));
+		let exe = fake_canvas(dir.path());
+		s.set_build_runtime(RuntimeKind::CanvasHostRunner, Some(exe.to_str().unwrap()))
+			.unwrap();
+		let canvas = s
+			.real_render_tools()
+			.into_iter()
+			.find(|t| t.runtime == Runtime::Canvas)
+			.unwrap();
+		assert!(canvas.ready, "{canvas:?}");
+		// A `canvas` target is drawn by the runner without asking.
+		let target = "windows-x86_64:canvas";
+		let key = s.real_render_key(target, "welcome", &Map::new()).unwrap();
+		assert_eq!((key.runtime, key.cached), (Runtime::Canvas, false));
+		let job = s.real_render_start(target, "welcome", &Map::new()).unwrap();
+		let done = wait_done(&s, &job.job);
+		assert_eq!(done.state, RenderState::Done, "{:?}", done.error);
+		let img = done.image.unwrap();
+		assert_eq!(
+			(img.runtime, img.key.as_str()),
+			(Runtime::Canvas, key.key.as_str())
+		);
+		let calls = fs::read_to_string(exe.with_file_name("calls.txt")).unwrap();
+		assert!(calls.contains("--shot welcome --out"), "{calls}");
+		assert!(calls.contains("--theme light --scale 1"), "{calls}");
+		assert!(calls.contains("install --lip"), "{calls}");
+		// A scratch home, never the person's.
+		assert!(
+			!calls.contains(&format!(
+				"HOME={} ",
+				std::env::var("HOME").unwrap_or_default()
+			)),
+			"{calls}"
+		);
+		// The second look comes from the cache; dark is another picture.
+		assert!(
+			s.real_render_key(target, "welcome", &Map::new())
+				.unwrap()
+				.cached
+		);
+		let again = s.real_render_start(target, "welcome", &Map::new()).unwrap();
+		assert!(again.image.unwrap().cached);
+		let dark = RenderOptions {
+			lintel: false,
+			scheme: Some(Scheme::Dark),
+		};
+		let dark_key = s
+			.real_render_key_with(target, "welcome", &Map::new(), &dark)
+			.unwrap();
+		assert_ne!(dark_key.key, key.key);
+		assert!(!dark_key.cached);
+		// An edit to the project is another key.
+		let mut state = Map::new();
+		state.insert("licence.accepted".into(), Value::String("yes".into()));
+		assert_ne!(
+			s.real_render_key(target, "welcome", &state).unwrap().key,
+			key.key
+		);
+	}
+
+	#[test]
+	fn any_windows_target_can_be_drawn_as_the_lintel_window_would_draw_it() {
+		let (dir, s, root) = open_example("lt-fizz");
+		s.set_real_render(Arc::new(ShellRunner::new()), dir.path().join("cache"));
+		let exe = fake_canvas(dir.path());
+		s.set_build_runtime(RuntimeKind::CanvasHostRunner, Some(exe.to_str().unwrap()))
+			.unwrap();
+		let web = "windows-x86_64:web";
+		// Without the option, a web target is not a runtime the Studio renders.
+		assert!(s.real_render_key(web, "welcome", &Map::new()).is_err());
+		let lintel = RenderOptions {
+			lintel: true,
+			scheme: Some(Scheme::Dark),
+		};
+		let key = s
+			.real_render_key_with(web, "welcome", &Map::new(), &lintel)
+			.unwrap();
+		assert_eq!(key.runtime, Runtime::Canvas);
+		// The theme's colour files go beside the runner, and change the key.
+		let colours = root.join("themes/fizz-modern/canvas");
+		fs::create_dir_all(&colours).unwrap();
+		fs::write(colours.join("light.json"), "{\"roles\":{}}").unwrap();
+		let with_colours = s
+			.real_render_key_with(web, "welcome", &Map::new(), &lintel)
+			.unwrap();
+		assert_ne!(with_colours.key, key.key);
+		let job = s
+			.real_render_start_with(web, "welcome", &Map::new(), &lintel)
+			.unwrap();
+		let done = wait_done(&s, &job.job);
+		assert_eq!(done.state, RenderState::Done, "{:?}", done.error);
+		let calls = fs::read_to_string(exe.with_file_name("calls.txt")).unwrap();
+		assert!(calls.contains("--theme dark"), "{calls}");
+		assert!(calls.contains("light={\"roles\":{}}"), "{calls}");
+		// A step the flow never shows is the runner's own sentence.
+		let job = s
+			.real_render_start_with(web, "nowhere", &Map::new(), &lintel)
+			.unwrap();
+		let failed = wait_done(&s, &job.job);
+		assert_eq!(failed.state, RenderState::Failed);
+		assert!(
+			failed
+				.error
+				.unwrap()
+				.message
+				.contains("no page for the step `nowhere`")
+		);
+	}
+
+	#[test]
+	fn a_missing_canvas_runner_says_where_to_name_one() {
+		let (dir, s, _) = open_example("planboard");
+		s.set_real_render(Arc::new(ShellRunner::new()), dir.path().join("cache"));
+		s.load_build_runtimes(BuildRuntimes {
+			canvas_host_runner: Some(dir.path().join("none").display().to_string()),
+			..BuildRuntimes::default()
+		});
+		let canvas = s
+			.real_render_tools()
+			.into_iter()
+			.find(|t| t.runtime == Runtime::Canvas)
+			.unwrap();
+		assert!(!canvas.ready);
+		assert_eq!(canvas.missing, ["the canvas runner for this machine"]);
+		assert!(
+			canvas.hint.contains("Preferences > Runtimes"),
+			"{}",
+			canvas.hint
+		);
+		let e = s
+			.real_render_start("windows-x86_64:canvas", "welcome", &Map::new())
+			.unwrap_err();
+		assert!(e.to_string().contains("canvas"), "{e}");
+	}
+
+	/// The Lintel frame's budgets with the real runner (`LIMINST_CANVAS_HOST_RUNNER` or a checkout's
+	/// release build): `cargo nextest run -p li-studio --run-ignored only a_real_lintel_frame --no-capture`.
+	#[test]
+	#[ignore = "needs a built canvas runner; a manual check of the frame's budgets"]
+	fn a_real_lintel_frame_is_quick() {
+		let (dir, s, _) = open_example("planboard");
+		s.set_real_render(Arc::new(ShellRunner::new()), dir.path().join("cache"));
+		let target = "windows-x86_64:canvas";
+		let options = RenderOptions {
+			lintel: true,
+			scheme: Some(Scheme::Dark),
+		};
+		let began = Instant::now();
+		let job = s
+			.real_render_start_with(target, "welcome", &Map::new(), &options)
+			.unwrap();
+		let done = wait_done(&s, &job.job);
+		assert_eq!(done.state, RenderState::Done, "{:?}", done.error);
+		let uncached = began.elapsed();
+		let again = Instant::now();
+		let second = s
+			.real_render_start_with(target, "welcome", &Map::new(), &options)
+			.unwrap();
+		let cached = again.elapsed();
+		assert!(second.image.unwrap().cached);
+		println!(
+			"Lintel frame: {} ms uncached ({} ms in the runner), {} ms cached",
+			uncached.as_millis(),
+			done.elapsed_ms,
+			cached.as_millis()
+		);
+		assert!(uncached < Duration::from_secs(1), "{uncached:?}");
+		assert!(cached < Duration::from_millis(100), "{cached:?}");
 	}
 
 	#[test]

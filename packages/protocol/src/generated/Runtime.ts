@@ -3,4 +3,4 @@
 /**
  * The runtime a picture is made with.
  */
-export type Runtime = "win32" | "win16" | "dos";
+export type Runtime = "win32" | "win16" | "dos" | "canvas";

@@ -341,6 +341,7 @@ export const enMessages = {
 	'runtime.win32': 'Windows 95',
 	'runtime.win16': 'Windows 3.1',
 	'runtime.dos': 'DOS',
+	'runtime.canvas': 'Lintel',
 	// translator: Label of a badge naming how close the preview is to the installer, with a link to the checks below.
 	'fidelity.label': 'Fidelity',
 	'fidelity.real': 'Real: the installer’s own terminal',
@@ -1817,6 +1818,14 @@ export const enMessages = {
 	'prefs.winuiRuntime.title': 'Choose the WinUI 3 shell’s folder',
 	'prefs.winuiRuntime.desc':
 		'The folder of the WinUI 3 shell a WinUI 3 target’s setup.exe carries: LiminalSetup.exe, li_setup.dll and the Windows App SDK beside them. The WinUI shell CI job makes it as a zip; unzip it. Left empty, the Studio looks in the environment, then in this repository’s winui/out/shell. With none, the build skips setup.exe and says so.',
+	'prefs.canvasRuntime.label': 'Lintel runner',
+	'prefs.canvasRuntime.title': 'Choose the Lintel runner, liminal-canvas.exe',
+	'prefs.canvasRuntime.desc':
+		'The Windows program a Lintel target’s setup.exe carries, liminal-canvas.exe. The Studio looks for it in this order: the file named here, LIMINST_CANVAS_RUNNER, then this repository’s canvas/target/x86_64-pc-windows-msvc/release. With none, the build skips setup.exe and says so, and the Lintel card shows an estimate of its size.',
+	'prefs.canvasHostRuntime.label': 'Lintel runner for previews',
+	'prefs.canvasHostRuntime.title': 'Choose the Lintel runner built for this computer',
+	'prefs.canvasHostRuntime.desc':
+		'The Lintel runner built for this computer, liminal-canvas. It draws the Lintel card’s preview with the window’s own pixels, and its size is a Linux target’s. The Studio looks for it in this order: the file named here, LIMINST_CANVAS_HOST_RUNNER, then this repository’s canvas/target/release. With none, the card draws an approximate look.',
 	'prefs.runtime.desc':
 		'The SETUP.EXE a build carries. Left empty, the Studio looks in the environment, then in this repository’s own build of it. It never builds one; the Build panel asks for the file when none is found.',
 	'prefs.webRunner.desc':
@@ -2186,6 +2195,9 @@ export const enMessages = {
 	'runtime.card.previewLoading': 'Drawing the preview…',
 	'runtime.card.refused': 'Not available: {reason}',
 	'runtime.card.notBuilt': 'Spike in progress; not built yet',
+	'runtime.card.lintelApproximate': 'Approximate: Lintel draws this page itself',
+	'runtime.card.lintelFrame': 'Drawn by the Lintel runner',
+	'runtime.card.lintelDrawing': 'Drawing the Lintel frame…',
 	'runtime.card.theme': 'Theme for {name}',
 	'runtime.card.useTheme': 'Choose with this theme',
 	'runtime.history.choose': 'Choose {option} for {target}',
@@ -2244,7 +2256,7 @@ export const enMessages = {
 	'runtime.note.draws-own-title-bar': 'Lintel draws its own title bar.',
 	'runtime.note.no-backdrop': 'No Mica or Acrylic yet.',
 	'runtime.note.linux-window-not-built':
-		'The window is not built for Linux yet: a Linux build installs through the terminal engine.',
+		'A Linux build still installs through the terminal engine: the Lintel window is not packaged for Linux yet.',
 	'runtime.checks.title': 'Checks for this target',
 	'runtime.settings.title': 'Settings for {name}',
 	'runtime.settings.none': 'This option has no settings.',
