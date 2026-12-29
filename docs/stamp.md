@@ -48,6 +48,7 @@ The crate takes plain data and knows nothing of a project; `li-build` derives th
 | `pe::inspect(exe) -> PeInfo` | The checked headers and sections |
 | `ne::stamp_icon_groups(exe, &[(group, &IconSet)])`, `ne::replace_icon(exe, id, &IconImage)` | The NE file with the images replaced |
 | `read::pe_resources`, `read::icon_group`, `read::version_info`, `read::ne_resources` | Readers for tests and previews |
+| `read::pe_has_icon` | Whether a PE has an `RT_GROUP_ICON`, reading only the tree's root (named entries below it are fine); the build asks it of a product's main program (D282) |
 | `DEFAULT_RSRC_BUDGET` | 72 KiB: the most the default section may take |
 
 Table 2. The public API.

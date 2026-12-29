@@ -314,3 +314,21 @@ fn a_real_runtime_stamps_when_present() {
 		out.rsrc_rva
 	);
 }
+
+#[test]
+fn a_file_has_an_icon_only_when_an_icon_group_is_stamped() {
+	let exe = synthetic_pe();
+	assert!(!read::pe_has_icon(&exe).unwrap(), "no resources at all");
+	let with_icons = pe::stamp(&exe, &small_stamp()).unwrap().bytes;
+	assert!(read::pe_has_icon(&with_icons).unwrap());
+	let mut no_icons = small_stamp();
+	no_icons.setup_icon = None;
+	no_icons.uninstall_icon = None;
+	let manifest_only = pe::stamp(&exe, &no_icons).unwrap().bytes;
+	assert!(
+		!read::pe_has_icon(&manifest_only).unwrap(),
+		"a version and a manifest, no icon"
+	);
+	// A 44-byte stub (Lt. Fizz's programs) is no PE at all.
+	assert!(read::pe_has_icon(b"MZ this is a stub, not a Windows program....").is_err());
+}

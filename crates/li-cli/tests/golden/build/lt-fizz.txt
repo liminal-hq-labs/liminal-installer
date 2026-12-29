@@ -50,7 +50,7 @@ d64375169a40c59a2899e09a6cb8981976e2d5521b2bd6486fecfdadb3cad46d        256  win
 dc5bb8fd81a2edb07d89a32a7ccb759bada5d7efa85e2594401000d5363483fe     140000  win16/SETUP.EXE
 2ea8026a03b335a9ebce6457f5bc629fe17f7c5a09f1d6819a17a18bc5021198       3117  win16/SETUP.LPK
 == build windows-x86:win32-classic (exit 0)
-files: <tmp>/out/win32 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 177 bytes installed from a 2672-byte pack)
+files: <tmp>/out/win32 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 177 bytes installed from a 2685-byte pack)
 warning: win32-runtime-not-stamped: the Win32 runtime was carried as it is, with no icon or Version tab (not a PE file: no MZ signature)
 warning: flow install, step sound-card: `builtin:detect-sound` probes DOS sound hardware and is skipped on Windows
 warning: flow `launch` is not used by the Windows runtime, which runs `install` and `uninstall`
@@ -59,11 +59,11 @@ warning: flow `update` is not used by the Windows runtime, which runs `install` 
 floppy-1440: <tmp>/out/lt-fizz-1.2.3-windows-x86-1440.img
 zip: <tmp>/out/lt-fizz-1.2.3-windows-x86.zip
 -- files
-2f21580f0ae26f19760da971be79aae86feb7985909902cbafc1d13b4a4db92f    1474560  lt-fizz-1.2.3-windows-x86-1440.img
-0d7d9f50a635e4d2d6db25f3ef53ba0436d018d02a1020ae2d6969d37f7e9c4d     143230  lt-fizz-1.2.3-windows-x86.zip
+3908e6cb9426aa5f9f3349b584bf8ed3e11b525ea622f4dbca2aa3781e725abd    1474560  lt-fizz-1.2.3-windows-x86-1440.img
+71decf37a424827bee3b5ee1443378a9ebae93d4772c6696c596b814fc885883     143243  lt-fizz-1.2.3-windows-x86.zip
 0c8472425f7c8f6dc3836719bce5b90993c0cdc8180ba55c6584a16832175f06        252  win32/README.TXT
 dc5bb8fd81a2edb07d89a32a7ccb759bada5d7efa85e2594401000d5363483fe     140000  win32/SETUP.EXE
-30b4d9c49a98008d91357505c8daad2073c56610ff27f9da0f5ae8ccc179b8e6       2672  win32/SETUP.LPK
+40d1ebc99f39def37d9aed13f66844e888a37a56e19a7bba9435b9c582b3795e       2685  win32/SETUP.LPK
 == build windows-x86_64:win32-classic (exit 0)
 setup-exe: `setup-exe` is not available yet; skipped
 msix: <tmp>/out/AppxManifest.xml (wrote the manifest; package and sign with `makeappx` and `signtool`)
@@ -76,9 +76,10 @@ msix: <tmp>/out/AppxManifest.xml (wrote the manifest; package and sign with `mak
 -- files
 a0bb99f978e1342ba500e74642e2755eac0490b5dc09486e23e1d51d09906756       1272  AppxManifest.xml
 1c54f78d14d8ce322ff3638c2974978ad1ba94763ac767c708b6601023033eab        299  web/liminal-runner.placeholder
-b53ad53d0f9df74ed69b48dc8e888a26105bdcd7feb1db582343224b5b549ac2        671  web/manifest.json
-ae9a2fa477d060041ddf711fe82b3d7b81c07feefb842ab2c1d44447fc7ae720     194814  web/payload.lip
+59700e94cbdce3fd3fe143e969f77cfafa0078569a8569b7db9094276394a41b        671  web/manifest.json
+ac1aa9789edefb151367e4988d66eebe9207a0586384f3de8d7f3c0301766574     228054  web/payload.lip
 4526a21defbc23d9ec458fede94239d557e5158cd5a31ec3aea1f49c0512e747         65  web/project/feed.pub
+cf3e17b9099e1dba25d9bef586fc5920cf63d6119466f9f363fee6e3b52fd236      33103  web/project/icon.ico
 256381095feab9f85b9c3fa36391db9841d455db2f6aac87a19555673c9dea17        163  web/project/installer/LICENCE.TXT
 7c92092412f80a83873d595b82fe79f5d71afd3429ea9d250936ce98789881c4       1661  web/project/installer/components.toml
 bd4547327e7728d97c3204df0011eab60f9563a8abb460741f3fe3dab76bd7af        986  web/project/installer/flows/install.flow.json

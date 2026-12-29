@@ -21,14 +21,12 @@ pub use crate::ne::{NeResource, resources as ne_resources};
 /// The most directory entries read in one tree, at every level together.
 pub const MAX_TREE_ENTRIES: usize = 65536;
 
-/// The resources of a PE file. A file with no resource directory gives an empty set. Named
-/// types, ids or languages are refused: nothing this crate writes or reads uses them.
-pub fn pe_resources(exe: &[u8]) -> Result<ResourceSet> {
-	let info = inspect(exe)?;
+/// The resource section's tree of a PE file, from its root directory to the section's end, or
+/// `None` for a file with no resource directory.
+fn resource_tree<'a>(exe: &'a [u8], info: &crate::pe::PeInfo) -> Result<Option<&'a [u8]>> {
 	let (rva, len) = info.resource_directory();
-	let mut set = ResourceSet::new();
 	if (rva, len) == (0, 0) {
-		return Ok(set);
+		return Ok(None);
 	}
 	let section =
 		info.sections
@@ -44,12 +42,41 @@ pub fn pe_resources(exe: &[u8]) -> Result<ResourceSet> {
 		));
 	}
 	let base = section.raw_pointer as u64 + start as u64;
-	let tree = slice(
+	slice(
 		exe,
 		base,
 		(section.raw_size - start) as u64,
 		"the resource section",
-	)?;
+	)
+	.map(Some)
+}
+
+/// Whether a PE file has an `RT_GROUP_ICON`, the icon Explorer and Installed apps show for
+/// `file.exe,0`. Only the tree's root is read, so a file whose resources below it are named, which
+/// [`pe_resources`] refuses, is read too.
+pub fn pe_has_icon(exe: &[u8]) -> Result<bool> {
+	let info = inspect(exe)?;
+	let Some(tree) = resource_tree(exe, &info)? else {
+		return Ok(false);
+	};
+	let named = u16_at(tree, 12, "a resource directory")? as u64;
+	let ids = u16_at(tree, 14, "a resource directory")? as u64;
+	for n in named..named + ids {
+		if u32_at(tree, 16 + 8 * n, "a resource directory entry")? == RT_GROUP_ICON as u32 {
+			return Ok(true);
+		}
+	}
+	Ok(false)
+}
+
+/// The resources of a PE file. A file with no resource directory gives an empty set. Named
+/// types, ids or languages are refused: nothing this crate writes or reads uses them.
+pub fn pe_resources(exe: &[u8]) -> Result<ResourceSet> {
+	let info = inspect(exe)?;
+	let mut set = ResourceSet::new();
+	let Some(tree) = resource_tree(exe, &info)? else {
+		return Ok(set);
+	};
 	let mut budget = Budget::default();
 	for (kind, kind_at) in directory(tree, 0, true, &mut budget)? {
 		for (id, id_at) in directory(tree, kind_at, true, &mut budget)? {

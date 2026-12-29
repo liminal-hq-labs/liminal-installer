@@ -143,6 +143,20 @@ fn add_or_remove_programs_gets_the_icon_size_date_links_and_no_buttons() {
 }
 
 #[test]
+fn a_named_icon_replaces_a_main_program_that_has_none() {
+	// The build names the setup program's product icon when the main program has no icon (D282).
+	let root = tempfile::tempdir().unwrap();
+	let mut metadata = full_metadata();
+	metadata.push((META_ICON, "UNINST.EXE,0".into()));
+	let (project, data) = project(FORMAT, metadata, true);
+	let mut p = machine(root.path(), data);
+	run_install(&mut p, &project);
+	let text = &p.registry["tool"];
+	let get = |k: &str| text.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str());
+	assert_eq!(get("DisplayIcon"), Some("C:\\APP\\UNINST.EXE,0"));
+}
+
+#[test]
 fn a_product_with_no_links_or_program_shows_the_uninstallers_icon_and_writes_no_links() {
 	let root = tempfile::tempdir().unwrap();
 	let (mut project, data) = project(FORMAT, vec![], false);

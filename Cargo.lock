@@ -1279,6 +1279,7 @@ dependencies = [
  "li-model",
  "li-render-tui",
  "li-retro",
+ "li-stamp",
  "postcard",
  "ratatui",
  "serde_json",

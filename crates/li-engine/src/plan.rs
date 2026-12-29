@@ -185,6 +185,15 @@ pub fn build_plan_scoped(
 	}
 	// A Tauri product writes the entry its own installer would (`registry.set`) instead.
 	if tauri::plan::is_windows(target) && tauri.is_none() {
+		// The product's icon, when the build found that its main program has none (D282).
+		if let Ok(bytes) = payload.read(crate::bundle::ICON_FILE) {
+			mkdirs("{install}/.liminal", &mut seen, &mut ops);
+			ops.push(Operation::Copy {
+				from: crate::bundle::ICON_FILE.to_owned(),
+				to: APPS_ICON.to_owned(),
+				sha256: Some(li_pack::sha256_hex(&bytes)),
+			});
+		}
 		ops.push(Operation::OsRegister {
 			product: project.installer.product.id.clone(),
 			version: project.literal_version().unwrap_or_default().to_owned(),
@@ -208,6 +217,9 @@ pub fn build_plan_scoped(
 	Ok(Plan { ops })
 }
 
+/// Where an install keeps the product's icon for its Installed apps entry, when the build bundled one.
+pub const APPS_ICON: &str = "{install}/.liminal/icon.ico";
+
 /// The Installed apps values of a Windows install, from what the plan does so far. The version and
 /// the uninstall commands are the run's to fill in ([`finish_registration`]).
 fn apps_values(project: &Project, payload: &dyn Payload, ops: &[Operation]) -> Vec<String> {
@@ -219,10 +231,16 @@ fn apps_values(project: &Project, payload: &dyn Payload, ops: &[Operation]) -> V
 		})
 		.sum();
 	let icon = ops.iter().find_map(|o| match o {
-		Operation::Shortcut { target, .. } if target.to_ascii_lowercase().ends_with(".exe") => {
-			Some(format!("{target},0"))
-		}
+		Operation::Copy { to, .. } if to == APPS_ICON => Some(APPS_ICON.to_owned()),
 		_ => None,
+	});
+	let icon = icon.or_else(|| {
+		ops.iter().find_map(|o| match o {
+			Operation::Shortcut { target, .. } if target.to_ascii_lowercase().ends_with(".exe") => {
+				Some(format!("{target},0"))
+			}
+			_ => None,
+		})
 	});
 	let product = &project.installer.product;
 	let kb = u32::try_from(bytes.div_ceil(1024)).unwrap_or(u32::MAX);

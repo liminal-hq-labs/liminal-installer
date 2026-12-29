@@ -2688,6 +2688,7 @@ dependencies = [
  "li-model",
  "li-render-tui",
  "li-retro",
+ "li-stamp",
  "serde_json",
  "thiserror 2.0.21",
 ]

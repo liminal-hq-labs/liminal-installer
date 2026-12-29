@@ -57,7 +57,7 @@ use alloc::vec::Vec;
 use crate::Error;
 use crate::model::{FileEntry, Op, Project, rooted};
 #[cfg(feature = "shell-extras")]
-use crate::model::{META_HOMEPAGE, META_README, META_SUPPORT};
+use crate::model::{META_HOMEPAGE, META_ICON, META_README, META_SUPPORT};
 use crate::pack::{Crc, Pack};
 #[cfg(feature = "shell-extras")]
 use crate::platform::ArpExtra;
@@ -1027,8 +1027,15 @@ fn do_install<P: Platform>(
 				("InstallLocation", dir),
 				("UninstallString", &uninstall),
 			];
-			let mut icon = join(dir, main_exe.unwrap_or("UNINST.EXE"));
-			icon.push_str(if main_exe.is_some() { ",0" } else { ",1" });
+			let icon = match project.meta(META_ICON) {
+				// The main program has no icon, so the build named one (D282).
+				Some(chosen) => join(dir, chosen),
+				None => {
+					let mut icon = join(dir, main_exe.unwrap_or("UNINST.EXE"));
+					icon.push_str(if main_exe.is_some() { ",0" } else { ",1" });
+					icon
+				}
+			};
 			let date = p.shell().map(|s| s.install_date()).unwrap_or_default();
 			let readme = project.meta(META_README).map(|r| join(dir, r));
 			let kib = made
