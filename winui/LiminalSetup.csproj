@@ -18,6 +18,8 @@ SPDX-License-Identifier: Apache-2.0 OR MIT
 		<EnableMsixTooling>true</EnableMsixTooling>
 		<WindowsPackageType>None</WindowsPackageType>
 		<WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+		<!-- Its module initializer loads the runtime before Main; Startup.cs does the same once the shell has left a package identity it was started with (D281). -->
+		<WindowsAppSdkUndockedRegFreeWinRTInitialize>false</WindowsAppSdkUndockedRegFreeWinRTInitialize>
 		<SelfContained>true</SelfContained>
 		<PublishAot>true</PublishAot>
 		<DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>

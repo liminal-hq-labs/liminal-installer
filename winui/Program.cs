@@ -76,9 +76,14 @@ public static class Program
   [STAThread]
   static int Main(string[] args)
   {
+	if (Startup.LeavePackageIdentity(args) is int copyExitCode)
+	{
+	  return copyExitCode;
+	}
 	var options = Options.Parse(args);
 	try
 	{
+	  Startup.LoadWindowsAppRuntime();
 	  if (Native.li_abi_version() != Native.AbiVersion)
 	  {
 		Log("li_setup.dll speaks another ABI version than this shell");
