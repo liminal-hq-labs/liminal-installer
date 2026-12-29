@@ -36,3 +36,19 @@ $yes.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invok
 if (-not $proc.WaitForExit(20000)) { $proc.Kill(); throw 'the shell did not exit after Cancel' }
 if ($proc.ExitCode -ne 3) { throw "expected exit code 3 after Cancel, got $($proc.ExitCode)" }
 "smoke ok: heading found, Cancel confirmed, exit code 3"
+
+# Started with a package identity (as Settings' Installed apps list starts an uninstall), the shell starts itself again
+# without it and returns the copy's exit code: 2 for an unknown switch.
+$log = Join-Path ([IO.Path]::GetTempPath()) 'liminal-setup-winui.log'
+$before = if (Test-Path $log) { (Get-Content $log).Count } else { 0 }
+$env:LIMINAL_SETUP_ASSUME_PACKAGED = '1'
+try {
+	$relaunch = Start-Process (Join-Path $Shell 'LiminalSetup.exe') -ArgumentList @('--headless', '--no-such-switch') -PassThru -Wait
+} finally {
+	Remove-Item Env:\LIMINAL_SETUP_ASSUME_PACKAGED
+}
+$lines = if (Test-Path $log) { @(Get-Content $log | Select-Object -Skip $before) } else { @() }
+if (-not ($lines -match 'starting again without it')) { throw "the shell did not start itself again: $($lines -join ' | ')" }
+if ($lines -match 'still with a package identity') { throw 'the copy started again too' }
+if ($relaunch.ExitCode -ne 2) { throw "expected the copy's exit code 2, got $($relaunch.ExitCode)" }
+"smoke ok: started again without the package identity, exit code 2 passed back"
