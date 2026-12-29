@@ -18,6 +18,7 @@
 //! _project/feed.pub                      the pinned feed key, as hex
 //! _project/version                       the product version this build is
 //! _project/target                        the target id the payload was packed for
+//! _project/icon.ico                      the Installed apps icon, when the product's main program has none
 //! ```
 //!
 //! An update's `.lip` brings its own project, so a new version can change its flows and
@@ -39,6 +40,11 @@ pub const PINNED_KEY: &str = "_project/feed.pub";
 pub const VERSION_FILE: &str = "_project/version";
 /// Where the target id (`linux-x86_64`) sits in a bundled `.lip`.
 pub const TARGET_FILE: &str = "_project/target";
+
+/// Where the Installed apps icon sits in a bundled `.lip`: the product's icon, which a Windows build adds
+/// when the product's main program has no icon of its own (D282). The plan installs it beside the
+/// receipt and names it in the entry.
+pub const ICON_FILE: &str = "_project/icon.ico";
 
 const PROJECT_FILES: &[&str] = &["installer.toml", "components.toml", "tauri.json"];
 const PROJECT_TREES: &[&str] = &["flows/", "layouts/", "themes/", "scripts/"];
@@ -83,6 +89,18 @@ pub fn bundle_project(
 			false,
 		)?;
 	}
+	Ok(builder.build()?)
+}
+
+/// A bundled `.lip` with the Installed apps icon ([`ICON_FILE`]) added.
+pub fn add_icon(lip_bytes: &[u8], icon: &[u8]) -> Result<Vec<u8>> {
+	let lip = Lip::parse(lip_bytes)?;
+	let mut builder = LipBuilder::new();
+	for e in lip.entries().iter().filter(|e| e.path != ICON_FILE) {
+		let data = lip.read(&e.path).unwrap_or_default().to_vec();
+		builder.add(&e.path, data, e.executable)?;
+	}
+	builder.add(ICON_FILE, icon.to_vec(), false)?;
 	Ok(builder.build()?)
 }
 

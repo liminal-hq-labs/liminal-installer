@@ -316,14 +316,20 @@ fn bundle_target(req: &BuildRequest) -> String {
 pub(crate) fn lip_bytes(req: &BuildRequest) -> Result<Vec<u8>, BuildError> {
 	let plain = li_engine::pack_payload(req.project, &req.target.id)
 		.map_err(|e| BuildError::Other(e.to_string()))?;
-	li_engine::bundle::bundle_project(
+	let bundled = li_engine::bundle::bundle_project(
 		req.project,
 		&plain,
 		&bundle_target(req),
 		&req.version,
 		pinned_key(req.project)?.as_ref(),
 	)
-	.map_err(|e| BuildError::Other(e.to_string()))
+	.map_err(|e| BuildError::Other(e.to_string()))?;
+	// A Windows product whose main program has no icon gets the product's in its Installed apps row (D282).
+	match crate::apps_icon::icon_for(req, &plain) {
+		Some(icon) => li_engine::bundle::add_icon(&bundled, &icon)
+			.map_err(|e| BuildError::Other(e.to_string())),
+		None => Ok(bundled),
+	}
 }
 
 fn write_lip(info: &PackageInfo, req: &BuildRequest, dir: &Path) -> Result<PathBuf, BuildError> {

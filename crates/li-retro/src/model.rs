@@ -39,7 +39,7 @@ pub const FORMAT_SIDE: u16 = 7;
 /// compiler writes 7 only for a project that carries one, and a project older than 7 has none. Version 8
 /// is what the Windows 95 compiler writes: the side image is always written, empty or not, and a
 /// metadata list of `(key, text)` pairs follows it ([`META_HOMEPAGE`], [`META_SUPPORT`],
-/// [`META_README`], [`META_LOOK`], [`META_ACCENT`]); a runtime ignores a key it does not know.
+/// [`META_README`], [`META_LOOK`], [`META_ACCENT`], [`META_ICON`]); a runtime ignores a key it does not know.
 pub const FORMAT_MIN: u16 = 2;
 /// The metadata key of the product's web page (format 8).
 pub const META_HOMEPAGE: u8 = 1;
@@ -53,6 +53,10 @@ pub const META_LOOK: u8 = 4;
 /// The metadata key of where the modern look's banner colour comes from, `system` or `theme`; absent
 /// means `system` (format 8, `[target.win32] accent`).
 pub const META_ACCENT: u8 = 5;
+/// The metadata key of the Installed apps icon, a file below the install folder and an icon index
+/// (`UNINST.EXE,0`, the product's icon in the setup program's first group). The compiler writes it
+/// when the product's main program has no icon of its own; absent means that program, `,0` (format 8).
+pub const META_ICON: u8 = 6;
 /// The start of a destination in the machine's Windows folder: `%WINDIR%\NAME` (format 5).
 pub const WINDOWS_TOKEN: &str = "%WINDIR%";
 /// The start of a destination in the machine's system folder: `%SYSDIR%\NAME` (format 5).

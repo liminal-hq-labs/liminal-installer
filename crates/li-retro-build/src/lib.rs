@@ -231,6 +231,25 @@ pub fn side_image_file(dir: &std::path::Path, name: &str) -> Result<Vec<u8>, Str
 	Ok(bytes)
 }
 
+/// Whether the product's main program, the target of the first shortcut that starts an `.exe` (the
+/// runtime's `main_program`), is in the payload without an icon of its own. A product with no such
+/// program keeps the uninstaller's icon.
+fn main_program_lacks_icon(ops: &[Op], files: &[model::FileEntry], data: &[Vec<u8>]) -> bool {
+	let Some(target) = ops.iter().find_map(|op| match op {
+		Op::Shortcut { target, .. } if target.to_ascii_lowercase().ends_with(".exe") => {
+			Some(target)
+		}
+		_ => None,
+	}) else {
+		return false;
+	};
+	files
+		.iter()
+		.zip(data)
+		.find(|(f, _)| f.dest.eq_ignore_ascii_case(target))
+		.is_some_and(|(_, bytes)| !matches!(li_stamp::read::pe_has_icon(bytes), Ok(true)))
+}
+
 /// Compiles for any of the runtimes.
 pub fn compile_for(
 	project: &Project,
@@ -375,6 +394,11 @@ pub fn compile_for(
 			if let Some(value) = value.filter(|v| !v.is_empty()) {
 				list.push((key, value));
 			}
+		}
+		// Installed apps shows the main program's own icon; a program with none would leave the row blank, so
+		// the entry shows the product's icon from the setup program's first group instead (D282).
+		if main_program_lacks_icon(&ops, &files, &data) {
+			list.push((model::META_ICON, "UNINST.EXE,0".to_owned()));
 		}
 		// The look is written only when it is not classic, so a project that never asked for one compiles to
 		// the bytes it always did.

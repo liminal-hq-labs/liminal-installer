@@ -258,3 +258,27 @@ fn hints_walk_up_from_the_folders_named() {
 	};
 	assert!(hints.search_from.len() >= 2);
 }
+
+/// The `.lip` a build writes for `target_id`, read back.
+fn built_lip(project: &Project, target_id: &str) -> li_engine::LipPayload {
+	let tmp = tempfile::tempdir().unwrap();
+	let mut req = request(project, target_id, tmp.path());
+	req.outputs = vec!["lip".into()];
+	let report = build_target(&NativeBuilder, &req, &NoProgress, &Cancel::new()).unwrap();
+	let path = report.artefacts[0].path.clone().unwrap();
+	li_engine::LipPayload::from_bytes(&std::fs::read(path).unwrap()).unwrap()
+}
+
+#[test]
+fn a_windows_lip_carries_the_product_icon_when_the_main_program_has_none() {
+	use li_engine::Payload;
+	// Lt. Fizz's FIZZ.EXE is a stub with no icon, and the product names no icon of its own.
+	let project = Project::load(&example("lt-fizz")).unwrap();
+	let windows = built_lip(&project, "windows-x86_64");
+	assert_eq!(
+		windows.read(li_engine::bundle::ICON_FILE).unwrap(),
+		li_build::identity::DEFAULT_SETUP_ICON
+	);
+	let linux = built_lip(&project, "linux-x86_64");
+	assert!(linux.size(li_engine::bundle::ICON_FILE).is_none());
+}

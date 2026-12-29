@@ -20,6 +20,7 @@
 //!
 //! This crate has no UI dependency. With the `ts` feature its wire types derive `ts_rs::TS`.
 
+mod apps_icon;
 pub mod build;
 pub mod canvas;
 pub mod canvas_linux;

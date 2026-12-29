@@ -209,6 +209,7 @@ fn every_flipped_byte_of_a_stamped_file_is_handled() {
 			let mut f = stamped.clone();
 			f[i] ^= 1 << bit;
 			let _ = stamp(&f);
+			let _ = read::pe_has_icon(&f);
 			if let Ok(set) = read::pe_resources(&f) {
 				for g in set.ids(li_stamp::rsrc::RT_GROUP_ICON) {
 					let _ = read::icon_group(&set, g);
@@ -252,6 +253,7 @@ proptest! {
 	fn random_bytes_never_panic(data in proptest::collection::vec(any::<u8>(), 0..4096)) {
 		let _ = stamp(&data);
 		let _ = read::pe_resources(&data);
+		let _ = read::pe_has_icon(&data);
 		let _ = read::version_info(&data);
 		let _ = IconSet::parse(&data);
 		let _ = ne::resources(&data);

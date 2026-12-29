@@ -50,7 +50,7 @@ msix: <tmp>/out/AppxManifest.xml (wrote the manifest; package and sign with `mak
 -- files
 3b0ec7bc17ebff332fdb0d4f28476e3a935a686afc8517a96a019ab0836cb6d8       1209  AppxManifest.xml
 == build windows-x86:win32-classic (exit 0)
-files: <tmp>/out/win32 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 142 bytes installed from a 2225-byte pack)
+files: <tmp>/out/win32 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 142 bytes installed from a 2239-byte pack)
 warning: win32-runtime-not-stamped: the Win32 runtime was carried as it is, with no icon or Version tab (not a PE file: no MZ signature)
 warning: component `app`: URL schemes and PATH entries have no Windows equivalent and are skipped
 warning: component `cli`: URL schemes and PATH entries have no Windows equivalent and are skipped
@@ -60,11 +60,11 @@ warning: flow `update` is not used by the Windows runtime, which runs `install` 
 floppy-1440: <tmp>/out/planboard-1.2.3-windows-x86-1440.img
 zip: <tmp>/out/planboard-1.2.3-windows-x86.zip
 -- files
-4ee6afaafee172583c4c59b9e4280e23dee2b0a65241f28f637b7b9198b81649    1474560  planboard-1.2.3-windows-x86-1440.img
-e4f3720c746089b2edf0b6a9a87c903be704af43afbe529b52e6c2f4936443fe     142761  planboard-1.2.3-windows-x86.zip
+5a985f8b1194333f6c5c4ab28076a311845416049adb70d2765fc2c251f1f5fb    1474560  planboard-1.2.3-windows-x86-1440.img
+c5c3d041fa6d99e9f313d97260a3de692f886926c5422db516d765d3ff9e438d     142775  planboard-1.2.3-windows-x86.zip
 69236d29871d8f4a8404b7574416e3a9411d26d3eaab224e5a8efbf4b37bc1cf        230  win32/README.TXT
 dc5bb8fd81a2edb07d89a32a7ccb759bada5d7efa85e2594401000d5363483fe     140000  win32/SETUP.EXE
-99de4f3d3da07de0abf3bc8fa376a7236b912d7d8cd983f3921bf3ac78ad3fda       2225  win32/SETUP.LPK
+9ad5a8c556de7e5e249ab9a4bbf1fe09424e8115f329eba23c602168994f1c55       2239  win32/SETUP.LPK
 == build win16-x86:win16 (exit 0)
 files: <tmp>/out/win16 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 252 bytes installed from a 2180-byte pack)
 warning: win16-runtime-not-stamped: the Windows 3.1 runtime was carried as it is, with its own icons (not an NE file: no MZ signature)

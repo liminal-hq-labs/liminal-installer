@@ -122,6 +122,30 @@ fn a_windows_install_adds_an_installed_apps_entry_and_the_uninstall_removes_it()
 }
 
 #[test]
+fn a_bundled_icon_is_installed_and_named_in_the_entry_and_the_uninstall_removes_it() {
+	// The build bundles the product's icon when the main program has none (D282).
+	let mut m = windows();
+	let dir = Path::new(DIR);
+	let project = common::project();
+	let plain = li_engine::pack_payload(&project, "windows-x86_64").unwrap();
+	let icon = b"\0\0\x01\0an icon";
+	let lip = li_engine::bundle::add_icon(&plain, icon).unwrap();
+	let payload = li_engine::LipPayload::from_bytes(&lip).unwrap();
+	let req = windows_request(dir, Scope::User);
+	li_engine::install(&mut m, &project, &payload, &req, &mut RunOptions::default()).unwrap();
+	let kept = r"\sim\apps\Fixture\.liminal\icon.ico";
+	assert_eq!(
+		m.registry_value(&key_of("HKCU"), "DisplayIcon").as_deref(),
+		Some(kept)
+	);
+	let file = dir.join(".liminal/icon.ico");
+	assert_eq!(m.read(&file).unwrap(), icon);
+	uninstall(&mut m, dir);
+	assert!(m.kind(&file).is_none());
+	assert!(m.registry().is_empty(), "{:?}", m.registry());
+}
+
+#[test]
 fn a_machine_wide_install_writes_the_machine_list_in_the_64_bit_view() {
 	let mut m = windows().elevated();
 	let dir = Path::new(DIR);
