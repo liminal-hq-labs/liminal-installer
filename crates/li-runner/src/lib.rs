@@ -24,6 +24,7 @@ pub mod appended;
 pub mod browse;
 pub mod cli;
 pub mod feedsrc;
+pub mod plain;
 pub mod stash;
 pub mod ui;
 

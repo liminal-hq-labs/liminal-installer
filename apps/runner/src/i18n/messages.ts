@@ -48,8 +48,8 @@ export const enMessages = {
 	'runner.done.body': 'Setup is complete.',
 	// translator: Heading of the error screen.
 	'runner.failed.title': 'Setup could not finish',
-	// translator: Body of the error screen: what was done about it.
-	'runner.failed.body': 'Every change was undone. {message}',
+	// translator: Body of the error screen. {message} says what happened and what to do.
+	'runner.failed.body': '{message}',
 	// translator: Button that closes the runner.
 	'runner.close': 'Close',
 	// translator: Button that stops the work and undoes it.

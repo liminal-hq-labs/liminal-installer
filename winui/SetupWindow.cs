@@ -446,7 +446,7 @@ public sealed partial class SetupWindow : Window, IRunView, IPageHost
 	var body = kind switch
 	{
 	  "done" => Strings.DoneBody,
-	  "failed" => string.IsNullOrEmpty(endText) ? Strings.FailedBody : $"{endText}\n\n{Strings.FailedBody}",
+	  "failed" => string.IsNullOrEmpty(endText) ? Strings.FailedBody : endText,
 	  _ => Strings.WorkingBody,
 	};
 	var panel = new StackPanel { Spacing = 12 };

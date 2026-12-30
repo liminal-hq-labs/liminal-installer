@@ -241,13 +241,14 @@ impl<'a> Drive<'a> {
 		ui: &mut dyn Ui,
 		work: &mut dyn FnMut(&State, &mut RunOptions<'_>) -> Result<(), EngineError>,
 	) -> RunnerResult<()> {
+		let product = &self.project.installer.product.name;
 		let Some(flow) = self.project.flows.get(flow_id) else {
 			let mut report = |p: &Progress| ui.progress(p);
 			let mut opts = RunOptions {
 				cancel: None,
 				on_progress: Some(&mut report),
 			};
-			return Ok(work(&state, &mut opts)?);
+			return work(&state, &mut opts).map_err(|e| failed(e, product));
 		};
 		let layouts = self.layouts(flow_id);
 		let mut runner = FlowRunner::new(flow, self.env.clone())
@@ -261,10 +262,21 @@ impl<'a> Drive<'a> {
 			};
 			work(st, &mut opts)
 		});
-		match runner.run(ui, &mut *commit)? {
+		match runner
+			.run(ui, &mut *commit)
+			.map_err(|e| failed(e, product))?
+		{
 			FlowOutcome::Finished => Ok(()),
 			FlowOutcome::Cancelled => Err(RunnerError::Cancelled),
 		}
+	}
+}
+
+/// An engine error as the runner reports it, worded for the person.
+fn failed(error: EngineError, product: &str) -> RunnerError {
+	match error {
+		EngineError::Cancelled => RunnerError::Cancelled,
+		other => RunnerError::new(crate::plain::failure(&other, product)),
 	}
 }
 
@@ -705,7 +717,8 @@ fn repair(cli: &Cli, ui: &mut dyn UiProvider) -> RunnerResult<()> {
 		cancel: None,
 		on_progress: Some(&mut report),
 	};
-	let r = li_engine::repair(&mut m, &payload, &inst.dir, &mut opts)?;
+	let r = li_engine::repair(&mut m, &payload, &inst.dir, &mut opts)
+		.map_err(|e| failed(e, &inst.project.installer.product.name))?;
 	println!("Checked {} items; restored {}", r.checked, r.restored.len());
 	for s in &r.restored {
 		println!("  restored {s}");

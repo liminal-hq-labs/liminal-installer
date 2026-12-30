@@ -47,8 +47,3 @@ pub fn done(mode: RunMode, name: &str) -> String {
 		RunMode::Uninstall => format!("{name} has been removed"),
 	}
 }
-
-/// The body of the error screen: what was done about it, and why it stopped.
-pub fn failed(message: &str) -> String {
-	format!("Every change was undone. {message}")
-}
