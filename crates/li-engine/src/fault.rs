@@ -20,6 +20,8 @@ pub struct FaultMachine<M: Machine> {
 	count: AtomicUsize,
 	/// A file another program has open: it can be read, and neither written nor removed.
 	held: Option<PathBuf>,
+	/// Whether looking at the held file says it is held.
+	seen: bool,
 	/// A file whose write stops half way.
 	torn: Option<PathBuf>,
 }
@@ -32,6 +34,7 @@ impl<M: Machine> FaultMachine<M> {
 			fail_at: Some(n),
 			count: AtomicUsize::new(0),
 			held: None,
+			seen: false,
 			torn: None,
 		}
 	}
@@ -43,12 +46,21 @@ impl<M: Machine> FaultMachine<M> {
 			fail_at: None,
 			count: AtomicUsize::new(0),
 			held: None,
+			seen: false,
 			torn: None,
 		}
 	}
 
 	/// Behaves as if another program had `path` open, as Windows does with a running program:
-	/// every write and removal of it fails, reading it works.
+	/// looking at it says so, every write and removal of it fails, reading it works.
+	pub fn running(inner: M, path: PathBuf) -> Self {
+		FaultMachine {
+			seen: true,
+			..Self::holding(inner, path)
+		}
+	}
+
+	/// The same for a file taken only after it was looked at.
 	pub fn holding(inner: M, path: PathBuf) -> Self {
 		FaultMachine {
 			held: Some(path),
@@ -104,6 +116,12 @@ impl<M: Machine> Machine for FaultMachine<M> {
 	}
 	fn is_executable(&self, path: &Path) -> bool {
 		self.inner.is_executable(path)
+	}
+	fn in_use(&self, path: &Path, removing: bool) -> Option<io::Error> {
+		if self.seen && self.held.as_deref() == Some(path) {
+			return Some(io::Error::other("held by another program"));
+		}
+		self.inner.in_use(path, removing)
 	}
 	fn write(&mut self, path: &Path, data: &[u8], executable: bool) -> io::Result<()> {
 		self.tick(path)?;

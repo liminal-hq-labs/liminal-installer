@@ -103,6 +103,13 @@ pub trait Machine {
 		}
 	}
 
+	/// Looks, without changing anything, whether another program holds `path` against being
+	/// written over, or against being removed when `removing`. Returns what the system said when
+	/// it does. A file that is missing, read-only or not ours to open is not "in use".
+	fn in_use(&self, _path: &Path, _removing: bool) -> Option<io::Error> {
+		None
+	}
+
 	/// Asks the system to remove `path` the next time it restarts, for a file that is still in
 	/// use. `Ok(true)` when it was scheduled; `Ok(false)` when this machine has no way to (the
 	/// default), and the removal fails as it would have.

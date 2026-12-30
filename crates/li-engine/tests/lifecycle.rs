@@ -488,6 +488,71 @@ fn a_file_held_open_leaves_an_update_and_an_uninstall_rolled_back() {
 }
 
 #[test]
+fn a_running_program_is_found_before_anything_changes() {
+	let project = project();
+	let root = tempfile::tempdir().unwrap();
+	let (install_dir, feed, lip) = installed_with_a_newer_release(root.path(), &project);
+	let held = install_dir.join("APP");
+	let before = tree(root.path());
+
+	let mut m = FaultMachine::running(machine(root.path()), held.clone());
+	let err = update(
+		&mut m,
+		&project,
+		&install_dir,
+		&feed,
+		&lip,
+		&mut RunOptions::default(),
+	)
+	.unwrap_err();
+	assert!(
+		matches!(&err, EngineError::InUse { path, .. } if *path == held),
+		"{err}"
+	);
+	assert_eq!(m.calls(), 0, "nothing was to be changed");
+	assert_eq!(tree(root.path()), before);
+
+	let err = uninstall(
+		&mut m,
+		Some(&project),
+		&install_dir,
+		&mut RunOptions::default(),
+	)
+	.unwrap_err();
+	assert!(matches!(err, EngineError::InUse { .. }), "{err}");
+	assert_eq!(m.calls(), 0, "nothing was to be changed");
+	assert_eq!(tree(root.path()), before);
+}
+
+/// Linux refuses to write over a running program; the engine finds that before it starts, and a
+/// file that is only read-only or missing is not taken for one.
+#[cfg(target_os = "linux")]
+#[test]
+fn only_a_running_program_counts_as_in_use() {
+	use std::os::unix::fs::PermissionsExt;
+
+	let root = tempfile::tempdir().unwrap();
+	let m = machine(root.path());
+	let program = root.path().join("sleeper");
+	std::fs::copy("/bin/sleep", &program).unwrap();
+	let mut child = std::process::Command::new(&program)
+		.arg("30")
+		.spawn()
+		.unwrap();
+	assert!(m.in_use(&program, false).is_some());
+	assert!(m.in_use(&program, true).is_none(), "it can be removed");
+	child.kill().unwrap();
+	child.wait().unwrap();
+	assert!(m.in_use(&program, false).is_none());
+
+	let locked = root.path().join("read-only");
+	std::fs::write(&locked, b"x").unwrap();
+	std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o444)).unwrap();
+	assert!(m.in_use(&locked, false).is_none());
+	assert!(m.in_use(&root.path().join("missing"), false).is_none());
+}
+
+#[test]
 fn a_half_written_file_that_cannot_be_restored_is_reported_and_keeps_the_journal() {
 	let project = project();
 	let root = tempfile::tempdir().unwrap();
