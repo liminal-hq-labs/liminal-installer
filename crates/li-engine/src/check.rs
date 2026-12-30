@@ -53,6 +53,13 @@ pub(crate) fn error(
 	}
 }
 
+/// Whether a `progress` node at or below `node` carries a picture.
+fn has_progress_art(node: &li_model::Node) -> bool {
+	(node.kind == "progress" && node.props.contains_key("art"))
+		|| node.children.iter().any(has_progress_art)
+		|| node.overrides.values().any(has_progress_art)
+}
+
 pub(crate) fn warning(
 	code: &'static str,
 	location: impl Into<String>,
@@ -178,6 +185,28 @@ fn check_install_extras(project: &Project, out: &mut Vec<Diagnostic>) {
 			"installer.toml",
 			"`[[uninstall.pre]]` starts a program, which needs `capabilities = [\"run\"]` at the top of installer.toml",
 		));
+	}
+	let layouts = project.layouts.values().chain(
+		project
+			.themes
+			.values()
+			.flat_map(|theme| theme.layouts.values()),
+	);
+	if layouts.into_iter().any(|l| has_progress_art(&l.root)) {
+		for t in inst
+			.targets
+			.iter()
+			.filter(|t| !matches!(t.renderer.as_str(), "web" | "canvas"))
+		{
+			out.push(warning(
+				"progress-art-unsupported",
+				format!("target {}", t.id),
+				format!(
+					"a progress bar has a picture (`art`), which target `{}` (`{}`) does not draw: its bar is drawn without it",
+					t.id, t.renderer
+				),
+			));
+		}
 	}
 	for pre in &inst.uninstall.pre {
 		if pre.run.trim().is_empty() {

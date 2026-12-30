@@ -162,3 +162,38 @@ fn a_required_item_stays_ticked_and_answers_keep_the_list_order() {
 		.expect("the required item");
 	assert!(second.contains("disabled"), "{second}");
 }
+
+/// A progress bar with a picture: at the start, half way and at the end, light and dark.
+#[test]
+fn a_picture_follows_the_bar() {
+	let (mut info, _, _) = common::page("neutral", "welcome");
+	info.window.height = 200;
+	let layout = json!({
+		"kind": "window",
+		"props": { "title": "{product.name} Setup", "label": "Progress" },
+		"children": [{ "kind": "progress", "props": {
+			"label": "Overall progress", "source": "total",
+			"art": { "viewBox": [16, 16], "scale": 2, "shapes": [
+				{ "circle": [8, 5, 4], "fill": "#d97706" },
+				{ "rect": [4, 9, 8, 7], "rx": 2, "fill": "#1d4ed8" }
+			] }
+		} }]
+	});
+	for (scheme, name) in [(Scheme::Light, "light"), (Scheme::Dark, "dark")] {
+		for (total, at) in [(0.0, "start"), (0.5, "half"), (1.0, "end")] {
+			let mut page = every_kind();
+			page.layout = serde_json::from_value(layout.clone()).unwrap();
+			page.problems.clear();
+			let progress = serde_json::from_value(json!({
+				"phase": "commit", "files_done": 0, "files_total": 2, "total": total,
+				"file_fraction": 0.0, "free_fraction": 1.0, "low_space": false, "vars": {}
+			}))
+			.unwrap();
+			let mut ui = Headless::new(common::shot(info.clone(), page, Some(progress), scheme));
+			common::assert_png(&format!("kinds/along-{at}-{name}-1x"), &ui.frame(1.0));
+			// The picture says nothing: the bar alone is heard.
+			let heard = ui.a11y_text().to_lowercase();
+			assert!(!heard.contains("image"), "{heard}");
+		}
+	}
+}

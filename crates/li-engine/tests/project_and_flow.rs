@@ -431,6 +431,49 @@ fn helper() -> li_engine::Project {
 }
 
 #[test]
+fn a_picture_on_a_progress_bar_is_warned_about_where_it_is_not_drawn() {
+	let mut p = helper();
+	let layout: li_model::Layout = serde_json::from_value(serde_json::json!({
+		"version": 1, "id": "walking", "root": { "kind": "window", "children": [
+			{ "kind": "progress", "props": { "art": { "viewBox": [1, 1] } } }
+		] }
+	}))
+	.unwrap();
+	p.layouts.insert("walking".into(), layout);
+	p.installer.targets.push(li_model::Target {
+		id: "dos-x86".into(),
+		renderer: "tui-retro".into(),
+		theme: None,
+		outputs: vec![],
+		win32: None,
+		window: None,
+		fallback: None,
+	});
+	let count = |p: &li_engine::Project| {
+		codes(p)
+			.iter()
+			.filter(|c| **c == "progress-art-unsupported")
+			.count()
+	};
+	let drawn_without = p
+		.installer
+		.targets
+		.iter()
+		.filter(|t| !matches!(t.renderer.as_str(), "web" | "canvas"))
+		.count();
+	assert!(
+		drawn_without > 0,
+		"the fixture has a target that cannot draw it"
+	);
+	assert_eq!(count(&p), drawn_without);
+	p.installer
+		.targets
+		.iter_mut()
+		.for_each(|t| t.renderer = "canvas".into());
+	assert_eq!(count(&p), 0);
+}
+
+#[test]
 fn the_helper_fixture_is_clean() {
 	assert!(check(&helper()).is_empty());
 }

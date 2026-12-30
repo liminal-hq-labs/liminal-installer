@@ -521,6 +521,12 @@ impl Build<'_> {
 			bar = bar.tone(ProgressTone::Warning);
 		}
 		parts.push(bar.into());
+		// Under the track, and silent: the bar already says how far it is.
+		if node.kind == "progress"
+			&& let Some(art) = Art::parse(prop(node, "art"), "")
+		{
+			parts.push(art.along(fraction).into());
+		}
 		let caption = if low && !text(node, "warn_label").is_empty() {
 			self.fill(text(node, "warn_label"))
 		} else {
