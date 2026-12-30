@@ -434,6 +434,83 @@ fn a_failed_update_restores_the_old_files() {
 	}
 }
 
+/// An install of version 1.0.0 in `root`, and the signed feed and pack of 1.1.0.
+fn installed_with_a_newer_release(
+	root: &Path,
+	project: &li_engine::Project,
+) -> (std::path::PathBuf, Feed, Vec<u8>) {
+	let install_dir = root.join("app");
+	install(
+		&mut machine(root),
+		project,
+		&payload(project),
+		&request(&install_dir),
+		&mut RunOptions::default(),
+	)
+	.unwrap();
+	let lip = newer_lip(project);
+	let feed = feed_for("1.1.0", &lip, "linux-x86_64:canvas");
+	(install_dir, feed, lip)
+}
+
+#[test]
+fn a_file_held_open_leaves_an_update_and_an_uninstall_rolled_back() {
+	let project = project();
+	let root = tempfile::tempdir().unwrap();
+	let (install_dir, feed, lip) = installed_with_a_newer_release(root.path(), &project);
+	let held = install_dir.join("APP");
+	let before = tree(root.path());
+
+	let mut m = FaultMachine::holding(machine(root.path()), held.clone());
+	let err = update(
+		&mut m,
+		&project,
+		&install_dir,
+		&feed,
+		&lip,
+		&mut RunOptions::default(),
+	)
+	.unwrap_err();
+	// Nothing was written to the held file, so there is nothing to put back and nothing to report.
+	assert!(matches!(err, EngineError::RolledBack(_)), "{err}");
+	assert_eq!(tree(root.path()), before);
+
+	let mut m = FaultMachine::holding(machine(root.path()), held);
+	let err = uninstall(
+		&mut m,
+		Some(&project),
+		&install_dir,
+		&mut RunOptions::default(),
+	)
+	.unwrap_err();
+	assert!(matches!(err, EngineError::RolledBack(_)), "{err}");
+	assert_eq!(tree(root.path()), before);
+}
+
+#[test]
+fn a_half_written_file_that_cannot_be_restored_is_reported_and_keeps_the_journal() {
+	let project = project();
+	let root = tempfile::tempdir().unwrap();
+	let (install_dir, feed, lip) = installed_with_a_newer_release(root.path(), &project);
+	let before = tree(root.path());
+
+	let mut m = FaultMachine::tearing(machine(root.path()), install_dir.join("APP"));
+	let err = update(
+		&mut m,
+		&project,
+		&install_dir,
+		&feed,
+		&lip,
+		&mut RunOptions::default(),
+	)
+	.unwrap_err();
+	assert!(matches!(err, EngineError::RollbackFailed { .. }), "{err}");
+
+	// The journal stayed, and the next run puts the old file back from it.
+	li_engine::recover(&mut machine(root.path()), &project.installer.product.id).unwrap();
+	assert_eq!(tree(root.path()), before);
+}
+
 #[test]
 fn cancel_rolls_back() {
 	let project = project();
