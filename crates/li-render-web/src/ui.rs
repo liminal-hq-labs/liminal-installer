@@ -549,6 +549,10 @@ impl WebProvider {
 }
 
 impl UiProvider for WebProvider {
+	fn starts_programs(&self) -> bool {
+		true
+	}
+
 	fn page_ui(&mut self, cx: &UiContext) -> RunnerResult<Box<dyn Ui>> {
 		self.make(cx)
 	}

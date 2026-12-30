@@ -89,6 +89,23 @@ impl RealMachine {
 		machine
 	}
 
+	/// Whether this process holds administrator rights that a program it starts would inherit:
+	/// an elevated token on Windows, root (directly or through `sudo`) elsewhere.
+	pub fn has_admin_rights(&self) -> bool {
+		#[cfg(windows)]
+		{
+			crate::real_windows::is_elevated()
+		}
+		#[cfg(unix)]
+		{
+			rustix::process::geteuid().is_root() || std::env::var_os("SUDO_USER").is_some()
+		}
+		#[cfg(not(any(unix, windows)))]
+		{
+			false
+		}
+	}
+
 	/// Whether this process may write machine-wide places (`HKLM`, Program Files, the shared
 	/// Start menu). On Windows that is an elevated token. Elsewhere the engine does not ask, so
 	/// this is always `true`.
@@ -381,7 +398,12 @@ impl Machine for RealMachine {
 	}
 
 	fn launch(&mut self, path: &Path, args: &[String]) -> io::Result<()> {
-		std::process::Command::new(path)
+		let mut command = std::process::Command::new(path);
+		// A program started from its own folder finds what lies beside it.
+		if let Some(folder) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+			command.current_dir(folder);
+		}
+		command
 			.args(args)
 			.stdin(std::process::Stdio::null())
 			.spawn()

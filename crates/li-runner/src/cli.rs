@@ -15,7 +15,7 @@ use li_engine::{
 	LipPayload, Machine, Payload, Progress, Project, ProjectScripts, RealMachine, RunOptions,
 	State, Ui,
 };
-use li_model::{Layout, Receipt, Scope, Target};
+use li_model::{Layout, Node, Receipt, Scope, Target};
 use li_pack::Lip;
 use li_render_tui::Look;
 use serde_json::{Value, json};
@@ -190,6 +190,27 @@ struct Drive<'a> {
 	target: &'a Target,
 	scripts: &'a ProjectScripts,
 	env: FlowEnv,
+	/// Whether a page may offer to start the product.
+	offers_launch: bool,
+}
+
+/// Takes the "after setup" boxes off a page that cannot act on them.
+fn without_launch(node: &mut Node) {
+	node.children
+		.retain(|c| c.bind.as_deref() != Some(LAUNCH_BIND));
+	node.children.iter_mut().for_each(without_launch);
+	node.overrides.values_mut().for_each(without_launch);
+}
+
+/// The finish page's "after setup" list, and its one item with a meaning.
+const LAUNCH_BIND: &str = "finish.launch";
+
+fn wants_launch(state: &State) -> bool {
+	match state.get(LAUNCH_BIND) {
+		Some(Value::Array(items)) => items.iter().any(|i| i == "launch"),
+		Some(Value::String(item)) => item == "launch",
+		_ => false,
+	}
 }
 
 impl<'a> Drive<'a> {
@@ -213,6 +234,7 @@ impl<'a> Drive<'a> {
 				}),
 				system: li_engine::system_info(m, install_dir),
 			},
+			offers_launch: false,
 		}
 	}
 
@@ -224,7 +246,10 @@ impl<'a> Drive<'a> {
 					continue;
 				};
 				let kind = format!("{:?}", step.kind).to_lowercase();
-				if let Some(l) = self.project.screen_for(self.target, id, &step.id, &kind) {
+				if let Some(mut l) = self.project.screen_for(self.target, id, &step.id, &kind) {
+					if !self.offers_launch {
+						without_launch(&mut l.root);
+					}
 					out.insert(id.to_owned(), l);
 				}
 			}
@@ -240,7 +265,7 @@ impl<'a> Drive<'a> {
 		state: State,
 		ui: &mut dyn Ui,
 		work: &mut dyn FnMut(&State, &mut RunOptions<'_>) -> Result<(), EngineError>,
-	) -> RunnerResult<()> {
+	) -> RunnerResult<State> {
 		let product = &self.project.installer.product.name;
 		let Some(flow) = self.project.flows.get(flow_id) else {
 			let mut report = |p: &Progress| ui.progress(p);
@@ -248,7 +273,8 @@ impl<'a> Drive<'a> {
 				cancel: None,
 				on_progress: Some(&mut report),
 			};
-			return work(&state, &mut opts).map_err(|e| failed(e, product));
+			work(&state, &mut opts).map_err(|e| failed(e, product))?;
+			return Ok(state);
 		};
 		let layouts = self.layouts(flow_id);
 		let mut runner = FlowRunner::new(flow, self.env.clone())
@@ -266,7 +292,7 @@ impl<'a> Drive<'a> {
 			.run(ui, &mut *commit)
 			.map_err(|e| failed(e, product))?
 		{
-			FlowOutcome::Finished => Ok(()),
+			FlowOutcome::Finished => Ok(std::mem::take(&mut runner.state)),
 			FlowOutcome::Cancelled => Err(RunnerError::Cancelled),
 		}
 	}
@@ -319,6 +345,12 @@ pub struct UiContext<'a> {
 /// Where a lifecycle command gets its pages from: the terminal, or another renderer such as the
 /// web runner's window.
 pub trait UiProvider {
+	/// Whether the product can be started from this window once setup is done. A provider that
+	/// says no never draws the finish page's "Start" box.
+	fn starts_programs(&self) -> bool {
+		false
+	}
+
 	/// The `Ui` for a flow's pages and its progress.
 	fn page_ui(&mut self, cx: &UiContext) -> RunnerResult<Box<dyn Ui>>;
 
@@ -467,7 +499,18 @@ fn install(cli: &Cli, a: &InstallArgs, ui: &mut dyn UiProvider) -> RunnerResult<
 		version.as_deref().unwrap_or("0.0.0"),
 	);
 	let scripts = ProjectScripts::load(&project, env, m.script_fs())?;
-	let drive = Drive::new(&project, &target, &scripts, &m, &default_dir);
+	// Never from a run with administrator rights, which the product would inherit; and only when
+	// there is a window to have ticked it in and a program to start.
+	let offers_launch = ui.starts_programs()
+		&& !cli.headless
+		&& !m.has_admin_rights()
+		&& project
+			.components
+			.components
+			.iter()
+			.any(|c| !c.shortcut.is_empty());
+	let mut drive = Drive::new(&project, &target, &scripts, &m, &default_dir);
+	drive.offers_launch = offers_launch;
 	let payload = LipPayload(lip.clone());
 	let mut ui = ui.page_ui(&UiContext {
 		mode: Mode::Install,
@@ -511,7 +554,7 @@ fn install(cli: &Cli, a: &InstallArgs, ui: &mut dyn UiProvider) -> RunnerResult<
 		.contains_key("install")
 		.then_some("install")
 		.ok_or_else(|| RunnerError::new("the project has no install flow"))?;
-	drive.run(flow, state, &mut *ui, &mut work)?;
+	let answers = drive.run(flow, state, &mut *ui, &mut work)?;
 	let (receipt, dir) =
 		done.ok_or_else(|| RunnerError::new("the install flow ended without installing"))?;
 	stash::save(&dir, &bytes, key.as_ref())?;
@@ -525,6 +568,16 @@ fn install(cli: &Cli, a: &InstallArgs, ui: &mut dyn UiProvider) -> RunnerResult<
 		receipt.installed,
 		dir.display()
 	);
+	// The install stands whether or not the program starts.
+	if offers_launch
+		&& wants_launch(&answers)
+		&& let Err(e) = li_engine::launch(&mut m, &dir, None, true)
+	{
+		eprintln!(
+			"liminal-engine: {} could not be started: {e}",
+			receipt.product
+		);
+	}
 	Ok(())
 }
 

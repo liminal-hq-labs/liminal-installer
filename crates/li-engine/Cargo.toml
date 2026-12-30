@@ -22,7 +22,7 @@ toml.workspace = true
 thiserror.workspace = true
 
 [target.'cfg(unix)'.dependencies]
-rustix.workspace = true
+rustix = { workspace = true, features = ["process"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [
