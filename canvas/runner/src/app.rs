@@ -231,6 +231,8 @@ pub struct RunnerApp<D: Desktop> {
 	asking: bool,
 	picking: bool,
 	saw_finish: bool,
+	/// The page on show is the project's own failure page, which is then the goodbye.
+	saw_failure: bool,
 	sidecars: Sidecars,
 }
 
@@ -263,6 +265,7 @@ impl<D: Desktop> RunnerApp<D> {
 			asking: false,
 			picking: false,
 			saw_finish: false,
+			saw_failure: false,
 			sidecars: Sidecars::default(),
 		}
 	}
@@ -343,6 +346,7 @@ impl<D: Desktop> RunnerApp<D> {
 			RunEvent::Page { page } => {
 				self.answered = false;
 				self.saw_finish |= page.kind == PageKind::Finish;
+				self.saw_failure = page.step == "failed";
 				self.show(page)
 			}
 			RunEvent::Progress { progress } => {
@@ -357,6 +361,9 @@ impl<D: Desktop> RunnerApp<D> {
 			RunEvent::Cancelled => self.quit(CANCELLED),
 			RunEvent::Failed { message } => {
 				eprintln!("liminal-canvas: {message}");
+				if self.saw_failure {
+					return self.quit(FAILED);
+				}
 				self.end(FAILED, Screen::Failed(message))
 			}
 		}

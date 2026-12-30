@@ -474,6 +474,24 @@ fn a_picture_on_a_progress_bar_is_warned_about_where_it_is_not_drawn() {
 }
 
 #[test]
+fn a_failure_page_has_to_show_what_happened() {
+	let mut p = helper();
+	let layout = |text: &str| -> li_model::Layout {
+		serde_json::from_value(serde_json::json!({
+			"version": 1, "id": "failed", "root": { "kind": "window", "children": [
+				{ "kind": "text", "props": { "text": text } }
+			] }
+		}))
+		.unwrap()
+	};
+	p.layouts.insert("failed".into(), layout("Oh no"));
+	assert!(codes(&p).contains(&"failure-page-without-message"));
+	p.layouts
+		.insert("failed".into(), layout("Oh no. {failure.message}"));
+	assert!(!codes(&p).contains(&"failure-page-without-message"));
+}
+
+#[test]
 fn the_helper_fixture_is_clean() {
 	assert!(check(&helper()).is_empty());
 }

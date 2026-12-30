@@ -1,10 +1,11 @@
-// The finish page's "Start" box in a window: ticked, the product starts; a silent run never does.
+// What only a window does: the finish page's "Start" box, and a project's own failure and repair pages.
 //
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 #![cfg(unix)]
 
+use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -14,6 +15,7 @@ use li_render_web::cli::parse_args;
 use li_render_web::{PageAnswer, PageKind, RunEvent, Session};
 
 const PLAY: &str = "LI_TEST_PLAY_LAUNCH";
+const SCREENS: &str = "LI_TEST_PLAY_SCREENS";
 
 /// A project whose program leaves a file beside itself when it runs.
 fn project(at: &Path) -> PathBuf {
@@ -169,4 +171,95 @@ fn a_ticked_box_starts_the_program_from_its_own_folder() {
 	assert!(!started(&root.join("unticked"), Duration::from_millis(500)));
 	install(&root, &lip, "silent", true, false);
 	assert!(!started(&root.join("silent"), Duration::from_millis(500)));
+}
+
+#[test]
+fn a_failed_run_ends_on_the_projects_own_page_and_a_repair_too() {
+	let Some(root) = std::env::var_os(SCREENS).map(PathBuf::from) else {
+		let scratch = tempfile::tempdir().unwrap();
+		std::fs::create_dir_all(scratch.path().join("home/data")).unwrap();
+		std::fs::create_dir_all(scratch.path().join("tmp")).unwrap();
+		let status = std::process::Command::new(std::env::current_exe().unwrap())
+			.args([
+				"--exact",
+				"a_failed_run_ends_on_the_projects_own_page_and_a_repair_too",
+			])
+			.env(SCREENS, scratch.path())
+			.env("HOME", scratch.path().join("home"))
+			.env("XDG_DATA_HOME", scratch.path().join("home/data"))
+			.env("TMPDIR", scratch.path().join("tmp"))
+			.status()
+			.unwrap();
+		assert!(status.success());
+		return;
+	};
+	let dir = project(&root);
+	for (id, text) in [("failed", "{failure.message}"), ("repaired", "All mended")] {
+		std::fs::write(
+			dir.join(format!("layouts/{id}.layout.json")),
+			format!(
+				r#"{{ "version": 1, "id": "{id}", "root": {{ "kind": "window", "children": [
+					{{ "kind": "text", "props": {{ "text": "{text}" }} }}
+				] }} }}"#
+			),
+		)
+		.unwrap();
+	}
+	let project = Project::load_installer_dir(&dir).unwrap();
+	let plain = pack_payload(&project, "linux-x86_64").unwrap();
+	let lip = root.join("payload.lip");
+	std::fs::write(
+		&lip,
+		bundle_project(&project, &plain, "linux-x86_64", "1.0.0", None).unwrap(),
+	)
+	.unwrap();
+
+	// A file where the install folder should go.
+	std::fs::write(root.join("blocked"), "in the way").unwrap();
+	let (pages, failed) = run(&[
+		"install".into(),
+		"--install-dir".into(),
+		root.join("blocked").into_os_string(),
+		"--lip".into(),
+		lip.clone().into_os_string(),
+	]);
+	let (step, vars) = pages.last().expect("a last page");
+	assert_eq!(step, "failed");
+	let failed = failed.expect("the run failed");
+	assert_eq!(vars["failure.message"], failed);
+
+	install(&root, &lip, "mended", false, false);
+	let (pages, failed) = run(&[
+		"repair".into(),
+		"--install-dir".into(),
+		root.join("mended").into_os_string(),
+	]);
+	assert_eq!(failed, None);
+	assert_eq!(pages.last().expect("a last page").0, "repaired");
+}
+
+/// A page's step and placeholders.
+type Shown = (String, BTreeMap<String, String>);
+
+/// The pages a run showed and why it failed.
+fn run(args: &[std::ffi::OsString]) -> (Vec<Shown>, Option<String>) {
+	let mut all = vec!["liminal-runner".into()];
+	all.extend_from_slice(args);
+	let session = Session::spawn(parse_args(all).unwrap().runner);
+	let (mut pages, mut failed) = (Vec::new(), None);
+	while let Some(event) = session.recv() {
+		match event {
+			RunEvent::Page { page } if page.kind != PageKind::Commit => {
+				pages.push((page.step.clone(), page.vars.clone()));
+				session.answer(PageAnswer {
+					action: "next".into(),
+					state: page.state,
+				});
+			}
+			RunEvent::Failed { message } => failed = Some(message),
+			_ => {}
+		}
+	}
+	let _ = session.finish();
+	(pages, failed)
 }

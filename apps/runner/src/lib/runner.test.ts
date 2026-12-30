@@ -114,6 +114,14 @@ describe('the run', () => {
 		expect(api.exits).toBe(1);
 	});
 
+	it("leaves at once when the project's own failure page was on show", async () => {
+		const api = createTestApi([{ type: 'info', info }, page('failed', 'finish', 1, done)]);
+		const run = createRunner(api);
+		await run.start();
+		api.emit({ type: 'failed', message: 'disk full' });
+		expect(api.exits).toBe(1);
+	});
+
 	it('leaves when cancelled, and keeps the message when failed', async () => {
 		const api = createTestApi([{ type: 'info', info }]);
 		const run = createRunner(api);

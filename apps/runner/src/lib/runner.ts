@@ -97,6 +97,12 @@ export function createRunner(api: RunnerApi): Runner {
 				void api.exit();
 				break;
 			case 'failed':
+				// The project's own failure page was the goodbye.
+				if (store.getState().page?.step === 'failed') {
+					store.setState({ phase: 'failed', message: event.message });
+					void api.exit();
+					break;
+				}
 				store.setState({ phase: 'failed', message: event.message, page: null });
 				break;
 		}
