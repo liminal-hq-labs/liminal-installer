@@ -548,18 +548,19 @@ fn install(cli: &Cli, a: &InstallArgs, ui: &mut dyn UiProvider) -> RunnerResult<
 	);
 	let scripts = ProjectScripts::load(&project, env, m.script_fs())?;
 	// Never from a run with administrator rights, which the product would inherit; and only when
-	// there is a window to have ticked it in and a program to start.
-	let offers_launch = ui.starts_programs()
-		&& !cli.headless
+	// there is a program to start and a window that can.
+	let draws_launch = ui.starts_programs()
 		&& !m.has_admin_rights()
 		&& project
 			.components
 			.components
 			.iter()
 			.any(|c| !c.shortcut.is_empty());
+	// A silent run keeps the box on its pages, which nobody sees, and never acts on it.
+	let offers_launch = draws_launch && !cli.headless;
 	let screens = ui.shows_project_screens() && !cli.headless;
 	let mut drive = Drive::new(&project, &target, &scripts, &m, &default_dir);
-	drive.offers_launch = offers_launch;
+	drive.offers_launch = draws_launch;
 	drive.screens = screens;
 	let payload = LipPayload(lip.clone());
 	let mut ui = ui.page_ui(&UiContext {
