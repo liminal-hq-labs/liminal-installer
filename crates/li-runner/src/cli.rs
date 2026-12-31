@@ -21,6 +21,7 @@ use li_render_tui::Look;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+use crate::data;
 use crate::ui::{ConsoleUi, TuiUi};
 use crate::{RunnerError, RunnerResult, feedsrc};
 use crate::{appended, stash};
@@ -67,7 +68,7 @@ pub enum Command {
 	/// Restore files that are missing or changed
 	Repair,
 	/// Undo the install and remove the receipt
-	Uninstall,
+	Uninstall(UninstallArgs),
 	/// Start the installed product
 	Launch(LaunchArgs),
 }
@@ -106,6 +107,14 @@ pub struct ModifyArgs {
 	/// The components to have installed afterwards (repeatable; default: those installed now)
 	#[arg(long = "component", value_name = "ID")]
 	pub components: Vec<String>,
+}
+
+#[derive(Debug, Default, Args)]
+pub struct UninstallArgs {
+	/// Also delete the settings and saved games the product names, which cannot be undone;
+	/// only with `--headless`
+	#[arg(long, requires = "headless")]
+	pub remove_data: bool,
 }
 
 #[derive(Debug, Args)]
@@ -194,6 +203,8 @@ struct Drive<'a> {
 	offers_launch: bool,
 	/// Whether a failed run ends on the project's own page, when it has one.
 	screens: bool,
+	/// What the confirming page of an uninstall shows about settings and saved games.
+	data: data::Page,
 }
 
 /// The layout ids of a project's own pages for a run that failed and a repair that is done.
@@ -259,6 +270,7 @@ impl<'a> Drive<'a> {
 			},
 			offers_launch: false,
 			screens: false,
+			data: data::Page::Nothing,
 		}
 	}
 
@@ -274,6 +286,7 @@ impl<'a> Drive<'a> {
 					if !self.offers_launch {
 						without_launch(&mut l.root);
 					}
+					data::draw_box(&mut l.root, &self.data);
 					out.insert(id.to_owned(), l);
 				}
 			}
@@ -391,6 +404,11 @@ pub trait UiProvider {
 	/// Whether the product can be started from this window once setup is done. A provider that
 	/// says no never draws the finish page's "Start" box.
 	fn starts_programs(&self) -> bool {
+		false
+	}
+
+	/// Whether this window can offer to delete a person's settings and saved games at uninstall.
+	fn offers_data_removal(&self) -> bool {
 		false
 	}
 
@@ -594,10 +612,10 @@ fn install(cli: &Cli, a: &InstallArgs, ui: &mut dyn UiProvider) -> RunnerResult<
 			channel: channel.clone(),
 			uninstaller: Some(stash::kept_program()),
 		};
-		done = Some((
-			li_engine::install(&mut m, &project, &payload, &req, opts)?,
-			dir,
-		));
+		let receipt = data::noted(&project, scope_of(&project), &dir, || {
+			li_engine::install(&mut m, &project, &payload, &req, opts)
+		})?;
+		done = Some((receipt, dir));
 		Ok(())
 	};
 	let flow = project
@@ -758,8 +776,12 @@ fn update(cli: &Cli, a: &UpdateArgs, ui: &mut dyn UiProvider) -> RunnerResult<()
 	);
 	let mut updated: Option<Receipt> = None;
 	let mut work = |_: &State, opts: &mut RunOptions<'_>| -> Result<(), EngineError> {
-		updated = Some(li_engine::update(
-			&mut m, &project, &inst.dir, &feed, &bytes, opts,
+		// A copy from before the product named its folders goes on the list here.
+		updated = Some(data::noted(
+			&project,
+			inst.receipt.scope,
+			&inst.dir,
+			|| li_engine::update(&mut m, &project, &inst.dir, &feed, &bytes, opts),
 		)?);
 		Ok(())
 	};
@@ -795,13 +817,11 @@ fn modify(cli: &Cli, a: &ModifyArgs, ui: &mut dyn UiProvider) -> RunnerResult<()
 	let mut result: Option<Receipt> = None;
 	let mut work = |st: &State, opts: &mut RunOptions<'_>| -> Result<(), EngineError> {
 		let comps = components_from(st).unwrap_or_else(|| wanted.clone());
-		result = Some(li_engine::modify(
-			&mut m,
+		result = Some(data::noted(
 			&inst.project,
-			&payload,
+			inst.receipt.scope,
 			&inst.dir,
-			&comps,
-			opts,
+			|| li_engine::modify(&mut m, &inst.project, &payload, &inst.dir, &comps, opts),
 		)?);
 		Ok(())
 	};
@@ -847,19 +867,60 @@ fn repair(cli: &Cli, ui: &mut dyn UiProvider) -> RunnerResult<()> {
 	Ok(())
 }
 
-fn uninstall(cli: &Cli, ui: &mut dyn UiProvider) -> RunnerResult<()> {
+fn uninstall(cli: &Cli, a: &UninstallArgs, ui: &mut dyn UiProvider) -> RunnerResult<()> {
 	let inst = open(cli, &RealMachine::from_environment())?;
 	let mut m = machine_for(inst.receipt.scope)?;
 	let env = script_env(&m, &inst.target.id, &inst.dir, &inst.receipt.installed);
 	let scripts = ProjectScripts::load(&inst.project, env, m.script_fs())?;
 	let mut drive = Drive::new(&inst.project, &inst.target, &scripts, &m, &inst.dir);
 	drive.screens = ui.shows_project_screens() && !cli.headless;
-	let payload = LipPayload(inst.lip.clone());
-	let mut ui = ui.page_ui(&inst.context(Mode::Uninstall, Some(&payload), &m, cli))?;
-	let mut work = |_: &State, opts: &mut RunOptions<'_>| -> Result<(), EngineError> {
-		li_engine::uninstall(&mut m, Some(&inst.project), &inst.dir, opts).map(|_| ())
+	if cli
+		.answers
+		.iter()
+		.any(|a| a.split('=').next() == Some(data::BIND))
+	{
+		return Err(RunnerError::new(format!(
+			"`{}` cannot be answered; use `uninstall --headless --remove-data`",
+			data::BIND
+		)));
+	}
+	// Looked at only when there is a way to ask for it.
+	let offered = a.remove_data || (ui.offers_data_removal() && !cli.headless);
+	let offer = if offered {
+		data::Offer::look(&inst.project, &inst.receipt, &inst.dir)
+	} else {
+		data::Offer::Nothing
 	};
-	drive.run("uninstall", State::new(), &mut *ui, &mut work)?;
+	if a.remove_data {
+		if let Some(why) = offer.refusal(&inst.receipt.product) {
+			return Err(RunnerError::new(format!(
+				"--remove-data is refused and nothing was changed: {why}"
+			)));
+		}
+	} else {
+		drive.data = offer.page(&inst.receipt.product);
+	}
+	// Asked for while the folder is there, to match what was noted.
+	let listed = li_engine::userdata::listed_as(&inst.dir);
+	let payload = LipPayload(inst.lip.clone());
+	let ui = ui.page_ui(&inst.context(Mode::Uninstall, Some(&payload), &m, cli))?;
+	let box_state = data::BoxState::default();
+	let mut ui = data::DataUi::new(ui, &inst.target.renderer, box_state.clone());
+	let mut work = |st: &State, opts: &mut RunOptions<'_>| -> Result<(), EngineError> {
+		li_engine::uninstall(&mut m, Some(&inst.project), &inst.dir, opts)?;
+		// The program is gone and cannot be brought back from here on, so this is the time.
+		if let data::Offer::Folders(folders) = &offer
+			&& (a.remove_data || box_state.ticked() && data::ticked(st.get(data::BIND)))
+		{
+			box_state.report(folders.delete(&inst.dir, cli.headless));
+		} else if a.remove_data {
+			println!("There were no settings or saved games to delete.");
+		}
+		data::forget_copy(&inst.receipt, listed.as_deref());
+		Ok(())
+	};
+	drive.run("uninstall", State::new(), &mut ui, &mut work)?;
+	ui.last_word(&inst.project);
 	drop(ui);
 	if is_uninstall_copy() {
 		stash::remove_after_exit(&inst.dir);
@@ -912,7 +973,7 @@ pub fn rerun_uninstall_from_temp(cli: &Cli) -> Option<ExitCode> {
 /// [`rerun_uninstall_from_temp`] with the exit code as a number, for a caller that is a library
 /// and returns a code to its host (the WinUI shell's `li_run`).
 pub fn rerun_uninstall_status(cli: &Cli) -> Option<i32> {
-	if !matches!(cli.command, Command::Uninstall)
+	if !matches!(cli.command, Command::Uninstall(_))
 		|| !(cfg!(windows) || std::env::var_os("LIMINAL_UNINSTALL_FROM_TEMP").is_some())
 	{
 		return None;
@@ -1030,7 +1091,7 @@ pub fn execute(cli: &Cli, ui: &mut dyn UiProvider) -> RunnerResult<()> {
 		Command::Update(a) => update(cli, a, ui),
 		Command::Modify(a) => modify(cli, a, ui),
 		Command::Repair => repair(cli, ui),
-		Command::Uninstall => uninstall(cli, ui),
+		Command::Uninstall(a) => uninstall(cli, a, ui),
 		Command::Launch(a) => launch(cli, a),
 	}
 }

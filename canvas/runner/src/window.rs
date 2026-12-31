@@ -286,7 +286,7 @@ fn mode_of(command: &li_runner::Command) -> RunMode {
 		li_runner::Command::Update(_) => RunMode::Update,
 		li_runner::Command::Modify(_) => RunMode::Modify,
 		li_runner::Command::Repair => RunMode::Repair,
-		li_runner::Command::Uninstall => RunMode::Uninstall,
+		li_runner::Command::Uninstall(_) => RunMode::Uninstall,
 		_ => RunMode::Install,
 	}
 }

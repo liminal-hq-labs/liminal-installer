@@ -561,6 +561,10 @@ impl UiProvider for WebProvider {
 		true
 	}
 
+	fn offers_data_removal(&self) -> bool {
+		true
+	}
+
 	fn page_ui(&mut self, cx: &UiContext) -> RunnerResult<Box<dyn Ui>> {
 		self.make(cx)
 	}

@@ -31,6 +31,8 @@ ts-rs = { workspace = true, optional = true }
 ts = ["dep:ts-rs", "li-model/ts"]
 
 [dev-dependencies]
+# A test run looks at no home that lacks the marker of a made-up one.
+li-engine = { workspace = true, features = ["test-guard"] }
 assert_cmd.workspace = true
 li-pack.workspace = true
 li-runner.workspace = true
