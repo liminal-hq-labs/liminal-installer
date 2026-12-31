@@ -59,6 +59,13 @@ fn home() -> Home {
 }
 
 impl Home {
+	/// Permissions do not hold root back, so a test that shuts a folder shows nothing then.
+	fn is_roots(&self) -> bool {
+		use std::os::unix::fs::MetadataExt;
+
+		fs::metadata(&self.profile.home).unwrap().uid() == 0
+	}
+
 	fn path(&self, below: &str) -> PathBuf {
 		self.profile.home.join(below)
 	}
@@ -186,6 +193,9 @@ fn a_tree_too_deep_to_walk_is_not_offered_at_all() {
 #[test]
 fn no_folder_goes_when_one_of_them_cannot_be_opened() {
 	let h = home();
+	if h.is_roots() {
+		return;
+	}
 	let saves = h.path(".local/state/game");
 	fs::set_permissions(&saves, fs::Permissions::from_mode(0o000)).unwrap();
 	let shown = h.survey(BOTH).unwrap();
@@ -377,6 +387,9 @@ fn a_link_inside_is_removed_and_not_followed() {
 #[test]
 fn what_is_read_only_stays_and_is_named() {
 	let h = home();
+	if h.is_roots() {
+		return;
+	}
 	let locked = h.path(".config/game/locked");
 	write(&locked, "locked");
 	fs::set_permissions(&locked, fs::Permissions::from_mode(0o444)).unwrap();

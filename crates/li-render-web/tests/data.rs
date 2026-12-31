@@ -8,6 +8,8 @@
 
 #![cfg(unix)]
 
+use std::os::unix::fs::{MetadataExt, chown};
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 
 use li_engine::userdata::TEST_HOME_MARKER;
@@ -16,6 +18,7 @@ use li_render_web::cli::parse_args;
 use li_render_web::{PageAnswer, PageKind, RunEvent, Session};
 
 const PLAY: &str = "LI_TEST_PLAY_DATA";
+const NOBODY: u32 = 65534;
 
 /// Runs `body` in a child of this test whose home is a new folder holding the marker.
 fn at_home(name: &str, body: fn(&Path)) {
@@ -27,7 +30,29 @@ fn at_home(name: &str, body: fn(&Path)) {
 	std::fs::create_dir_all(&home).unwrap();
 	std::fs::create_dir_all(scratch.path().join("tmp")).unwrap();
 	std::fs::write(home.join(TEST_HOME_MARKER), "").unwrap();
-	let status = std::process::Command::new(std::env::current_exe().unwrap())
+	let mut program = std::env::current_exe().unwrap();
+	// Nothing is deleted with root rights, and a build container may run these as root: the
+	// run is then handed to an ordinary user, with its own copy of this program.
+	let root = std::fs::metadata(scratch.path()).unwrap().uid() == 0;
+	if root {
+		let copy = scratch.path().join("tests");
+		std::fs::copy(&program, &copy).unwrap();
+		program = copy;
+		for path in [
+			scratch.path(),
+			&home,
+			&home.join(TEST_HOME_MARKER),
+			&scratch.path().join("tmp"),
+			&program,
+		] {
+			chown(path, Some(NOBODY), Some(NOBODY)).unwrap();
+		}
+	}
+	let mut child = std::process::Command::new(program);
+	if root {
+		child.uid(NOBODY).gid(NOBODY);
+	}
+	let status = child
 		.args(["--exact", name])
 		.env_clear()
 		.env("PATH", "/usr/bin:/bin")
