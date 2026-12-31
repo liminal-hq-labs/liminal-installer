@@ -147,7 +147,7 @@ A `linux-x86_64:canvas` target's `.run`, built with `--engine`, carries the wind
 | `theme-light.json`, `theme-dark.json` | the theme's `canvas/light.json` and `canvas/dark.json`, when it has them |
 | `setup.ico` | the product's `icon`, when it names one |
 
-The install keeps all of them in `.liminal/runner/`, so `.liminal/runner/liminal-setup repair` and `uninstall` choose the same way.
+The `.run` unpacks them to a temporary folder and starts the script there; the install folder is untouched until the install begins, and the temporary one goes when the setup ends (D290). The install keeps all of them in `.liminal/runner/`, so `.liminal/runner/liminal-setup repair` and `uninstall` choose the same way.
 
 **The terminal engine runs** when neither `DISPLAY`, `WAYLAND_DISPLAY` nor `WAYLAND_SOCKET` is set, when the window program cannot load or reach the display (`liminal-canvas --probe`, asked before any work), when the window cannot be shown (exit 4), or with `--text`, `--headless` or `--look`: `sh product.run -- --text`. A run that fails or is cancelled in the window is not run again.
 

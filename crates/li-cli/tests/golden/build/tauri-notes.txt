@@ -31,7 +31,7 @@ Checked 3 targets: 0 errors, 2 warnings.
 run: <tmp>/out/plumenotes-1.2.3-linux-x86_64.run
 deb: <tmp>/out/plumenotes_1.2.3_amd64-tree (`dpkg-deb` is not installed; wrote the package tree only. Run `dpkg-deb --root-owner-group --build <tree> <out>.deb`)
 -- files
-7fe52a2294f275d2a1ceb1349aa2c8e2015eba9413ec8cc74ecc851d82af8466       3318  plumenotes-1.2.3-linux-x86_64.run
+009b5f28e3fc2bc0dc6b79770f46ce79a39bdb14f13dbd496975f2165c1b8eed       4981  plumenotes-1.2.3-linux-x86_64.run
 b66bd6dccfb2b74a66875a65d0e0be80c93ebb44375db81ec5177879b1f4b8d6        174  plumenotes_1.2.3_amd64-tree/DEBIAN/control
 7c3d3c043f23765998e94efc54c685e91a47505bc2d7ffdf71dcf1ce8c21436b       1272  plumenotes_1.2.3_amd64-tree/opt/plumenotes/.liminal/receipt.json
 ab9ac8b393aa0f601242f14f9e1932adcb535605382ee9d5e3a80cd495f9bab9         18  plumenotes_1.2.3_amd64-tree/opt/plumenotes/assets/sync.json

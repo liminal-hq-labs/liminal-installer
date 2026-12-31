@@ -645,7 +645,7 @@ A `.lip` is the container of `li-pack`: the files the target's components name, 
 
 Table 9. A bundled `.lip`.
 
-The themed `.run` is the shell stub of `li-package` followed by a gzip tar of `engine/liminal-engine` and `payload.lip`. The stub verifies the checksum, extracts to the prefix (`--prefix`, else `/opt/<slug>` as root, else `$XDG_DATA_HOME/<slug>`) and runs `engine/liminal-engine install --from <prefix>`, passing on everything after `--`.
+The themed `.run` is the shell stub of `li-package` followed by a gzip tar of `engine/liminal-engine` and `payload.lip`. The stub verifies the checksum, extracts to a temporary folder of its own (in `$TMPDIR` or `/tmp`, else beside the prefix when that one is too small or mounted `noexec`) and runs `engine/liminal-engine install --from <folder> --install-dir <prefix>`, passing on everything after `--`. The prefix is `--prefix`, else `/opt/<slug>` as root, else `$XDG_DATA_HOME/<slug>`. Nothing is written to it before the engine commits, so a cancel leaves a first install with nothing and an update with the version it had. The folder is removed when the engine ends, also when the stub or the window is killed (D290). `--noexec` extracts to the prefix and stops.
 
 | Command | Does |
 |---|---|

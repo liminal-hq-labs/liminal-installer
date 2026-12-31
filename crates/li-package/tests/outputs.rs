@@ -181,7 +181,7 @@ fn run_file_hands_over_to_the_engine() {
 	let mut info = fixture(Scope::User);
 	info.files.push(Entry::bytes(
 		"engine",
-		b"#!/bin/sh\necho \"engine $*\" > \"$3/engine.out\"\n",
+		b"#!/bin/sh\n[ -f \"$3/engine\" ] && [ ! -e \"$5\" ] || exit 9\nmkdir \"$5\"\necho \"engine $*\" > \"$5/engine.out\"\n",
 		true,
 	));
 	info.engine = Some("engine".into());
@@ -198,6 +198,105 @@ fn run_file_hands_over_to_the_engine() {
 	assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
 	let said = std::fs::read_to_string(prefix.join("engine.out")).unwrap();
 	assert!(said.starts_with("engine install --from"));
+	assert!(said.contains(&format!(" --install-dir {}", prefix.display())));
+}
+
+/// A `.run` whose engine is `script`, with the folders it is started in: a home with nothing in it
+/// and a temporary folder.
+#[cfg(unix)]
+struct Started {
+	dir: tempfile::TempDir,
+	run: std::path::PathBuf,
+}
+
+#[cfg(unix)]
+impl Started {
+	fn new(script: &str) -> Self {
+		let mut info = fixture(Scope::User);
+		info.files
+			.push(Entry::bytes("engine", script.as_bytes(), true));
+		info.engine = Some("engine".into());
+		let dir = tempfile::tempdir().unwrap();
+		let run = dir.path().join("fizz.run");
+		run::build(&info, &run).unwrap();
+		std::fs::create_dir(dir.path().join("a home")).unwrap();
+		std::fs::create_dir(dir.path().join("a tmp")).unwrap();
+		Started { dir, run }
+	}
+
+	fn command(&self) -> Command {
+		let mut c = Command::new("sh");
+		c.arg(&self.run)
+			.env_remove("XDG_DATA_HOME")
+			.env("HOME", self.dir.path().join("a home"))
+			.env("TMPDIR", self.dir.path().join("a tmp"));
+		c
+	}
+
+	/// What is left in the home and the temporary folder, once the sweep has had its time.
+	fn left(&self) -> Vec<String> {
+		let list = || {
+			let o = Command::new("find")
+				.arg(self.dir.path().join("a home"))
+				.arg(self.dir.path().join("a tmp"))
+				.args(["-mindepth", "1"])
+				.output()
+				.unwrap();
+			String::from_utf8_lossy(&o.stdout)
+				.lines()
+				.map(str::to_owned)
+				.collect::<Vec<_>>()
+		};
+		for _ in 0..100 {
+			if list().is_empty() {
+				break;
+			}
+			std::thread::sleep(std::time::Duration::from_millis(100));
+		}
+		list()
+	}
+}
+
+#[cfg(unix)]
+#[test]
+fn a_cancelled_run_file_leaves_nothing_and_passes_the_exit_code_on() {
+	let started = Started::new("#!/bin/sh\nexit 3\n");
+	let o = started.command().output().unwrap();
+	assert_eq!(o.status.code(), Some(3));
+	assert_eq!(started.left(), Vec::<String>::new());
+}
+
+/// The stub cannot clean up after itself when it is killed outright, so something else does.
+#[cfg(unix)]
+#[test]
+fn a_killed_run_file_leaves_nothing() {
+	let started = Started::new("#!/bin/sh\n: > \"$HOME/../started\"\nexec sleep 2\n");
+	let mut child = started.command().spawn().unwrap();
+	let sign = started.dir.path().join("started");
+	for _ in 0..100 {
+		if sign.exists() {
+			break;
+		}
+		std::thread::sleep(std::time::Duration::from_millis(100));
+	}
+	assert!(sign.exists(), "the engine never started");
+	child.kill().unwrap();
+	child.wait().unwrap();
+	assert_eq!(started.left(), Vec::<String>::new());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_run_file_uses_the_install_folder_given_to_the_engine() {
+	let started = Started::new("#!/bin/sh\necho \"$*\"\n");
+	let o = started
+		.command()
+		.args(["--", "--install-dir", "/x"])
+		.output()
+		.unwrap();
+	let said = String::from_utf8_lossy(&o.stdout).into_owned();
+	assert_eq!(said.matches("--install-dir").count(), 1, "{said}");
+	assert!(said.trim_end().ends_with("--install-dir /x"), "{said}");
 }
 
 #[cfg(unix)]
@@ -206,7 +305,7 @@ fn run_file_passes_arguments_after_the_separator_to_the_engine() {
 	let mut info = fixture(Scope::User);
 	info.files.push(Entry::bytes(
 		"engine",
-		b"#!/bin/sh\necho \"$*\" > \"$3/engine.out\"\n",
+		b"#!/bin/sh\nmkdir \"$5\"\necho \"$*\" > \"$5/engine.out\"\n",
 		true,
 	));
 	info.engine = Some("engine".into());

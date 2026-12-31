@@ -25,11 +25,11 @@ Checked 4 targets: 0 errors, 1 warning.
 == build linux-x86_64:canvas (exit 0)
 run: <tmp>/out/neutral-sample-1.2.3-linux-x86_64.run
 -- files
-245607b1485b50248c329dcd77f83654ecc2407c7a00e66dea3c1be2180a968d       3018  neutral-sample-1.2.3-linux-x86_64.run
+623f24a9af2dad42aa401ae8c9f180b3b50cab85663838fc7e7f3acf49526ced       4681  neutral-sample-1.2.3-linux-x86_64.run
 == build linux-x86_64:tui (exit 0)
 run: <tmp>/out/neutral-sample-1.2.3-linux-x86_64.run
 -- files
-0efc12489763adb90b7021a238a1fcdc2bdc5eeca155b1829f6fe314c34cdc40       3014  neutral-sample-1.2.3-linux-x86_64.run
+9d15975b3e38a8abda9c7c8bc7c9b12ab0bae24a4fe942ba77633cacbe7506e4       4677  neutral-sample-1.2.3-linux-x86_64.run
 == build windows-x86_64:canvas (exit 0)
 setup-exe: `setup-exe` is not available yet; skipped
 -- files
