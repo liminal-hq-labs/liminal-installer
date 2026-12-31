@@ -50,6 +50,7 @@ pub mod real_windows;
 pub mod scripts;
 pub mod sim;
 pub mod tauri;
+pub mod userdata;
 
 pub use check::{Diagnostic, Severity, check};
 pub use cond::{CondContext, CondError, Expr};

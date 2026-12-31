@@ -21,6 +21,10 @@ serde_json.workspace = true
 toml.workspace = true
 thiserror.workspace = true
 
+[features]
+# For tests of anything that removes a person's folders: only a made-up home is accepted.
+test-guard = []
+
 [target.'cfg(unix)'.dependencies]
 rustix = { workspace = true, features = ["process"] }
 
