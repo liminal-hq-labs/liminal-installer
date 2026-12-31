@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 
 use crate::ui::{ConsoleUi, TuiUi};
+use crate::words::Words;
 use crate::{RunnerError, RunnerResult, feedsrc};
 use crate::{appended, stash};
 
@@ -40,7 +41,7 @@ pub struct Cli {
 	/// A flow answer, such as `install_dir=/opt/app` or `components=app,sound` (repeatable)
 	#[arg(long = "answer", value_name = "KEY=VALUE", global = true)]
 	pub answers: Vec<String>,
-	/// The install directory (default: where the `.run` extracted, or where this runner lives)
+	/// The install directory (default: the `.run`'s own, or where this runner lives)
 	#[arg(long, alias = "prefix", value_name = "DIR", global = true)]
 	pub install_dir: Option<PathBuf>,
 	/// How to draw pages (default: `retro` for `tui-retro` targets, else `plain`)
@@ -413,7 +414,7 @@ pub struct TerminalUis;
 
 impl UiProvider for TerminalUis {
 	fn page_ui(&mut self, cx: &UiContext) -> RunnerResult<Box<dyn Ui>> {
-		make_ui(cx.cli, cx.target)
+		make_ui(cx)
 	}
 }
 
@@ -421,7 +422,8 @@ fn use_tui(cli: &Cli) -> bool {
 	!cli.headless && std::io::stdin().is_terminal() && std::io::stdout().is_terminal()
 }
 
-fn make_ui(cli: &Cli, target: &Target) -> RunnerResult<Box<dyn Ui>> {
+fn make_ui(cx: &UiContext) -> RunnerResult<Box<dyn Ui>> {
+	let (cli, target) = (cx.cli, cx.target);
 	if use_tui(cli) {
 		let look = match cli.look {
 			Some(LookArg::Retro) => Look::Retro,
@@ -429,7 +431,7 @@ fn make_ui(cli: &Cli, target: &Target) -> RunnerResult<Box<dyn Ui>> {
 			None if target.renderer == "tui-retro" => Look::Retro,
 			None => Look::Plain,
 		};
-		Ok(Box::new(TuiUi::new(look)))
+		Ok(Box::new(TuiUi::new(look, Words::new(cx))))
 	} else {
 		Ok(Box::new(ConsoleUi::new(parse_answers(&cli.answers)?)))
 	}

@@ -14,6 +14,7 @@ use li_engine::{
 	Action, CondContext, Machine, Progress, RealMachine, State, Ui, cond, expand_sources,
 };
 use li_model::{Component, Layout, Node, Step, StepType};
+use li_runner::words::human;
 use li_runner::{RunnerError, RunnerResult, UiContext, UiProvider};
 use serde_json::{Map, Value, json};
 
@@ -88,23 +89,6 @@ fn nest(state: &Map<String, Value>) -> Value {
 		}
 	}
 	Value::Object(out)
-}
-
-fn human(bytes: u64) -> String {
-	const KB: f64 = 1024.0;
-	let b = bytes as f64;
-	if b < KB * KB {
-		format!("{:.0} KB", (b / KB).max(if bytes > 0 { 1.0 } else { 0.0 }))
-	} else if b < KB * KB * KB {
-		let mb = b / (KB * KB);
-		if mb < 10.0 {
-			format!("{mb:.1} MB")
-		} else {
-			format!("{mb:.0} MB")
-		}
-	} else {
-		format!("{:.1} GB", b / (KB * KB * KB))
-	}
 }
 
 fn strings(v: Option<&Value>) -> Option<Vec<String>> {

@@ -27,6 +27,7 @@ pub mod feedsrc;
 pub mod plain;
 pub mod stash;
 pub mod ui;
+pub mod words;
 
 pub use cli::{
 	Cli, Command, Mode, TerminalUis, UiContext, UiProvider, execute, exit_code, parse_answers,
