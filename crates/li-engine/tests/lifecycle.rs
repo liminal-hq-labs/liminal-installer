@@ -122,6 +122,51 @@ fn install_modify_repair_uninstall_round_trip() {
 	);
 }
 
+/// A desktop starts an entry on it only while the file is executable, and a script that adds the
+/// icon to the engine's own entry rewrites it.
+#[test]
+fn a_desktop_entry_a_script_adds_to_stays_executable() {
+	let mut project = project();
+	project.components.components[0]
+		.shortcut
+		.push(li_model::project::ShortcutRule {
+			name: "Fixture App".into(),
+			target: "{install}/APP".into(),
+			place: "desktop".into(),
+			args: None,
+		});
+	project.scripts.insert(
+		"scripts/icon.lua".into(),
+		r#"-- capabilities: plan, fs.write
+function on_commit(plan)
+	plan:add({ op = "write_ini", path = "{desktop}/fixture-app.desktop", section = "Desktop Entry", key = "Icon", value = "fixture" })
+end"#
+		.into(),
+	);
+	let payload = payload(&project);
+	let root = tempfile::tempdir().unwrap();
+	let mut m = machine(root.path());
+	let install_dir = root.path().join("app");
+	let before = tree(root.path());
+	install(
+		&mut m,
+		&project,
+		&payload,
+		&request(&install_dir),
+		&mut RunOptions::default(),
+	)
+	.unwrap();
+	let entry = m.dirs().desktop.join("fixture-app.desktop");
+	let text = std::fs::read_to_string(&entry).unwrap();
+	assert!(
+		text.contains("Icon=fixture") && text.contains("APP"),
+		"{text}"
+	);
+	assert!(m.is_executable(&entry));
+	uninstall(&mut m, None, &install_dir, &mut RunOptions::default()).unwrap();
+	assert_eq!(tree(root.path()), before);
+}
+
 #[test]
 fn uninstall_keeps_files_the_user_added() {
 	let project = project();

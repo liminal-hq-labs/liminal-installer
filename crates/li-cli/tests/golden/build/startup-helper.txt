@@ -23,7 +23,7 @@ Checked 2 targets: 0 errors, 1 warning.
 == build linux-x86_64:canvas (exit 0)
 run: <tmp>/out/helper-sample-1.2.3-linux-x86_64.run
 -- files
-658570496199cae90fa36bfdcb0232590c393172fd03cc1d5f490c867c8b356b       2782  helper-sample-1.2.3-linux-x86_64.run
+495a900afa94d3cfa39c77abcbd757bc18e576d6ea109275a1618e89d3b3c6ed       4445  helper-sample-1.2.3-linux-x86_64.run
 == build windows-x86:win32-classic (exit 0)
 files: <tmp>/out/win32 (SETUP.EXE (140000 bytes, not stamped), SETUP.LPK and README.TXT (Setup's own readme, not the product's); 376 bytes installed from a 2269-byte pack)
 warning: win32-runtime-not-stamped: the Win32 runtime was carried as it is, with no icon or Version tab (not a PE file: no MZ signature)

@@ -147,9 +147,9 @@ A `linux-x86_64:canvas` target's `.run`, built with `--engine`, carries the wind
 | `theme-light.json`, `theme-dark.json` | the theme's `canvas/light.json` and `canvas/dark.json`, when it has them |
 | `setup.ico` | the product's `icon`, when it names one |
 
-The install keeps all of them in `.liminal/runner/`, so `.liminal/runner/liminal-setup repair` and `uninstall` choose the same way.
+The `.run` unpacks them to a temporary folder and starts the script there; the install folder is untouched until the install begins, and the temporary one goes when the setup ends (D290). The install keeps all of them in `.liminal/runner/`, so `.liminal/runner/liminal-setup repair` and `uninstall` choose the same way.
 
-**The terminal engine runs** when neither `DISPLAY`, `WAYLAND_DISPLAY` nor `WAYLAND_SOCKET` is set, when the window program cannot load or reach the display (`liminal-canvas --probe`, asked before any work), when the window cannot be shown (exit 4), or with `--text`, `--headless` or `--look`: `sh product.run -- --text`. A run that fails or is cancelled in the window is not run again.
+**The terminal engine runs** when neither `DISPLAY`, `WAYLAND_DISPLAY` nor `WAYLAND_SOCKET` is set, when the window program cannot load or reach the display (`liminal-canvas --probe`, asked before any work), when the window cannot be shown (exit 4), or with `--text`, `--headless` or `--look`: `sh product.run -- --text`. A run that fails or is cancelled in the window is not run again. The terminal fills the same placeholders and takes the same ticks and folder as the window (D292); a page can leave a picture out of it with an override for `tui`.
 
 **Finding the runner.** `--canvas-host-runner PATH`, then `LIMINST_CANVAS_HOST_RUNNER`, then a checkout's `canvas/target/release/liminal-canvas`; an empty variable means there is none. It must be an x86-64 Linux program. With none, or without `--engine`, the `.run` is the one a canvas target had before, byte for byte, and the build says why it has no window. Other output formats (`deb`, `rpm`, `arch`) carry no window.
 

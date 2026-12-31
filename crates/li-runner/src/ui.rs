@@ -15,6 +15,8 @@ use li_render_tui::{
 };
 use serde_json::{Value, json};
 
+use crate::words::{Words, settle};
+
 /// Answers every page from a table and prints what it copies. For `--headless` and for runs
 /// with no terminal.
 pub struct ConsoleUi {
@@ -74,13 +76,15 @@ struct Running {
 /// binds, and Esc on that page cancels the commit and rolls it back.
 pub struct TuiUi {
 	look: Look,
+	words: Words,
 	running: Option<Running>,
 }
 
 impl TuiUi {
-	pub fn new(look: Look) -> Self {
+	pub fn new(look: Look, words: Words) -> Self {
 		TuiUi {
 			look,
+			words,
 			running: None,
 		}
 	}
@@ -101,8 +105,11 @@ impl Drop for TuiUi {
 }
 
 /// Seeds the bindings from the flow state: each field under `state.<name>` and its bare name.
-fn seed(state: &State) -> MapBindings {
+fn seed(state: &State, words: &Words) -> MapBindings {
 	let mut b = MapBindings::new();
+	for (k, v) in words.values(state) {
+		b.set(&k, v);
+	}
 	for (k, v) in state {
 		b.set(&format!("state.{k}"), v.clone());
 		b.set(k, v.clone());
@@ -139,11 +146,12 @@ impl Ui for TuiUi {
 			return Action::Next;
 		};
 		let mut screen = Screen::new(layout, self.look);
-		let before = seed(state);
+		let before = seed(state, &self.words);
 		let mut bindings = before.clone();
 		match run_page(&mut screen, &mut bindings, None) {
 			Ok(result) => {
 				sync(&before, &bindings, state);
+				settle(state);
 				action_for(&result)
 			}
 			Err(e) => {
@@ -165,8 +173,12 @@ impl Ui for TuiUi {
 		let shared = Arc::new(Shared::default());
 		let thread_shared = shared.clone();
 		let mut screen = Screen::new(layout, self.look);
+		let words = self.words.values(&State::new());
 		let handle = std::thread::spawn(move || {
 			let mut bindings = MapBindings::new();
+			for (k, v) in words {
+				bindings.set(&k, v);
+			}
 			let mut tick = |b: &mut dyn Bindings| {
 				if let Ok(values) = thread_shared.values.lock() {
 					for (k, v) in values.iter() {
@@ -202,6 +214,10 @@ impl Ui for TuiUi {
 		let initial = *r.initial_free.get_or_insert(p.free_space);
 		let mut values = BTreeMap::new();
 		meters(&r.layout.root, p, initial, &mut values);
+		values.insert(
+			"progress.percent".into(),
+			json!(format!("{:.0}", p.fraction() * 100.0)),
+		);
 		if let Ok(mut shared) = r.shared.values.lock() {
 			*shared = values;
 		}
@@ -297,7 +313,7 @@ mod tests {
 		let mut state = State::new();
 		state.insert("install_dir".into(), json!("/a"));
 		state.insert("keep".into(), json!(1));
-		let before = seed(&state);
+		let before = seed(&state, &Words::default());
 		let mut after = before.clone();
 		after.set("state.install_dir", json!("/b"));
 		after.set("meter.total", json!(0.5));

@@ -150,4 +150,4 @@ d82f34ae9aa41bc4a0cb529a1ac0898fed09d6b479fb1cc44cb66c34f15ee84d          6  web
 == build linux-x86_64:tui (exit 0)
 run: <tmp>/out/lt-fizz-1.2.3-linux-x86_64.run
 -- files
-698bf9829a6d4b4cb7008f06c5b463fa73b27fa83974c06b7dcdb4c43e58b56b       3245  lt-fizz-1.2.3-linux-x86_64.run
+8360885e727d1dcb069a3f1f9156929ec86016c4528050c9e2cfff0c40774381       4908  lt-fizz-1.2.3-linux-x86_64.run

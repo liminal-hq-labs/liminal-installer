@@ -750,7 +750,13 @@ impl<'a, 'o> Session<'a, 'o> {
 					.read(&dest)
 					.map(|b| String::from_utf8_lossy(&b).into_owned())
 					.unwrap_or_default();
-				self.put(&dest, ini_set(&old, section, key, value).as_bytes(), false)?;
+				// A desktop entry on the desktop starts only while it is executable.
+				let executable = self.m.is_executable(&dest);
+				self.put(
+					&dest,
+					ini_set(&old, section, key, value).as_bytes(),
+					executable,
+				)?;
 				done.push(op.clone());
 			}
 			Operation::WriteJson {
@@ -1142,7 +1148,8 @@ impl<'a, 'o> Session<'a, 'o> {
 					if next.trim().is_empty() {
 						self.delete(&p)?;
 					} else {
-						self.put(&p, next.as_bytes(), false)?;
+						let executable = self.m.is_executable(&p);
+						self.put(&p, next.as_bytes(), executable)?;
 					}
 				}
 			}

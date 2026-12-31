@@ -3,10 +3,12 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The stub verifies the payload's SHA-256 when a hashing tool is present, extracts it to a
-//! prefix (`/opt/<slug>` as root, `$XDG_DATA_HOME/<slug>` otherwise, or `--prefix`), and then
-//! runs the project's engine from the payload with `install --from <prefix>` when the
-//! package names one. Options: `--prefix DIR`, `--list`, `--check`, `--noexec`, `--help`, and
+//! The stub verifies the payload's SHA-256 when a hashing tool is present. Without an engine it
+//! extracts the payload to a prefix (`/opt/<slug>` as root, `$XDG_DATA_HOME/<slug>` otherwise, or
+//! `--prefix`). When the package names the project's engine it extracts to a temporary folder and
+//! runs the engine there with `install --from <folder> --install-dir <prefix>`, so the prefix is
+//! untouched until the engine commits; the folder goes when the engine ends, however it ends.
+//! Options: `--prefix DIR`, `--list`, `--check`, `--noexec`, `--help`, and
 //! `--` to pass the rest to the engine.
 //!
 //! [`build_engine`] writes the themed form: the archive holds only the engine and the files it
@@ -79,6 +81,55 @@ verify() {
 	fi
 }
 
+# Whether a program can run from "$1", which a folder mounted `noexec` refuses.
+runs_programs() {
+	printf '#!/bin/sh\n' >"$1/.probe" && chmod +x "$1/.probe" || return 1
+	"$1/.probe" 2>/dev/null || return 1
+	rm -f "$1/.probe"
+}
+
+# Removes the folder "$2" once the process "$1" and every program started from the folder are gone.
+SWEEP='trap "" HUP INT TERM
+while kill -0 "$1" 2>/dev/null || ls -l /proc/[0-9]*/exe 2>/dev/null | grep -qF -- "$2/"; do sleep 1; done
+rm -rf -- "$2"'
+
+# Runs the engine from a temporary folder: nothing is in the prefix before the engine puts it there,
+# so a cancel leaves a first install with nothing and an update with the version it had.
+run_engine() {
+	near=$prefix
+	while [ ! -d "$near" ]; do near=$(dirname -- "$near"); done
+	stage=
+	for base in "${TMPDIR:-/tmp}" "$near"; do
+		stage=$(mktemp -d "$base/.$SLUG-setup.XXXXXX" 2>/dev/null) || {
+			stage=
+			continue
+		}
+		# In a session of its own, it outlives a closed terminal and a stub that is killed.
+		sweeper=
+		if command -v setsid >/dev/null 2>&1; then sweeper=setsid; fi
+		$sweeper sh -c "$SWEEP" sweep "$$" "$stage" </dev/null >/dev/null 2>&1 &
+		if payload | tar -xzf - -C "$stage" 2>/dev/null && runs_programs "$stage"; then
+			break
+		fi
+		rm -rf -- "$stage"
+		stage=
+	done
+	[ -n "$stage" ] || die "found no folder with enough room to unpack and start the installer in; set TMPDIR to one"
+	for arg in "$@"; do
+		case $arg in
+		--install-dir | --install-dir=* | --prefix | --prefix=*) prefix= ;;
+		esac
+	done
+	code=0
+	if [ -n "$prefix" ]; then
+		"$stage/$ENGINE" install --from "$stage" --install-dir "$prefix" "$@" || code=$?
+	else
+		"$stage/$ENGINE" install --from "$stage" "$@" || code=$?
+	fi
+	rm -rf -- "$stage"
+	exit "$code"
+}
+
 prefix=
 list=0
 check=0
@@ -139,12 +190,11 @@ if [ -z "$prefix" ]; then
 	fi
 fi
 
+if [ -n "$ENGINE" ] && [ "$noexec" = 0 ]; then
+	run_engine "$@"
+fi
 mkdir -p "$prefix" || die "cannot create $prefix"
 payload | tar -xzf - -C "$prefix" || die "extraction failed"
-
-if [ -n "$ENGINE" ] && [ "$noexec" = 0 ] && [ -x "$prefix/$ENGINE" ]; then
-	exec "$prefix/$ENGINE" install --from "$prefix" "$@"
-fi
 echo "$PRODUCT $VERSION extracted to $prefix"
 exit 0
 "#;

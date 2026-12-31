@@ -29,7 +29,7 @@ run: <tmp>/out/planboard-1.2.3-linux-x86_64.run
 deb: <tmp>/out/planboard_1.2.3_amd64-tree (`dpkg-deb` is not installed; wrote the package tree only. Run `dpkg-deb --root-owner-group --build <tree> <out>.deb`)
 rpm: <tmp>/out/planboard.spec (wrote the spec and <tmp>/out/planboard-1.2.3.tar.gz; run `rpmbuild -bb` with the tarball in SOURCES)
 -- files
-aa74e8a17ff4b7aa664c03ab0eea02f61458aaad9b8e5b1b4454a6c42711ddbd       3201  planboard-1.2.3-linux-x86_64.run
+c255a729f36fde96a6a1229574e1a52b9e49f9c51f8b29766fb71f4a988166b6       4864  planboard-1.2.3-linux-x86_64.run
 b3e231e51da93fd780d3f4c724abf593482a280ded6666441b089d4160f9f43d        845  planboard-1.2.3.tar.gz
 2dcfb86085d1b13fac831d1c9f19e42151f4a067c6fe12041b963ec694c726f5        656  planboard.spec
 5a651a6f53256f24a579e3c6e405511c3d106d6aa89b926aeb950f6176ef5553        171  planboard_1.2.3_amd64-tree/DEBIAN/control
@@ -43,7 +43,7 @@ fff47c01b3889e70701d98d72900cae946374bbde2d63980762df1b72c1382b7        156  pla
 == build linux-x86_64:tui (exit 0)
 run: <tmp>/out/planboard-1.2.3-linux-x86_64.run
 -- files
-33b6b996a6444cb95d9b516557ac4d933c5bad985f7e8b2cc7ff11f60b54acb9       3200  planboard-1.2.3-linux-x86_64.run
+8eae1044e48c225155436962a4cdab7b9c5d03e1df19fb70e0b5388f39ded754       4863  planboard-1.2.3-linux-x86_64.run
 == build windows-x86_64:canvas (exit 0)
 setup-exe: `setup-exe` is not available yet; skipped
 msix: <tmp>/out/AppxManifest.xml (wrote the manifest; package and sign with `makeappx` and `signtool`)

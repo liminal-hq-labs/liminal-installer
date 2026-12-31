@@ -37,6 +37,29 @@ fn registry_value_target(key: &str) -> Option<(&str, &str)> {
 	key.strip_prefix("registry:")?.split_once(':')
 }
 
+/// The desktop folder a `user-dirs.dirs` names, in the one form xdg-user-dirs writes:
+/// `XDG_DESKTOP_DIR="$HOME/Bureau"` or an absolute path. The home folder itself is how a person
+/// says there is no such folder, so it is `None`.
+fn xdg_desktop(text: &str, home: &Path) -> Option<PathBuf> {
+	let value = text
+		.lines()
+		.filter_map(|l| l.trim().strip_prefix("XDG_DESKTOP_DIR="))
+		.next_back()?
+		.trim()
+		.strip_prefix('"')?
+		.strip_suffix('"')?;
+	let mut plain = String::new();
+	let mut chars = value.chars();
+	while let Some(c) = chars.next() {
+		plain.push(if c == '\\' { chars.next()? } else { c });
+	}
+	let dir = match plain.strip_prefix("$HOME") {
+		Some(rest) => home.join(rest.strip_prefix('/').unwrap_or(rest)),
+		None => PathBuf::from(plain),
+	};
+	(dir.is_absolute() && dir != home).then_some(dir)
+}
+
 impl RealMachine {
 	pub fn new(dirs: Dirs) -> Self {
 		RealMachine {
@@ -47,7 +70,8 @@ impl RealMachine {
 
 	/// User-scope directories from the XDG variables and `HOME`:
 	/// `{user_data}` is `$XDG_DATA_HOME` or `~/.local/share`, `{start_menu}` is its `applications`
-	/// directory, `{desktop}` is `~/Desktop`, `{system_data}` is `/usr/share`.
+	/// directory, `{desktop}` is the person's desktop folder as `user-dirs.dirs` names it, else
+	/// `~/Desktop`, and `{system_data}` is `/usr/share`.
 	///
 	/// On Windows the directories are the person's known folders (`%LOCALAPPDATA%`, their Start
 	/// menu, desktop and Startup folders, `%ProgramData%`, the Windows and system folders).
@@ -71,14 +95,17 @@ impl RealMachine {
 			.map(PathBuf::from)
 			.filter(|p| p.is_absolute())
 			.unwrap_or_else(|| home.join(".local/share"));
+		let config = std::env::var_os("XDG_CONFIG_HOME")
+			.map(PathBuf::from)
+			.filter(|p| p.is_absolute())
+			.unwrap_or_else(|| home.join(".config"));
 		let mut machine = RealMachine::new(Dirs {
 			start_menu: user_data.join("applications"),
-			desktop: home.join("Desktop"),
-			startup: std::env::var_os("XDG_CONFIG_HOME")
-				.map(PathBuf::from)
-				.filter(|p| p.is_absolute())
-				.unwrap_or_else(|| home.join(".config"))
-				.join("autostart"),
+			desktop: std::fs::read_to_string(config.join("user-dirs.dirs"))
+				.ok()
+				.and_then(|text| xdg_desktop(&text, &home))
+				.unwrap_or_else(|| home.join("Desktop")),
+			startup: config.join("autostart"),
 			system_data: PathBuf::from("/usr/share"),
 			temp: std::env::temp_dir(),
 			windows: None,
@@ -479,5 +506,29 @@ impl ScriptFs for StdFs {
 			.collect();
 		names.sort();
 		Ok(names)
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn the_desktop_is_the_folder_the_person_has() {
+		let home = Path::new("/h");
+		let of = |text: &str| xdg_desktop(text, home);
+		assert_eq!(
+			of("# made by xdg-user-dirs-update\nXDG_DESKTOP_DIR=\"$HOME/Bureau\"\n"),
+			Some("/h/Bureau".into())
+		);
+		assert_eq!(
+			of("XDG_DESKTOP_DIR=\"/data/My \\\"desk\\\"\"\n"),
+			Some("/data/My \"desk\"".into())
+		);
+		assert_eq!(of("XDG_DESKTOP_DIR=\"$HOME/\"\n"), None, "switched off");
+		assert_eq!(of("XDG_DESKTOP_DIR=\"$HOME\"\n"), None);
+		assert_eq!(of("XDG_DESKTOP_DIR=\"Desktop\"\n"), None, "not a path");
+		assert_eq!(of("XDG_DOWNLOAD_DIR=\"$HOME/Downloads\"\n"), None);
+		assert_eq!(of("XDG_DESKTOP_DIR=$HOME/Bureau\n"), None, "not quoted");
 	}
 }

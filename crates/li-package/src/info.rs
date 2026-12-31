@@ -112,7 +112,7 @@ pub struct PackageInfo {
 	pub files: Vec<Entry>,
 	/// The main program, relative to the install directory.
 	pub executable: Option<String>,
-	/// A file inside the payload the `.run` stub starts with `install --from <prefix>` after
+	/// A file inside the payload the `.run` stub starts with `install --from <folder>` after
 	/// extracting; the project's engine binary. When `None` the stub only extracts.
 	pub engine: Option<String>,
 }
