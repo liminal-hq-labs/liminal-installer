@@ -455,13 +455,22 @@ pub fn ticked(value: Option<&Value>) -> bool {
 	matches!(value, Some(Value::Array(on)) if on.iter().any(|i| i == "remove"))
 }
 
-/// Adds `words` above the buttons of a page.
+/// Adds `words` above the buttons of a page, inside its frame: a theme's stage puts a backdrop
+/// around that, and a window draws no text there.
 fn append(root: &mut Node, words: &str) {
+	root.overrides.values_mut().for_each(|o| append(o, words));
+	if root.kind == "backdrop"
+		&& let Some(frame) = root
+			.children
+			.iter_mut()
+			.find(|c| matches!(c.kind.as_str(), "window" | "dialog"))
+	{
+		return append(frame, words);
+	}
 	match root.children.first_mut() {
 		Some(first) if first.kind == "stack" => first.children.push(text(words.to_owned())),
 		_ => root.children.push(text(words.to_owned())),
 	}
-	root.overrides.values_mut().for_each(|o| append(o, words));
 }
 
 impl Ui for DataUi {
@@ -515,5 +524,50 @@ impl Ui for DataUi {
 
 	fn progress(&mut self, progress: &Progress) -> bool {
 		self.inner.progress(progress)
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// The texts of a tree, each with the kinds of the nodes it lies in.
+	fn texts(at: &Node, within: &str, out: &mut Vec<String>) {
+		let here = format!("{within}/{}", at.kind);
+		if let Some(Value::String(words)) = at.props.get("text") {
+			out.push(format!("{here}: {words}"));
+		}
+		at.children.iter().for_each(|c| texts(c, &here, out));
+	}
+
+	fn page(around: Option<&str>) -> Node {
+		let column = node("stack", Vec::new(), vec![text("Removed.".into())]);
+		let buttons = node("stack", Vec::new(), Vec::new());
+		let window = node("window", Vec::new(), vec![column, buttons]);
+		match around {
+			Some(kind) => node(
+				kind,
+				Vec::new(),
+				vec![node("image", Vec::new(), Vec::new()), window],
+			),
+			None => window,
+		}
+	}
+
+	#[test]
+	fn what_became_of_the_folders_is_said_inside_the_frame() {
+		for (around, start) in [(None, ""), (Some("backdrop"), "/backdrop")] {
+			let mut root = page(around);
+			append(&mut root, "Deleted.");
+			let mut seen = Vec::new();
+			texts(&root, "", &mut seen);
+			assert_eq!(
+				seen,
+				[
+					format!("{start}/window/stack/text: Removed."),
+					format!("{start}/window/stack/text: Deleted."),
+				]
+			);
+		}
 	}
 }
