@@ -270,12 +270,27 @@ pub fn why(withheld: &Withheld, product: &str) -> String {
 	}
 }
 
-fn text(words: String) -> Node {
-	node(json!({ "kind": "text", "props": { "text": words, "role": "body" } }))
+/// Built as it is rather than parsed: reading a node from a JSON value would compile the layout
+/// reader a second time into the program.
+fn node(kind: &str, props: Vec<(&str, Value)>, children: Vec<Node>) -> Node {
+	Node {
+		kind: kind.to_owned(),
+		bind: None,
+		props: props
+			.into_iter()
+			.map(|(name, value)| (name.to_owned(), value))
+			.collect(),
+		children,
+		overrides: Default::default(),
+	}
 }
 
-fn node(value: Value) -> Node {
-	serde_json::from_value(value).expect("a node written here")
+fn text(words: String) -> Node {
+	node(
+		"text",
+		vec![("text", words.into()), ("role", "body".into())],
+		Vec::new(),
+	)
 }
 
 /// What goes where a layout puts the box.
@@ -297,7 +312,7 @@ pub fn draw_box(root: &mut Node, page: &Page) {
 }
 
 fn empty() -> Node {
-	node(json!({ "kind": "stack" }))
+	node("stack", Vec::new(), Vec::new())
 }
 
 /// Returns `false` for a node that is to be taken off.
@@ -321,22 +336,27 @@ fn draw(at: &mut Node, page: &Page) -> bool {
 }
 
 fn the_box(found: &[Found]) -> Node {
-	let mut parts = vec![node(json!({
-		"kind": "checklist",
-		"bind": BIND,
-		"props": {
-			"label": "Settings and saved games",
-			"items": [{
-				"id": "remove",
-				"label": "Also delete my settings and saved games",
-				"description": "This cannot be undone."
-			}]
-		}
-	}))];
+	let item = json!({
+		"id": "remove",
+		"label": "Also delete my settings and saved games",
+		"description": "This cannot be undone."
+	});
+	let mut list = node(
+		"checklist",
+		vec![
+			("label", "Settings and saved games".into()),
+			("items", Value::Array(vec![item])),
+		],
+		Vec::new(),
+	);
+	list.bind = Some(BIND.to_owned());
+	let mut parts = vec![list];
 	parts.extend(found.iter().map(|f| text(line(f))));
-	let mut stack = node(json!({ "kind": "stack", "props": { "direction": "column", "gap": 4 } }));
-	stack.children = parts;
-	stack
+	node(
+		"stack",
+		vec![("direction", "column".into()), ("gap", 4.into())],
+		parts,
+	)
 }
 
 /// What the window says about the box, and what became of it.
@@ -385,17 +405,32 @@ impl DataUi {
 		if self.said || words.is_none() {
 			return;
 		}
-		let layout: Layout = serde_json::from_value(json!({
-			"version": 1,
-			"id": "data-result",
-			"root": { "kind": "window", "props": { "title": project.installer.product.name }, "children": [
-				{ "kind": "stack", "props": { "direction": "column", "gap": 12 } },
-				{ "kind": "stack", "props": { "direction": "row", "align": "end" }, "children": [
-					{ "kind": "button", "props": { "label": "Close", "action": "next", "default": true } }
-				] }
-			] }
-		}))
-		.expect("a layout written here");
+		let close = node(
+			"button",
+			vec![
+				("label", "Close".into()),
+				("action", "next".into()),
+				("default", true.into()),
+			],
+			Vec::new(),
+		);
+		let row = node(
+			"stack",
+			vec![("direction", "row".into()), ("align", "end".into())],
+			vec![close],
+		);
+		let body = node(
+			"stack",
+			vec![("direction", "column".into()), ("gap", 12.into())],
+			Vec::new(),
+		);
+		let title = project.installer.product.name.clone();
+		let layout = Layout {
+			schema: None,
+			version: 1,
+			id: "data-result".to_owned(),
+			root: node("window", vec![("title", title.into())], vec![body, row]),
+		};
 		let step = Step {
 			id: "data-result".to_owned(),
 			kind: StepType::Finish,
