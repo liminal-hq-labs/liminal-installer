@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Operation, Scope, Updates};
+use crate::{DataFolder, Operation, Scope, Updates};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Receipt {
@@ -24,6 +24,10 @@ pub struct Receipt {
 	/// which the installer updates.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub updates: Option<Updates>,
+	/// The folders the project named as a person's, at install time. An uninstall offers only
+	/// the entries that this and the kept project both name.
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub data: Vec<DataFolder>,
 }
 
 impl Receipt {

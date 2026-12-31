@@ -389,6 +389,7 @@ fn reconcile(m: &mut dyn Machine, r: Reconcile<'_>, opts: &mut RunOptions<'_>) -
 		components: r.selected,
 		operations: Vec::new(),
 		updates: r.updates,
+		data: r.project.installer.uninstall.data.clone(),
 	};
 	// Directories are recorded when something created them, and other operations (a shortcut in
 	// a new menu directory) may depend on them without the plan naming them. A directory the

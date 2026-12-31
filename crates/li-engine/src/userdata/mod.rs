@@ -11,8 +11,12 @@
 
 use std::path::{Path, PathBuf};
 
+mod judge;
 mod list;
+#[cfg(all(test, unix))]
+mod tests;
 
+pub use judge::*;
 pub use list::*;
 
 /// The marker a made-up home carries. A test build looks at no home without it.
