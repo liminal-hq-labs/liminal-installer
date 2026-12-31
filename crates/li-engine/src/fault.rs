@@ -18,6 +18,12 @@ pub struct FaultMachine<M: Machine> {
 	pub inner: M,
 	fail_at: Option<usize>,
 	count: AtomicUsize,
+	/// A file another program has open: it can be read, and neither written nor removed.
+	held: Option<PathBuf>,
+	/// Whether looking at the held file says it is held.
+	seen: bool,
+	/// A file whose write stops half way.
+	torn: Option<PathBuf>,
 }
 
 impl<M: Machine> FaultMachine<M> {
@@ -27,6 +33,9 @@ impl<M: Machine> FaultMachine<M> {
 			inner,
 			fail_at: Some(n),
 			count: AtomicUsize::new(0),
+			held: None,
+			seen: false,
+			torn: None,
 		}
 	}
 
@@ -36,6 +45,34 @@ impl<M: Machine> FaultMachine<M> {
 			inner,
 			fail_at: None,
 			count: AtomicUsize::new(0),
+			held: None,
+			seen: false,
+			torn: None,
+		}
+	}
+
+	/// Behaves as if another program had `path` open, as Windows does with a running program:
+	/// looking at it says so, every write and removal of it fails, reading it works.
+	pub fn running(inner: M, path: PathBuf) -> Self {
+		FaultMachine {
+			seen: true,
+			..Self::holding(inner, path)
+		}
+	}
+
+	/// The same for a file taken only after it was looked at.
+	pub fn holding(inner: M, path: PathBuf) -> Self {
+		FaultMachine {
+			held: Some(path),
+			..Self::counting(inner)
+		}
+	}
+
+	/// Leaves half of what is written to `path` and fails, every time.
+	pub fn tearing(inner: M, path: PathBuf) -> Self {
+		FaultMachine {
+			torn: Some(path),
+			..Self::counting(inner)
 		}
 	}
 
@@ -46,6 +83,9 @@ impl<M: Machine> FaultMachine<M> {
 	fn tick(&self, path: &Path) -> io::Result<()> {
 		if path.starts_with(&self.inner.dirs().temp) {
 			return Ok(());
+		}
+		if self.held.as_deref() == Some(path) {
+			return Err(io::Error::other("held by another program"));
 		}
 		let n = self.count.fetch_add(1, Ordering::Relaxed);
 		if self.fail_at == Some(n) {
@@ -77,8 +117,19 @@ impl<M: Machine> Machine for FaultMachine<M> {
 	fn is_executable(&self, path: &Path) -> bool {
 		self.inner.is_executable(path)
 	}
+	fn in_use(&self, path: &Path, removing: bool) -> Option<io::Error> {
+		if self.seen && self.held.as_deref() == Some(path) {
+			return Some(io::Error::other("held by another program"));
+		}
+		self.inner.in_use(path, removing)
+	}
 	fn write(&mut self, path: &Path, data: &[u8], executable: bool) -> io::Result<()> {
 		self.tick(path)?;
+		if self.torn.as_deref() == Some(path) {
+			self.inner
+				.write(path, &data[..data.len() / 2], executable)?;
+			return Err(io::Error::other("the write stopped half way"));
+		}
 		self.inner.write(path, data, executable)
 	}
 	fn append(&mut self, path: &Path, data: &[u8]) -> io::Result<()> {

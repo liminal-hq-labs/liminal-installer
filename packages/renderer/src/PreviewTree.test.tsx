@@ -362,6 +362,24 @@ describe('the DOS text-mode look', () => {
 	});
 });
 
+describe('a picture along the bar', () => {
+	const bar = (props: Record<string, unknown>): string =>
+		renderTreeHtml(
+			{ kind: 'window', children: [{ kind: 'progress', props }] },
+			{ renderer: 'web', total: 0.5 } as RenderOptions,
+		);
+
+	it('draws it under the bar, hidden from screen readers', () => {
+		const html = bar({ label: 'Overall', source: 'total', art });
+		expect(html).toContain('aria-hidden="true" data-along=');
+		expect(html).toContain('translateX(-');
+		expect(html).toContain('<svg');
+	});
+	it('draws nothing extra without one', () => {
+		expect(bar({ label: 'Overall', source: 'total' })).not.toContain('data-along');
+	});
+});
+
 describe('Afterglow and Neutral', () => {
 	const modern: LayoutNode = {
 		kind: 'window',

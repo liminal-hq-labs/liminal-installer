@@ -212,7 +212,8 @@ public sealed partial class SetupWindow : Window, IRunView, IPageHost
 	endKind = kind;
 	endText = text;
 	answer = null;
-	if (code == 3 || (code == 0 && sawFinish) || (kind.Length == 0 && code == 0))
+	// A project's own failure page was the goodbye too.
+	if (code == 3 || (code == 0 && sawFinish) || (kind.Length == 0 && code == 0) || (code != 0 && page?.Step == "failed"))
 	{
 	  Leave(code);
 	}
@@ -446,7 +447,7 @@ public sealed partial class SetupWindow : Window, IRunView, IPageHost
 	var body = kind switch
 	{
 	  "done" => Strings.DoneBody,
-	  "failed" => string.IsNullOrEmpty(endText) ? Strings.FailedBody : $"{endText}\n\n{Strings.FailedBody}",
+	  "failed" => string.IsNullOrEmpty(endText) ? Strings.FailedBody : endText,
 	  _ => Strings.WorkingBody,
 	};
 	var panel = new StackPanel { Spacing = 12 };

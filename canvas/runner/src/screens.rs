@@ -64,11 +64,7 @@ pub fn page(screen: &Screen, info: &RunInfo) -> PageView {
 			words::done(info.mode, name),
 			words::DONE_BODY.to_string(),
 		),
-		Screen::Failed(message) => (
-			"failed",
-			words::FAILED_TITLE.to_string(),
-			words::failed(message),
-		),
+		Screen::Failed(message) => ("failed", words::FAILED_TITLE.to_string(), message.clone()),
 	};
 	let mut content = vec![
 		json!({ "kind": "text", "props": { "role": "heading", "text": heading } }),

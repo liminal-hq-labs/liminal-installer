@@ -181,7 +181,15 @@ fn apply_undo(m: &mut dyn Machine, undo: &Undo) -> Result<()> {
 			executable,
 		} => {
 			let data = m.read(backup).map_err(io_err(backup))?;
-			m.write(path, &data, *executable).map_err(io_err(path))?;
+			// A change that failed, for a program that is running, never touched the file. Writing it
+			// again would fail the same way and report a rollback that had nothing to do. Anything
+			// that cannot be read, or differs in a byte, is written and fails loudly if it must.
+			let untouched = m.kind(path) == Some(NodeKind::File)
+				&& m.is_executable(path) == *executable
+				&& m.read(path).is_ok_and(|now| now == data);
+			if !untouched {
+				m.write(path, &data, *executable).map_err(io_err(path))?;
+			}
 		}
 		Undo::Registry { key, previous } => {
 			m.registry_set(key, previous.as_deref())
@@ -510,6 +518,34 @@ impl<'a, 'o> Session<'a, 'o> {
 			EngineError::Cancelled => EngineError::Cancelled,
 			other => EngineError::RolledBack(Box::new(other)),
 		}
+	}
+
+	/// Fails with [`EngineError::InUse`] for the first file of `steps` that another program holds.
+	pub(crate) fn look(&self, steps: &[Step]) -> Result<()> {
+		for step in steps {
+			let (target, removing) = match step {
+				Step::Apply(
+					Operation::Copy { to: target, .. }
+					| Operation::WriteFile { path: target, .. }
+					| Operation::WriteIni { path: target, .. }
+					| Operation::WriteJson { path: target, .. },
+				) => (target, false),
+				Step::Revert(
+					Operation::Copy { to: target, .. } | Operation::WriteFile { path: target, .. },
+				) => (target, true),
+				_ => continue,
+			};
+			let path = self.res.resolve(target)?;
+			if let Some(source) = self.m.in_use(&path, removing) {
+				return Err(EngineError::InUse { path, source });
+			}
+		}
+		Ok(())
+	}
+
+	/// Whether nothing has been journalled yet, so that there is nothing to undo.
+	pub(crate) fn unchanged(&self) -> bool {
+		self.journal.entries.is_empty()
 	}
 
 	// Journalled primitives.

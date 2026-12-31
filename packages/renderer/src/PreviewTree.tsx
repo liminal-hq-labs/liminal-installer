@@ -579,6 +579,21 @@ function Meter({ cx, node, label }: { cx: Ctx; node: LayoutNode; label: string }
 				) : null}
 			</span>
 			<Bar cx={cx} node={node} pct={pct} />
+			{node.kind === 'progress' && typeof p.art === 'object' && p.art !== null ? (
+				// Under the track, and hidden from screen readers: the bar already says how far it is.
+				<div aria-hidden data-along={pct}>
+					<div
+						style={{
+							position: 'relative',
+							width: 'fit-content',
+							left: `${pct}%`,
+							transform: `translateX(-${pct}%)`,
+						}}
+					>
+						<ArtSvg art={p.art} />
+					</div>
+				</div>
+			) : null}
 			{typeof p.caption === 'string' ? (
 				<span className={pv('pv-meter-caption')}>{text(cx, p.caption)}</span>
 			) : null}

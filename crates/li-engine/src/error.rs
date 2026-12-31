@@ -14,6 +14,13 @@ pub enum EngineError {
 		path: PathBuf,
 		source: std::io::Error,
 	},
+	/// A file another program holds: on Windows one that is running or open without sharing,
+	/// elsewhere a program that is running.
+	#[error("{path}: {source}")]
+	InUse {
+		path: PathBuf,
+		source: std::io::Error,
+	},
 	#[error("{path}: {message}")]
 	Parse { path: PathBuf, message: String },
 	#[error("unknown placeholder `{0}`")]
@@ -70,10 +77,23 @@ pub enum EngineError {
 
 impl EngineError {
 	pub fn io(path: impl Into<PathBuf>, source: std::io::Error) -> Self {
-		EngineError::Io {
-			path: path.into(),
-			source,
+		let path = path.into();
+		if in_use(&source) {
+			EngineError::InUse { path, source }
+		} else {
+			EngineError::Io { path, source }
 		}
+	}
+}
+
+/// Whether `error` says another program holds the file: a sharing or lock violation on Windows,
+/// "text file busy" elsewhere. Access denied is not one: it is also what a read-only file and a
+/// protected folder say.
+pub fn in_use(error: &std::io::Error) -> bool {
+	if cfg!(windows) {
+		matches!(error.raw_os_error(), Some(32 | 33))
+	} else {
+		error.kind() == std::io::ErrorKind::ExecutableFileBusy
 	}
 }
 

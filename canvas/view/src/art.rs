@@ -27,7 +27,7 @@ enum Item {
 }
 
 /// How the art sits on the page.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Frame {
 	/// At its own size times its scale.
 	Plain,
@@ -35,6 +35,8 @@ pub enum Frame {
 	Panel,
 	/// Across the width of the page on a panel, fitted inside [`HERO_HEIGHT`].
 	Hero,
+	/// Across the space given, at this share of the way.
+	Along(f64),
 }
 
 /// An `art` property ready to draw.
@@ -191,6 +193,13 @@ impl Art {
 		self
 	}
 
+	/// Draws the art the full width given, moved along it as far as `fraction` says: at the start
+	/// for 0, against the far end for 1.
+	pub fn along(mut self, fraction: f32) -> Art {
+		self.frame = Frame::Along(f64::from(fraction.clamp(0.0, 1.0)));
+		self
+	}
+
 	/// Sets the art's size in logical pixels, keeping its shape (for an icon beside a heading).
 	pub fn sized(mut self, height: f64) -> Art {
 		self.scale = height / self.view.height();
@@ -216,6 +225,13 @@ impl<Msg: 'static> Widget<Msg> for Art {
 		let art = self.art_size();
 		match self.frame {
 			Frame::Plain => art,
+			Frame::Along(_) => {
+				let width = bounds
+					.known_width
+					.or(bounds.max_width)
+					.map_or(art.width, f64::from);
+				Size::new(width, art.height)
+			}
 			Frame::Panel => Size::new(art.width + 2.0 * PANEL_PAD, art.height + 2.0 * PANEL_PAD),
 			Frame::Hero => {
 				let width = bounds
@@ -230,7 +246,7 @@ impl<Msg: 'static> Widget<Msg> for Art {
 	fn paint(&self, cx: &mut PaintCx<'_>) {
 		let rect = cx.rect();
 		let inner = match self.frame {
-			Frame::Plain => rect,
+			Frame::Plain | Frame::Along(_) => rect,
 			Frame::Panel | Frame::Hero => {
 				if let Some(panel) = self.panel {
 					cx.fill(RoundedRect::from_rect(rect, 8.0), panel);
@@ -256,6 +272,7 @@ impl<Msg: 'static> Widget<Msg> for Art {
 				inner.x0 + (inner.width() - w) / 2.0,
 				inner.y0 + (inner.height() - h) / 2.0,
 			),
+			Frame::Along(at) => Point::new(inner.x0 + (inner.width() - w).max(0.0) * at, inner.y0),
 			_ => Point::new(inner.x0, inner.y0),
 		};
 		let place = Affine::translate(origin.to_vec2())

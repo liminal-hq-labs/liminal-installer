@@ -53,6 +53,22 @@ pub(crate) fn error(
 	}
 }
 
+/// Whether any text of `node` or below it holds `needle`.
+fn shows(node: &li_model::Node, needle: &str) -> bool {
+	node.props
+		.values()
+		.any(|v| v.as_str().is_some_and(|s| s.contains(needle)))
+		|| node.children.iter().any(|c| shows(c, needle))
+		|| node.overrides.values().any(|c| shows(c, needle))
+}
+
+/// Whether a `progress` node at or below `node` carries a picture.
+fn has_progress_art(node: &li_model::Node) -> bool {
+	(node.kind == "progress" && node.props.contains_key("art"))
+		|| node.children.iter().any(has_progress_art)
+		|| node.overrides.values().any(has_progress_art)
+}
+
 pub(crate) fn warning(
 	code: &'static str,
 	location: impl Into<String>,
@@ -178,6 +194,56 @@ fn check_install_extras(project: &Project, out: &mut Vec<Diagnostic>) {
 			"installer.toml",
 			"`[[uninstall.pre]]` starts a program, which needs `capabilities = [\"run\"]` at the top of installer.toml",
 		));
+	}
+	let layouts = project.layouts.values().chain(
+		project
+			.themes
+			.values()
+			.flat_map(|theme| theme.layouts.values()),
+	);
+	if layouts.into_iter().any(|l| has_progress_art(&l.root)) {
+		for t in inst
+			.targets
+			.iter()
+			.filter(|t| !matches!(t.renderer.as_str(), "web" | "canvas"))
+		{
+			out.push(warning(
+				"progress-art-unsupported",
+				format!("target {}", t.id),
+				format!(
+					"a progress bar has a picture (`art`), which target `{}` (`{}`) does not draw: its bar is drawn without it",
+					t.id, t.renderer
+				),
+			));
+		}
+	}
+	let own_screens = ["failed", "repaired"].into_iter().filter_map(|id| {
+		std::iter::once(&project.layouts)
+			.chain(project.themes.values().map(|theme| &theme.layouts))
+			.find_map(|layouts| layouts.get(id))
+	});
+	for layout in own_screens {
+		if layout.id == "failed" && !shows(&layout.root, "{failure.message}") {
+			out.push(warning(
+				"failure-page-without-message",
+				"layout failed",
+				"the `failed` layout does not show `{failure.message}`, so a person is not told what happened or what to do",
+			));
+		}
+		for t in inst
+			.targets
+			.iter()
+			.filter(|t| !matches!(t.renderer.as_str(), "web" | "canvas" | "winui3"))
+		{
+			out.push(warning(
+				"screen-unsupported",
+				format!("target {}", t.id),
+				format!(
+					"the `{}` layout is not shown by target `{}` (`{}`): its runtime keeps its own words",
+					layout.id, t.id, t.renderer
+				),
+			));
+		}
 	}
 	for pre in &inst.uninstall.pre {
 		if pre.run.trim().is_empty() {

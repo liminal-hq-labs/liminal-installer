@@ -904,6 +904,13 @@ export const NODE_SCHEMA: NodeSchema = {
 					"values": [],
 					"renderers": [],
 					"help": "The engine value it shows."
+				},
+				{
+					"name": "art",
+					"type": "art",
+					"values": [],
+					"renderers": [],
+					"help": "A picture that moves along under the bar as it fills. Drawn by the web and canvas runners."
 				}
 			]
 		},

@@ -279,7 +279,17 @@ fn run_steps(
 	let mut session = Session::begin(m, res, payload, product, totals, opts)?;
 	let mut effective = Vec::new();
 	let run = (|| -> Result<Option<Receipt>> {
-		for step in steps {
+		// The programs a product asks to have stopped come first, and then everything that is
+		// about to be replaced or removed is looked at, before any of it changes.
+		let hooks = steps
+			.iter()
+			.take_while(|s| matches!(s, Step::Hook(_)))
+			.count();
+		for step in &steps[..hooks] {
+			effective.extend(session.step(step)?);
+		}
+		session.look(&steps[hooks..])?;
+		for step in &steps[hooks..] {
 			effective.extend(session.step(step)?);
 		}
 		let receipt = receipt_from(&effective, session.machine());
@@ -290,6 +300,11 @@ fn run_steps(
 	})();
 	match run {
 		Ok(receipt) => Ok((receipt, session.finish())),
+		// Found by looking: there is nothing to roll back, and nothing to say was rolled back.
+		Err(e @ EngineError::InUse { .. }) if session.unchanged() => {
+			session.finish();
+			Err(e)
+		}
 		Err(e) => Err(session.abort(e)),
 	}
 }

@@ -89,6 +89,23 @@ impl RealMachine {
 		machine
 	}
 
+	/// Whether this process holds administrator rights that a program it starts would inherit:
+	/// an elevated token on Windows, root (directly or through `sudo`) elsewhere.
+	pub fn has_admin_rights(&self) -> bool {
+		#[cfg(windows)]
+		{
+			crate::real_windows::is_elevated()
+		}
+		#[cfg(unix)]
+		{
+			rustix::process::geteuid().is_root() || std::env::var_os("SUDO_USER").is_some()
+		}
+		#[cfg(not(any(unix, windows)))]
+		{
+			false
+		}
+	}
+
 	/// Whether this process may write machine-wide places (`HKLM`, Program Files, the shared
 	/// Start menu). On Windows that is an elevated token. Elsewhere the engine does not ask, so
 	/// this is always `true`.
@@ -232,6 +249,39 @@ impl Machine for RealMachine {
 		}
 	}
 
+	fn in_use(&self, path: &Path, removing: bool) -> Option<io::Error> {
+		if !path.is_file() {
+			return None;
+		}
+		// Opened and closed again at once: nothing is truncated and no date changes.
+		let held = |options: &mut std::fs::OpenOptions| {
+			options.open(path).err().filter(crate::error::in_use)
+		};
+		let mut writing = std::fs::OpenOptions::new();
+		writing.write(true);
+		if !removing {
+			return held(&mut writing);
+		}
+		// Elsewhere than Windows a file in use can always be removed.
+		#[cfg(windows)]
+		{
+			use std::os::windows::fs::OpenOptionsExt;
+			const DELETE: u32 = 0x0001_0000;
+			if let Some(e) = held(std::fs::OpenOptions::new().access_mode(DELETE)) {
+				return Some(e);
+			}
+			// A running program lets itself be opened for removal and then refuses it; it
+			// does refuse to be opened for writing.
+			let program = path
+				.extension()
+				.is_some_and(|x| x.eq_ignore_ascii_case("exe") || x.eq_ignore_ascii_case("dll"));
+			if program {
+				return held(&mut writing);
+			}
+		}
+		None
+	}
+
 	fn write(&mut self, path: &Path, data: &[u8], executable: bool) -> io::Result<()> {
 		std::fs::write(path, data)?;
 		#[cfg(unix)]
@@ -348,7 +398,12 @@ impl Machine for RealMachine {
 	}
 
 	fn launch(&mut self, path: &Path, args: &[String]) -> io::Result<()> {
-		std::process::Command::new(path)
+		let mut command = std::process::Command::new(path);
+		// A program started from its own folder finds what lies beside it.
+		if let Some(folder) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+			command.current_dir(folder);
+		}
+		command
 			.args(args)
 			.stdin(std::process::Stdio::null())
 			.spawn()

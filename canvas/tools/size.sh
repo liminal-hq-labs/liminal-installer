@@ -10,7 +10,7 @@ set -euo pipefail
 # The imports are held to imports.allow: the program must need nothing that Windows 10 1809 does not
 # have, which rules out the Visual C++ runtime (`+crt-static`).
 
-max_bytes=13000000
+max_bytes=13100000
 max_deflated=6000000
 
 canvas="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

@@ -15,7 +15,7 @@ use li_engine::{
 	LipPayload, Machine, Payload, Progress, Project, ProjectScripts, RealMachine, RunOptions,
 	State, Ui,
 };
-use li_model::{Layout, Receipt, Scope, Target};
+use li_model::{Layout, Node, Receipt, Scope, Step, StepType, Target};
 use li_pack::Lip;
 use li_render_tui::Look;
 use serde_json::{Value, json};
@@ -190,6 +190,50 @@ struct Drive<'a> {
 	target: &'a Target,
 	scripts: &'a ProjectScripts,
 	env: FlowEnv,
+	/// Whether a page may offer to start the product.
+	offers_launch: bool,
+	/// Whether a failed run ends on the project's own page, when it has one.
+	screens: bool,
+}
+
+/// The layout ids of a project's own pages for a run that failed and a repair that is done.
+const FAILED_SCREEN: &str = "failed";
+const REPAIRED_SCREEN: &str = "repaired";
+
+/// Shows the project's layout `id` as a last page, when it has one, and waits for it to be left.
+fn project_screen(project: &Project, target: &Target, ui: &mut dyn Ui, id: &str, mut state: State) {
+	let Some(layout) = project.screen_for(target, id, id, "finish") else {
+		return;
+	};
+	let step = Step {
+		id: id.to_owned(),
+		kind: StepType::Finish,
+		layout: Some(id.to_owned()),
+		when: None,
+		on_enter: None,
+		next: None,
+		branches: Vec::new(),
+	};
+	ui.page(&step, Some(&layout), &mut state);
+}
+
+/// Takes the "after setup" boxes off a page that cannot act on them.
+fn without_launch(node: &mut Node) {
+	node.children
+		.retain(|c| c.bind.as_deref() != Some(LAUNCH_BIND));
+	node.children.iter_mut().for_each(without_launch);
+	node.overrides.values_mut().for_each(without_launch);
+}
+
+/// The finish page's "after setup" list, and its one item with a meaning.
+const LAUNCH_BIND: &str = "finish.launch";
+
+fn wants_launch(state: &State) -> bool {
+	match state.get(LAUNCH_BIND) {
+		Some(Value::Array(items)) => items.iter().any(|i| i == "launch"),
+		Some(Value::String(item)) => item == "launch",
+		_ => false,
+	}
 }
 
 impl<'a> Drive<'a> {
@@ -213,6 +257,8 @@ impl<'a> Drive<'a> {
 				}),
 				system: li_engine::system_info(m, install_dir),
 			},
+			offers_launch: false,
+			screens: false,
 		}
 	}
 
@@ -224,7 +270,10 @@ impl<'a> Drive<'a> {
 					continue;
 				};
 				let kind = format!("{:?}", step.kind).to_lowercase();
-				if let Some(l) = self.project.screen_for(self.target, id, &step.id, &kind) {
+				if let Some(mut l) = self.project.screen_for(self.target, id, &step.id, &kind) {
+					if !self.offers_launch {
+						without_launch(&mut l.root);
+					}
 					out.insert(id.to_owned(), l);
 				}
 			}
@@ -233,21 +282,42 @@ impl<'a> Drive<'a> {
 	}
 
 	/// Walks the flow named `flow_id`, handing its pages to `ui`; `work` runs at the commit
-	/// step. A project with no such flow just runs `work`, reporting progress to `ui`.
+	/// step. A project with no such flow just runs `work`, reporting progress to `ui`. A run that
+	/// fails ends on the project's `failed` page, when it has one.
 	fn run(
 		&self,
 		flow_id: &str,
 		state: State,
 		ui: &mut dyn Ui,
 		work: &mut dyn FnMut(&State, &mut RunOptions<'_>) -> Result<(), EngineError>,
-	) -> RunnerResult<()> {
+	) -> RunnerResult<State> {
+		let result = self.walk(flow_id, state, ui, work);
+		if let Err(RunnerError::Failed(message)) = &result
+			&& self.screens
+		{
+			let mut state = State::new();
+			state.insert("failure.message".into(), json!(message));
+			project_screen(self.project, self.target, ui, FAILED_SCREEN, state);
+		}
+		result
+	}
+
+	fn walk(
+		&self,
+		flow_id: &str,
+		state: State,
+		ui: &mut dyn Ui,
+		work: &mut dyn FnMut(&State, &mut RunOptions<'_>) -> Result<(), EngineError>,
+	) -> RunnerResult<State> {
+		let product = &self.project.installer.product.name;
 		let Some(flow) = self.project.flows.get(flow_id) else {
 			let mut report = |p: &Progress| ui.progress(p);
 			let mut opts = RunOptions {
 				cancel: None,
 				on_progress: Some(&mut report),
 			};
-			return Ok(work(&state, &mut opts)?);
+			work(&state, &mut opts).map_err(|e| failed(e, product))?;
+			return Ok(state);
 		};
 		let layouts = self.layouts(flow_id);
 		let mut runner = FlowRunner::new(flow, self.env.clone())
@@ -261,10 +331,21 @@ impl<'a> Drive<'a> {
 			};
 			work(st, &mut opts)
 		});
-		match runner.run(ui, &mut *commit)? {
-			FlowOutcome::Finished => Ok(()),
+		match runner
+			.run(ui, &mut *commit)
+			.map_err(|e| failed(e, product))?
+		{
+			FlowOutcome::Finished => Ok(std::mem::take(&mut runner.state)),
 			FlowOutcome::Cancelled => Err(RunnerError::Cancelled),
 		}
+	}
+}
+
+/// An engine error as the runner reports it, worded for the person.
+fn failed(error: EngineError, product: &str) -> RunnerError {
+	match error {
+		EngineError::Cancelled => RunnerError::Cancelled,
+		other => RunnerError::new(crate::plain::failure(&other, product)),
 	}
 }
 
@@ -307,6 +388,17 @@ pub struct UiContext<'a> {
 /// Where a lifecycle command gets its pages from: the terminal, or another renderer such as the
 /// web runner's window.
 pub trait UiProvider {
+	/// Whether the product can be started from this window once setup is done. A provider that
+	/// says no never draws the finish page's "Start" box.
+	fn starts_programs(&self) -> bool {
+		false
+	}
+
+	/// Whether a project's own `failed` and `repaired` layouts are shown here.
+	fn shows_project_screens(&self) -> bool {
+		false
+	}
+
 	/// The `Ui` for a flow's pages and its progress.
 	fn page_ui(&mut self, cx: &UiContext) -> RunnerResult<Box<dyn Ui>>;
 
@@ -455,7 +547,21 @@ fn install(cli: &Cli, a: &InstallArgs, ui: &mut dyn UiProvider) -> RunnerResult<
 		version.as_deref().unwrap_or("0.0.0"),
 	);
 	let scripts = ProjectScripts::load(&project, env, m.script_fs())?;
-	let drive = Drive::new(&project, &target, &scripts, &m, &default_dir);
+	// Never from a run with administrator rights, which the product would inherit; and only when
+	// there is a program to start and a window that can.
+	let draws_launch = ui.starts_programs()
+		&& !m.has_admin_rights()
+		&& project
+			.components
+			.components
+			.iter()
+			.any(|c| !c.shortcut.is_empty());
+	// A silent run keeps the box on its pages, which nobody sees, and never acts on it.
+	let offers_launch = draws_launch && !cli.headless;
+	let screens = ui.shows_project_screens() && !cli.headless;
+	let mut drive = Drive::new(&project, &target, &scripts, &m, &default_dir);
+	drive.offers_launch = draws_launch;
+	drive.screens = screens;
 	let payload = LipPayload(lip.clone());
 	let mut ui = ui.page_ui(&UiContext {
 		mode: Mode::Install,
@@ -499,7 +605,7 @@ fn install(cli: &Cli, a: &InstallArgs, ui: &mut dyn UiProvider) -> RunnerResult<
 		.contains_key("install")
 		.then_some("install")
 		.ok_or_else(|| RunnerError::new("the project has no install flow"))?;
-	drive.run(flow, state, &mut *ui, &mut work)?;
+	let answers = drive.run(flow, state, &mut *ui, &mut work)?;
 	let (receipt, dir) =
 		done.ok_or_else(|| RunnerError::new("the install flow ended without installing"))?;
 	stash::save(&dir, &bytes, key.as_ref())?;
@@ -513,6 +619,16 @@ fn install(cli: &Cli, a: &InstallArgs, ui: &mut dyn UiProvider) -> RunnerResult<
 		receipt.installed,
 		dir.display()
 	);
+	// The install stands whether or not the program starts.
+	if offers_launch
+		&& wants_launch(&answers)
+		&& let Err(e) = li_engine::launch(&mut m, &dir, None, true)
+	{
+		eprintln!(
+			"liminal-engine: {} could not be started: {e}",
+			receipt.product
+		);
+	}
 	Ok(())
 }
 
@@ -620,7 +736,8 @@ fn update(cli: &Cli, a: &UpdateArgs, ui: &mut dyn UiProvider) -> RunnerResult<()
 		.clone();
 	let env = script_env(&m, &target.id, &inst.dir, &info.version);
 	let scripts = ProjectScripts::load(&project, env, m.script_fs())?;
-	let drive = Drive::new(&project, &target, &scripts, &m, &inst.dir);
+	let mut drive = Drive::new(&project, &target, &scripts, &m, &inst.dir);
+	drive.screens = ui.shows_project_screens() && !cli.headless;
 	let new_payload = LipPayload(new_lip.clone());
 	let mut ui = ui.page_ui(&UiContext {
 		mode: Mode::Update,
@@ -664,7 +781,8 @@ fn modify(cli: &Cli, a: &ModifyArgs, ui: &mut dyn UiProvider) -> RunnerResult<()
 	let mut m = machine_for(inst.receipt.scope)?;
 	let env = script_env(&m, &inst.target.id, &inst.dir, &inst.receipt.installed);
 	let scripts = ProjectScripts::load(&inst.project, env, m.script_fs())?;
-	let drive = Drive::new(&inst.project, &inst.target, &scripts, &m, &inst.dir);
+	let mut drive = Drive::new(&inst.project, &inst.target, &scripts, &m, &inst.dir);
+	drive.screens = ui.shows_project_screens() && !cli.headless;
 	let payload = LipPayload(inst.lip.clone());
 	let mut ui = ui.page_ui(&inst.context(Mode::Modify, Some(&payload), &m, cli))?;
 	let mut state = State::new();
@@ -699,13 +817,29 @@ fn repair(cli: &Cli, ui: &mut dyn UiProvider) -> RunnerResult<()> {
 	let inst = open(cli, &RealMachine::from_environment())?;
 	let mut m = machine_for(inst.receipt.scope)?;
 	let payload = LipPayload(inst.lip.clone());
+	let screens = ui.shows_project_screens() && !cli.headless;
 	let mut ui = ui.status_ui(&inst.context(Mode::Repair, Some(&payload), &m, cli))?;
 	let mut report = |p: &Progress| ui.progress(p);
 	let mut opts = RunOptions {
 		cancel: None,
 		on_progress: Some(&mut report),
 	};
-	let r = li_engine::repair(&mut m, &payload, &inst.dir, &mut opts)?;
+	let r = li_engine::repair(&mut m, &payload, &inst.dir, &mut opts)
+		.map_err(|e| failed(e, &inst.project.installer.product.name));
+	if screens {
+		let (id, state) = match &r {
+			Ok(_) => (REPAIRED_SCREEN, State::new()),
+			Err(e) => {
+				let message = json!(e.to_string());
+				(
+					FAILED_SCREEN,
+					State::from_iter([("failure.message".to_owned(), message)]),
+				)
+			}
+		};
+		project_screen(&inst.project, &inst.target, &mut *ui, id, state);
+	}
+	let r = r?;
 	println!("Checked {} items; restored {}", r.checked, r.restored.len());
 	for s in &r.restored {
 		println!("  restored {s}");
@@ -718,7 +852,8 @@ fn uninstall(cli: &Cli, ui: &mut dyn UiProvider) -> RunnerResult<()> {
 	let mut m = machine_for(inst.receipt.scope)?;
 	let env = script_env(&m, &inst.target.id, &inst.dir, &inst.receipt.installed);
 	let scripts = ProjectScripts::load(&inst.project, env, m.script_fs())?;
-	let drive = Drive::new(&inst.project, &inst.target, &scripts, &m, &inst.dir);
+	let mut drive = Drive::new(&inst.project, &inst.target, &scripts, &m, &inst.dir);
+	drive.screens = ui.shows_project_screens() && !cli.headless;
 	let payload = LipPayload(inst.lip.clone());
 	let mut ui = ui.page_ui(&inst.context(Mode::Uninstall, Some(&payload), &m, cli))?;
 	let mut work = |_: &State, opts: &mut RunOptions<'_>| -> Result<(), EngineError> {

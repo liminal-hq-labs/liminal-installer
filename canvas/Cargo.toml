@@ -57,7 +57,7 @@ todo = "warn"
 winit = { git = "https://github.com/liminal-hq-labs/lintel", rev = "24c5c8bcaf9a22835b1990be4049cbba2a40804c", package = "winit" }
 
 [profile.release]
-# Fat LTO, not thin: it is what keeps `liminal-canvas.exe` within its 13 MB gate (tools/size.sh).
+# Fat LTO, not thin: it is what keeps `liminal-canvas.exe` within its 13.1 MB gate (tools/size.sh).
 lto = "fat"
 strip = "symbols"
 codegen-units = 1

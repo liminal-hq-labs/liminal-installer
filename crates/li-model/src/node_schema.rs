@@ -591,6 +591,11 @@ fn build() -> NodeSchema {
 				prop("source", Text, "What the bar measures."),
 				prop("width", Number, "The width of the bar."),
 				prop("bind", Bind, "The engine value it shows."),
+				prop(
+					"art",
+					Art,
+					"A picture that moves along under the bar as it fills. Drawn by the web and canvas runners.",
+				),
 			],
 		),
 		NodeKindSpec {

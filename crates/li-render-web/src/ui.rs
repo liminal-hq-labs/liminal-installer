@@ -343,6 +343,10 @@ impl WebUi {
 		});
 		let mut vars = self.base.vars(&shown);
 		vars.insert("validate.problems".into(), self.problems.join(" · "));
+		// What a project's own failure page says went wrong.
+		if let Some(message) = shown.get("failure.message").and_then(Value::as_str) {
+			vars.insert("failure.message".into(), message.to_owned());
+		}
 		let disabled = tree
 			.as_ref()
 			.map(|t| self.base.disabled(t, &shown))
@@ -549,6 +553,14 @@ impl WebProvider {
 }
 
 impl UiProvider for WebProvider {
+	fn starts_programs(&self) -> bool {
+		true
+	}
+
+	fn shows_project_screens(&self) -> bool {
+		true
+	}
+
 	fn page_ui(&mut self, cx: &UiContext) -> RunnerResult<Box<dyn Ui>> {
 		self.make(cx)
 	}
