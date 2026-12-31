@@ -53,6 +53,13 @@ pub(crate) fn error(
 	}
 }
 
+/// Whether a node at or below `node` is bound to `bind`.
+fn binds(node: &li_model::Node, bind: &str) -> bool {
+	node.bind.as_deref() == Some(bind)
+		|| node.children.iter().any(|c| binds(c, bind))
+		|| node.overrides.values().any(|c| binds(c, bind))
+}
+
 /// Whether any text of `node` or below it holds `needle`.
 fn shows(node: &li_model::Node, needle: &str) -> bool {
 	node.props
@@ -194,6 +201,46 @@ fn check_install_extras(project: &Project, out: &mut Vec<Diagnostic>) {
 			"installer.toml",
 			"`[[uninstall.pre]]` starts a program, which needs `capabilities = [\"run\"]` at the top of installer.toml",
 		));
+	}
+	for (i, folder) in inst.uninstall.data.iter().enumerate() {
+		if crate::userdata::parse(&folder.path).is_err() {
+			out.push(error(
+				"data-path-refused",
+				format!("installer.toml [[uninstall.data]] #{}", i + 1),
+				format!(
+					"`{}` is not a folder setup may delete: write `{{config}}`, `{{local}}` or `{{state}}` followed by the program's own folder name",
+					folder.path
+				),
+			));
+		}
+	}
+	if !inst.uninstall.data.is_empty() {
+		let bound = project
+			.layouts
+			.values()
+			.chain(project.themes.values().flat_map(|t| t.layouts.values()))
+			.any(|l| binds(&l.root, "uninstall.data"));
+		if !bound {
+			out.push(warning(
+				"data-box-missing",
+				"installer.toml [[uninstall.data]]",
+				"no layout has a checklist bound to `uninstall.data`, so no window offers to delete these folders",
+			));
+		}
+		for t in inst
+			.targets
+			.iter()
+			.filter(|t| !matches!(t.renderer.as_str(), "web" | "canvas" | "winui3"))
+		{
+			out.push(warning(
+				"data-box-unsupported",
+				format!("target {}", t.id),
+				format!(
+					"target `{}` (`{}`) has no box to delete settings and saved games: its uninstall keeps them",
+					t.id, t.renderer
+				),
+			));
+		}
 	}
 	let layouts = project.layouts.values().chain(
 		project

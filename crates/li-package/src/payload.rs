@@ -35,6 +35,7 @@ pub fn receipt_for(info: &PackageInfo) -> Result<Receipt> {
 		components: info.components.clone(),
 		operations,
 		updates: None,
+		data: Vec::new(),
 	})
 }
 

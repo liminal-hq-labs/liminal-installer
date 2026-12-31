@@ -21,8 +21,8 @@ pub use flow::{Branch, Flow, FlowError, Step, StepType};
 pub use node_schema::{NodeKindSpec, NodeSchema, PropSpec, PropType, node_schema};
 pub use plan::{Operation, Plan};
 pub use project::{
-	CAPABILITIES, Component, ComponentsFile, InstallerFile, PreCommand, Product, Scope, Target,
-	UninstallSection,
+	CAPABILITIES, Component, ComponentsFile, DataFolder, InstallerFile, PreCommand, Product, Scope,
+	Target, UninstallSection,
 };
 pub use receipt::Receipt;
 pub use runtime::{Accent, Backdrop, Look, Titlebar, Webview2Policy, Win32Options, WindowOptions};
