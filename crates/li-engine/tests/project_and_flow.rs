@@ -492,6 +492,28 @@ fn a_failure_page_has_to_show_what_happened() {
 }
 
 #[test]
+fn a_folder_to_delete_needs_a_plain_path_and_a_box_to_ask_with() {
+	let mut p = helper();
+	let folder = |path: &str| li_model::DataFolder {
+		name: "Settings".into(),
+		path: path.into(),
+	};
+	p.installer.uninstall.data = vec![folder("{config}/../elsewhere")];
+	assert!(codes(&p).contains(&"data-path-refused"));
+	p.installer.uninstall.data = vec![folder("{config}/sample")];
+	assert!(!codes(&p).contains(&"data-path-refused"));
+	assert!(codes(&p).contains(&"data-box-missing"));
+	let layout = serde_json::from_value(serde_json::json!({
+		"version": 1, "id": "confirm", "root": { "kind": "window", "children": [
+			{ "kind": "checklist", "bind": "uninstall.data" }
+		] }
+	}))
+	.unwrap();
+	p.layouts.insert("confirm".into(), layout);
+	assert!(!codes(&p).contains(&"data-box-missing"));
+}
+
+#[test]
 fn the_helper_fixture_is_clean() {
 	assert!(check(&helper()).is_empty());
 }

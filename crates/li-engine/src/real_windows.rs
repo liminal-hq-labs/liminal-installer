@@ -570,7 +570,7 @@ pub fn read_link(file: &Path) -> io::Result<LinkInfo> {
 
 // --- Folders and disks ---
 
-fn known_folder(id: &GUID) -> Option<PathBuf> {
+pub(crate) fn known_folder(id: &GUID) -> Option<PathBuf> {
 	unsafe {
 		let raw = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
 		let units = std::slice::from_raw_parts(raw.0, raw.len());

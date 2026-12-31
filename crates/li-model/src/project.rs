@@ -40,6 +40,19 @@ pub struct UninstallSection {
 	/// before an update or repair replaces them.
 	#[serde(default)]
 	pub pre: Vec<PreCommand>,
+	/// `[[uninstall.data]]`: folders the product writes for a person, which an uninstall removes
+	/// only when that person asks.
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub data: Vec<DataFolder>,
+}
+
+/// One `[[uninstall.data]]` entry.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DataFolder {
+	/// What the folder holds, in words for the person: "Settings", "Saved games".
+	pub name: String,
+	/// `{config}`, `{local}` or `{state}`, followed by plain folder names.
+	pub path: String,
 }
 
 /// One `[[uninstall.pre]]` entry.

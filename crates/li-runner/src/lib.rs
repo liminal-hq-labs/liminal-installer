@@ -23,6 +23,7 @@
 pub mod appended;
 pub mod browse;
 pub mod cli;
+mod data;
 pub mod feedsrc;
 pub mod plain;
 pub mod stash;
@@ -30,8 +31,8 @@ pub mod ui;
 pub mod words;
 
 pub use cli::{
-	Cli, Command, Mode, TerminalUis, UiContext, UiProvider, execute, exit_code, parse_answers,
-	rerun_uninstall_from_temp, rerun_uninstall_status, run,
+	Cli, Command, Mode, TerminalUis, UiContext, UiProvider, UninstallArgs, execute, exit_code,
+	parse_answers, rerun_uninstall_from_temp, rerun_uninstall_status, run,
 };
 
 /// Why the runner stopped.
