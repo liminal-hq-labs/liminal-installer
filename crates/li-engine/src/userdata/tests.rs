@@ -5,13 +5,14 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
-use std::os::unix::fs::symlink;
 
 use li_model::DataFolder;
 
-use super::*;
 use super::judge::{mounted, user_dirs};
+use super::remove::remove_watched;
+use super::*;
 
 /// A made-up home with a settings folder, a saves folder and things that must stay.
 struct Home {
@@ -183,6 +184,20 @@ fn a_tree_too_deep_to_walk_is_not_offered_at_all() {
 }
 
 #[test]
+fn no_folder_goes_when_one_of_them_cannot_be_opened() {
+	let h = home();
+	let saves = h.path(".local/state/game");
+	fs::set_permissions(&saves, fs::Permissions::from_mode(0o000)).unwrap();
+	let shown = h.survey(BOTH).unwrap();
+	let outcome = remove(&h.profile, &declared(BOTH), &h.install, &shown);
+	fs::set_permissions(&saves, fs::Permissions::from_mode(0o755)).unwrap();
+	assert!(
+		h.path(".config/game/settings.toml").is_file(),
+		"{outcome:?}"
+	);
+}
+
+#[test]
 fn folders_are_removed_on_linux_and_nowhere_else() {
 	assert!(removes_on("linux"));
 	for os in ["windows", "macos", "freebsd"] {
@@ -199,6 +214,33 @@ fn a_system_without_removal_is_told_where_the_folders_are() {
 	);
 	assert_eq!(there.len(), 1, "{there:?}");
 	assert_eq!(there[0].1, h.path(".config/game"));
+}
+
+#[test]
+fn the_named_folders_go_and_nothing_else() {
+	let h = home();
+	let shown = h.survey(BOTH).unwrap();
+	assert_eq!(shown.len(), 2);
+	assert_eq!(shown[0].bytes, "volume = 3".len() as u64);
+	let mut expected = h.tree();
+	expected.retain(|p, _| {
+		!p.starts_with(h.path(".config/game")) && !p.starts_with(h.path(".local/state/game"))
+	});
+	let out = remove(&h.profile, &declared(BOTH), &h.install, &shown);
+	assert_eq!(out, Outcome::Removed { stayed: vec![] });
+	assert_eq!(h.tree(), expected);
+}
+
+#[test]
+fn a_home_without_the_marker_is_left_alone() {
+	let h = home();
+	let shown = h.survey(BOTH).unwrap();
+	fs::remove_file(h.path(TEST_HOME_MARKER)).unwrap();
+	let before = h.tree();
+	assert_eq!(h.survey(BOTH), Err(Withheld::NotATestHome));
+	let out = remove(&h.profile, &declared(BOTH), &h.install, &shown);
+	assert_eq!(out, Outcome::Changed);
+	assert_eq!(h.tree(), before);
 }
 
 #[test]
@@ -299,5 +341,120 @@ fn settings_kept_elsewhere_through_a_link_are_not_offered() {
 		let before = h.tree();
 		assert_eq!(why(h.survey(BOTH)), Refusal::Link, "{linked}");
 		assert_eq!(h.tree(), before);
+	}
+}
+
+#[test]
+fn a_link_inside_is_removed_and_not_followed() {
+	let h = home();
+	symlink(h.path("Documents"), h.path(".config/game/docs")).unwrap();
+	symlink(
+		h.path("Documents/letter.txt"),
+		h.path(".config/game/letter"),
+	)
+	.unwrap();
+	fs::hard_link(h.path(".config/other/keep"), h.path(".config/game/hard")).unwrap();
+	let shown = h.survey(&["{config}/game"]).unwrap();
+	assert_eq!(shown[0].bytes, ("volume = 3".len() + "keep".len()) as u64);
+	let out = remove(
+		&h.profile,
+		&declared(&["{config}/game"]),
+		&h.install,
+		&shown,
+	);
+	assert_eq!(out, Outcome::Removed { stayed: vec![] });
+	assert!(!h.path(".config/game").exists());
+	assert_eq!(
+		fs::read_to_string(h.path("Documents/letter.txt")).unwrap(),
+		"keep"
+	);
+	assert_eq!(
+		fs::read_to_string(h.path(".config/other/keep")).unwrap(),
+		"keep"
+	);
+}
+
+#[test]
+fn what_is_read_only_stays_and_is_named() {
+	let h = home();
+	let locked = h.path(".config/game/locked");
+	write(&locked, "locked");
+	fs::set_permissions(&locked, fs::Permissions::from_mode(0o444)).unwrap();
+	let shut = h.path(".config/game/shut");
+	write(&shut.join("inside"), "x");
+	fs::set_permissions(&shut, fs::Permissions::from_mode(0o555)).unwrap();
+	let shown = h.survey(BOTH).unwrap();
+	let Outcome::Removed { stayed } = remove(&h.profile, &declared(BOTH), &h.install, &shown)
+	else {
+		panic!("nothing was removed");
+	};
+	fs::set_permissions(&shut, fs::Permissions::from_mode(0o755)).unwrap();
+	let mut names: Vec<_> = stayed.iter().map(|s| s.path.clone()).collect();
+	names.sort();
+	assert_eq!(names, [locked.clone(), shut.join("inside")]);
+	assert!(locked.is_file() && !h.path(".config/game/settings.toml").exists());
+	assert!(!h.path(".local/state/game").exists(), "the others still go");
+}
+
+#[test]
+fn a_tree_that_changed_after_it_was_shown_is_left_alone() {
+	let h = home();
+	let shown = h.survey(&["{config}/game", "{config}/later"]).unwrap();
+	write(&h.path(".config/later/new"), "new");
+	let before = h.tree();
+	let all = declared(&["{config}/game", "{config}/later"]);
+	assert_eq!(
+		remove(&h.profile, &all, &h.install, &shown),
+		Outcome::Changed
+	);
+	assert_eq!(h.tree(), before);
+
+	fs::rename(h.path(".config/game"), h.path(".config/moved")).unwrap();
+	symlink(h.path("Documents"), h.path(".config/game")).unwrap();
+	let before = h.tree();
+	assert_eq!(
+		remove(&h.profile, &all, &h.install, &shown),
+		Outcome::Changed
+	);
+	assert_eq!(h.tree(), before);
+}
+
+#[test]
+fn a_folder_swapped_for_a_link_during_the_removal_leads_nowhere() {
+	// Each of the folders a removal enters, swapped just before it is entered.
+	for victim in [".config/game", ".config/game/sub", ".config"] {
+		let h = home();
+		write(&h.path(".config/game/sub/a"), "a");
+		write(&h.path("Documents/game/sub/a"), "keep");
+		write(&h.path("Documents/a"), "keep");
+		let shown = h.survey(&["{config}/game"]).unwrap();
+		let target = h.path(victim);
+		let trigger = if victim == ".config" {
+			h.path(".config/game")
+		} else {
+			target.clone()
+		};
+		let mut swapped = false;
+		remove_watched(
+			&h.profile,
+			&declared(&["{config}/game"]),
+			&h.install,
+			&shown,
+			&mut |at| {
+				if at == trigger && !swapped {
+					swapped = true;
+					fs::rename(&target, h.path("aside")).unwrap();
+					symlink(h.path("Documents"), &target).unwrap();
+				}
+			},
+		);
+		assert!(swapped, "{victim}");
+		for kept in [
+			"Documents/letter.txt",
+			"Documents/game/sub/a",
+			"Documents/a",
+		] {
+			assert!(h.path(kept).is_file(), "{victim}: {kept}");
+		}
 	}
 }
