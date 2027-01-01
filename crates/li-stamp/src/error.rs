@@ -55,8 +55,8 @@ pub enum Error {
 	/// Not a PE file: no `MZ` or no `PE\0\0` where the header says.
 	#[error("not a PE file: {0}")]
 	NotPe(&'static str),
-	/// A PE32+ (64-bit) image; only PE32 is stamped.
-	#[error("the file is PE32+ (64-bit); only PE32 is stamped")]
+	/// A PE32+ (64-bit) image where only PE32 is read.
+	#[error("the file is PE32+ (64-bit), which is not looked into for an icon")]
 	Pe32Plus,
 	/// A machine other than i386.
 	#[error("machine {0:#06x} is not i386")]

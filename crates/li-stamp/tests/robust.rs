@@ -86,10 +86,10 @@ fn resources_that_are_not_last_are_refused() {
 }
 
 #[test]
-fn pe32_plus_and_other_machines_are_refused() {
+fn a_magic_that_does_not_go_with_the_machine_is_refused() {
 	let mut exe = synthetic_pe();
 	put16(&mut exe, OPT_AT, 0x020B);
-	assert_eq!(stamp(&exe).unwrap_err(), Error::Pe32Plus);
+	assert_eq!(stamp(&exe).unwrap_err(), Error::UnsupportedMachine(0x014C));
 	let mut exe = synthetic_pe();
 	put16(&mut exe, PE_AT + 4, 0x8664);
 	assert_eq!(stamp(&exe).unwrap_err(), Error::UnsupportedMachine(0x8664));

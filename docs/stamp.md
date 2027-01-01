@@ -62,7 +62,7 @@ Every function returns `Result<_, li_stamp::Error>`; the input is never changed.
 The file must be, and `pe::inspect` checks before anything is written:
 
 - At most 64 MiB, `MZ`, and `PE\0\0` where `e_lfanew` points.
-- PE32 (magic `0x10B`) for i386 (`0x14C`). PE32+ is `Pe32Plus`, another machine `UnsupportedMachine`.
+- PE32 (magic `0x10B`) for i386 (`0x14C`), or PE32+ (magic `0x20B`) for x86-64 (`0x8664`). Another machine is `UnsupportedMachine`, and a magic that does not go with the machine is refused. The two differ only in where the data directories are (offset 96 or 112 of the optional header).
 - An optional header long enough for its data directories, 3 to 16 of them (the resource directory is entry 2).
 - `FileAlignment` a power of two from 512 to 64 KiB; `SectionAlignment` a power of two, at least 4 KiB and at least the file alignment; `SizeOfHeaders` a multiple of the file alignment.
 - 1 to 96 sections, the table inside the headers. Each section's address aligned and above the previous section's mapped end (`VirtualSize`, or the raw size when that is 0); each non-empty raw range aligned, after the headers, inside the file and overlapping no other; `SizeOfImage` at least the last section's aligned end.
@@ -168,7 +168,8 @@ The same input file and `Stamp` give the same bytes on every run and machine: no
 `cargo nextest run -p li-stamp` runs, on the host:
 
 - **Round trips** (`tests/roundtrip.rs`): stamp a synthetic PE laid out as `lld-link /FIXED` lays out the Win32 runtime, read it back, and compare every resource, both icon groups, the strings, the fixed block and the manifest; only the documented header bytes change; stamping twice equals once; a new stamp replaces an old one; a set checksum is recomputed; the bundled icons fit the 72 KiB budget, as does a synthetic set of the plan's frame sizes; `win32/dist/SETUP.EXE` (or `LI_STAMP_SAMPLE_EXE`) is stamped when present.
-- **Bad input** (`tests/robust.rs`): every truncation; overlay, signature, no header room, resources not last, another directory in the resources, PE32+, another machine, overlapping sections, huge counts; every bit of the headers and the tree flipped; random bytes and random edits (proptest), which must either fail or read back as written; random resource sets round trip. Run it under `ulimit -v`.
+- **Bad input** (`tests/robust.rs`): every truncation; overlay, signature, no header room, resources not last, another directory in the resources, a magic that does not go with the machine, another machine, overlapping sections, huge counts; every bit of the headers and the tree flipped; random bytes and random edits (proptest), which must either fail or read back as written; random resource sets round trip. Run it under `ulimit -v`.
+- **PE32+** (`tests/pe64.rs`): a synthetic x86-64 file is stamped and read back, restamped and has its checksum cleared; no room for a section header, another machine, a short optional header, an overlay and every truncation are refused.
 - **NE** (`tests/ne.rs`): a synthetic NE with two groups has its images replaced and nothing else changes; wrong ids, sizes, lengths and group entries are refused; `LI_STAMP_SAMPLE_NE` names a real Windows 3.1 program to try.
 - **Golden files** (`tests/golden.rs`).
 - **Outside readers** (`tests/tools.rs`), each skipped with a note when the tool is not installed: `llvm-readobj --coff-resources` finds 20 resources of the four types with zero timestamps; `7z l` lists them and its `version.txt` has every string; `winedump dump -j resource` reads the tree; `win32/tools/check-pe.sh` passes.
