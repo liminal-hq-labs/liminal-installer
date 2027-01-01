@@ -48,7 +48,7 @@ use windows::Win32::UI::Shell::{
 	FOLDERID_System, FOLDERID_Windows, IShellLinkW, KF_FLAG_DEFAULT, SEE_MASK_NOCLOSEPROCESS,
 	SHELLEXECUTEINFOW, SHGetKnownFolderPath, ShellExecuteExW, ShellLink,
 };
-use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW, SW_SHOWNORMAL};
 use windows::core::{GUID, HSTRING, Interface, PCWSTR};
 
 use crate::machine::Dirs;
@@ -66,6 +66,20 @@ fn os_error(code: WIN32_ERROR, what: &str) -> io::Error {
 		)
 	} else {
 		io::Error::new(err.kind(), format!("{what}: {err}"))
+	}
+}
+
+/// A message box with an OK button, for what has to be said before there is a window.
+pub fn show_message(title: &str, text: &str) {
+	let (title, text) = (wide(title), wide(text));
+	// SAFETY: both strings end in a zero and live until the call returns.
+	unsafe {
+		MessageBoxW(
+			None,
+			PCWSTR(text.as_ptr()),
+			PCWSTR(title.as_ptr()),
+			MB_OK | MB_ICONERROR,
+		);
 	}
 }
 

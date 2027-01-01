@@ -25,6 +25,7 @@ pub mod browse;
 pub mod cli;
 mod data;
 pub mod feedsrc;
+pub mod floor;
 pub mod plain;
 pub mod stash;
 pub mod ui;

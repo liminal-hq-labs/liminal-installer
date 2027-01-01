@@ -51,6 +51,11 @@ pub fn run() -> ExitCode {
 	if cli.probe {
 		return window::probe();
 	}
+	// A one-file setup with no first stage reaches here on any 64-bit Windows that can load it.
+	let quiet = cli.web.runner.headless || cli.shot.is_some();
+	if let Some(code) = li_runner::floor::refuse_old_windows(quiet) {
+		return code;
+	}
 	li_runner::stash::keep_appended_as(KEPT_NAME);
 	// An uninstall started from the copy an install keeps runs from a temporary copy, so the folder
 	// it came from can be removed.
