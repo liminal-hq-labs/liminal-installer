@@ -3,7 +3,9 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use li_model::Feed;
 use li_pack::VerifyingKey;
@@ -106,14 +108,33 @@ pub fn last_feed(install_dir: &Path) -> Option<Feed> {
 	serde_json::from_slice(&read_optional(install_dir, FEED_SEEN)?).ok()
 }
 
-/// The file name a runner keeps in the stash: its own, so the web runner stays `liminal-runner`.
-fn exe_name(exe: &Path) -> std::ffi::OsString {
+/// The name a program with an appended pack keeps itself under.
+static KEPT_AS: OnceLock<&'static str> = OnceLock::new();
+
+/// Names the program kept from a one-file setup. Such a file is called whatever the download was
+/// called, which changes with each version, so the copy in an install takes the runner's own name.
+pub fn keep_appended_as(name: &'static str) {
+	let _ = KEPT_AS.set(name);
+}
+
+/// The file name a runner keeps in the stash: its own, so the web runner stays `liminal-runner`,
+/// or `kept_as` when a pack is appended to it.
+fn name_in_stash(exe: &Path, kept_as: Option<&str>) -> OsString {
+	if let Some(name) = kept_as
+		&& crate::appended::locate(exe).is_some()
+	{
+		return name.into();
+	}
 	exe.file_name()
 		.map_or_else(|| BINARY.into(), ToOwned::to_owned)
 }
 
+fn exe_name(exe: &Path) -> OsString {
+	name_in_stash(exe, KEPT_AS.get().copied())
+}
+
 /// The program [`save`] keeps in an install, as a placeholder path (`{install}/.liminal/runner/liminal-canvas.exe`):
-/// this one, under its own name. A Windows install names it in its Installed apps entry.
+/// this one, under the name [`save`] gives it. A Windows install names it in its Installed apps entry.
 pub fn kept_program() -> String {
 	let name = std::env::current_exe()
 		.ok()
@@ -166,12 +187,23 @@ fn copy_program(exe: &Path, dest: &Path) -> RunnerResult<()> {
 
 /// Copies this binary into the stash and writes the `.lip` and the pinned key beside it.
 pub fn save(install_dir: &Path, lip: &[u8], key: Option<&VerifyingKey>) -> RunnerResult<()> {
+	let exe = std::env::current_exe().map_err(|e| RunnerError::new(e.to_string()))?;
+	save_program(&exe, &exe_name(&exe), install_dir, lip, key)
+}
+
+/// [`save`] for the program at `exe`, kept as `name`.
+fn save_program(
+	exe: &Path,
+	name: &std::ffi::OsStr,
+	install_dir: &Path,
+	lip: &[u8],
+	key: Option<&VerifyingKey>,
+) -> RunnerResult<()> {
 	let d = dir(install_dir);
 	std::fs::create_dir_all(&d).map_err(|e| io(&d, e))?;
-	let exe = std::env::current_exe().map_err(|e| RunnerError::new(e.to_string()))?;
-	let dest = d.join(exe_name(&exe));
-	if std::fs::canonicalize(&exe).ok() != std::fs::canonicalize(&dest).ok() {
-		copy_program(&exe, &dest)?;
+	let dest = d.join(name);
+	if std::fs::canonicalize(exe).ok() != std::fs::canonicalize(&dest).ok() {
+		copy_program(exe, &dest)?;
 		#[cfg(unix)]
 		{
 			use std::os::unix::fs::PermissionsExt;
@@ -180,7 +212,7 @@ pub fn save(install_dir: &Path, lip: &[u8], key: Option<&VerifyingKey>) -> Runne
 		}
 	}
 	if let Some(folder) = exe.parent().filter(|f| holds_window_set(f)) {
-		copy_window_set(folder, &d, &exe_name(&exe))?;
+		copy_window_set(folder, &d, name)?;
 	}
 	write(install_dir, PAYLOAD, lip)?;
 	if let Some(k) = key {
@@ -309,6 +341,44 @@ mod tests {
 		assert_eq!(
 			kept_program(),
 			format!("{{install}}/.liminal/runner/{name}")
+		);
+	}
+
+	/// A one-file setup run over an install that already keeps the runner: the download's name is
+	/// not used, so the runner is replaced and no second program is left behind.
+	#[test]
+	fn a_one_file_setup_replaces_the_runner_an_install_keeps() {
+		let scratch = tempfile::tempdir().unwrap();
+		let install = scratch.path().join("install");
+		write(&install, "liminal-canvas.exe", b"the older runner").unwrap();
+		write(&install, PAYLOAD, b"older").unwrap();
+		let exe = scratch.path().join("fizz-1.0.1-setup.exe");
+		let file = crate::appended::append(b"MZ-the-newer-runner", b"lip", b"{}").unwrap();
+		std::fs::write(&exe, file).unwrap();
+
+		let name = name_in_stash(&exe, Some("liminal-canvas.exe"));
+		save_program(&exe, &name, &install, b"newer", None).unwrap();
+
+		let mut kept: Vec<_> = std::fs::read_dir(dir(&install))
+			.unwrap()
+			.map(|entry| entry.unwrap().file_name())
+			.collect();
+		kept.sort();
+		assert_eq!(kept, ["liminal-canvas.exe", PAYLOAD]);
+		assert_eq!(
+			read(&install, "liminal-canvas.exe").unwrap(),
+			b"MZ-the-newer-runner"
+		);
+	}
+
+	#[test]
+	fn a_program_with_no_pack_keeps_its_own_name() {
+		let scratch = tempfile::tempdir().unwrap();
+		let exe = scratch.path().join("liminal-runner.exe");
+		std::fs::write(&exe, b"MZ").unwrap();
+		assert_eq!(
+			name_in_stash(&exe, Some("liminal-canvas.exe")),
+			"liminal-runner.exe"
 		);
 	}
 
