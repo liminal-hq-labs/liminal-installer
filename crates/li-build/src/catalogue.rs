@@ -289,6 +289,13 @@ const CANVAS_WINDOWS: &[Row] = &[
 		built: true,
 		families: &["windows"],
 	},
+	Row {
+		names: &["setup-exe-x64"],
+		description: "One 64-bit setup.exe: the stamped canvas runner with the payload appended, with no first stage and no fallback",
+		tool: None,
+		built: true,
+		families: &["windows"],
+	},
 ];
 
 /// Whether `name` is on `PATH`.

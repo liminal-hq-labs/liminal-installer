@@ -56,6 +56,10 @@ fn resource_tree<'a>(exe: &'a [u8], info: &crate::pe::PeInfo) -> Result<Option<&
 /// [`pe_resources`] refuses, is read too.
 pub fn pe_has_icon(exe: &[u8]) -> Result<bool> {
 	let info = inspect(exe)?;
+	// A 64-bit program is not looked into: what an install shows for one is the product's own icon.
+	if info.plus {
+		return Err(Error::Pe32Plus);
+	}
 	let Some(tree) = resource_tree(exe, &info)? else {
 		return Ok(false);
 	};

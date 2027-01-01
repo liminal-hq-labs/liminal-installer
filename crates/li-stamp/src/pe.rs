@@ -3,12 +3,12 @@
 // (c) Copyright 2026 Liminal HQ, Scott Morris
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! [`stamp`] reads and checks the headers of a PE32 i386 image, then writes the resource section
+//! [`stamp`] reads and checks the headers of a PE32 i386 or PE32+ x86-64 image, then writes the resource section
 //! as its last section. If the last section is already `.rsrc` and the resource directory points
 //! at its start, the file is cut where that section's data starts and the new section reuses its
 //! virtual address, so stamping a stamped file replaces what was there; otherwise a section
 //! header is added after the last one. Everything it does not understand is refused before a
-//! byte is written: PE32+, another machine, overlay data, a signature, no room for a header, a
+//! byte is written: another machine, overlay data, a signature, no room for a header, a
 //! `.rsrc` that is not last, overlapping sections. `docs/stamp.md` gives the rules and why.
 
 use crate::bytes::{align_up, put_u16, put_u32, slice, u16_at, u32_at};
@@ -22,6 +22,7 @@ pub const MAX_EXE_LEN: usize = 64 * 1024 * 1024;
 pub const RSRC_CHARACTERISTICS: u32 = 0x4000_0040;
 
 const MACHINE_I386: u16 = 0x014C;
+const MACHINE_AMD64: u16 = 0x8664;
 const MAGIC_PE32: u16 = 0x010B;
 const MAGIC_PE32_PLUS: u16 = 0x020B;
 const SECTION_HEADER_LEN: u64 = 40;
@@ -39,8 +40,12 @@ const OPT_SIZE_OF_IMAGE: u64 = 56;
 const OPT_SIZE_OF_HEADERS: u64 = 60;
 const OPT_CHECKSUM: u64 = 64;
 const OPT_SUBSYSTEM: u64 = 68;
+// The two formats differ, for what is used here, only in where the data directories are: PE32+
+// drops `BaseOfData` and widens the image base and the four stack and heap sizes.
 const OPT_NUM_DIRS: u64 = 92;
 const OPT_DIRS: u64 = 96;
+const OPT_NUM_DIRS_PLUS: u64 = 108;
+const OPT_DIRS_PLUS: u64 = 112;
 
 /// One section header, as read.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -73,7 +78,8 @@ impl Section {
 	}
 }
 
-/// The checked headers of a PE32 i386 image: what the stamp needs and what the checks compare.
+/// The checked headers of a PE32 i386 or PE32+ x86-64 image: what the stamp needs and what the checks
+/// compare.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct PeInfo {
 	pub pe_offset: u32,
@@ -98,6 +104,8 @@ pub struct PeInfo {
 	/// overlay is refused.
 	pub data_end: u32,
 	pub(crate) opt_offset: u32,
+	/// A PE32+ image.
+	pub plus: bool,
 }
 
 impl PeInfo {
@@ -133,7 +141,7 @@ pub struct Stamped {
 	pub replaced: bool,
 }
 
-/// Reads and checks a PE32 i386 image's headers and section table. Refuses anything outside the
+/// Reads and checks the headers and section table of a PE32 i386 or PE32+ x86-64 image. Refuses anything outside the
 /// rules in `docs/stamp.md`; never panics.
 pub fn inspect(exe: &[u8]) -> Result<PeInfo> {
 	if exe.len() > MAX_EXE_LEN {
@@ -157,23 +165,27 @@ pub fn inspect(exe: &[u8]) -> Result<PeInfo> {
 	let characteristics = u16_at(exe, pe + 22, "the COFF header")?;
 	let opt = pe + 24;
 	let magic = u16_at(exe, opt, "the optional header")?;
-	if magic == MAGIC_PE32_PLUS {
-		return Err(Error::Pe32Plus);
-	}
-	if magic != MAGIC_PE32 {
-		return Err(Error::BadPeHeader("the optional header magic is not PE32"));
-	}
-	if machine != MACHINE_I386 {
+	let plus = match magic {
+		MAGIC_PE32 => false,
+		MAGIC_PE32_PLUS => true,
+		_ => {
+			return Err(Error::BadPeHeader(
+				"the optional header magic is neither PE32 nor PE32+",
+			));
+		}
+	};
+	if machine != if plus { MACHINE_AMD64 } else { MACHINE_I386 } {
 		return Err(Error::UnsupportedMachine(machine));
 	}
-	if opt_size < OPT_DIRS {
+	let (num_dirs_at, dirs_at) = directory_offsets(plus);
+	if opt_size < dirs_at {
 		return Err(Error::BadPeHeader("the optional header is too short"));
 	}
 	slice(exe, opt, opt_size, "the optional header")?;
 	let rd = |o: u64| u32_at(exe, opt + o, "the optional header");
 	let rd16 = |o: u64| u16_at(exe, opt + o, "the optional header");
-	let num_dirs = rd(OPT_NUM_DIRS)? as u64;
-	if num_dirs > 16 || OPT_DIRS + 8 * num_dirs > opt_size {
+	let num_dirs = rd(num_dirs_at)? as u64;
+	if num_dirs > 16 || dirs_at + 8 * num_dirs > opt_size {
 		return Err(Error::BadPeHeader(
 			"the data directory count does not fit the optional header",
 		));
@@ -183,7 +195,7 @@ pub fn inspect(exe: &[u8]) -> Result<PeInfo> {
 	}
 	let mut directories = Vec::with_capacity(num_dirs as usize);
 	for i in 0..num_dirs {
-		directories.push((rd(OPT_DIRS + 8 * i)?, rd(OPT_DIRS + 8 * i + 4)?));
+		directories.push((rd(dirs_at + 8 * i)?, rd(dirs_at + 8 * i + 4)?));
 	}
 	let section_alignment = rd(OPT_SECTION_ALIGN)?;
 	let file_alignment = rd(OPT_FILE_ALIGN)?;
@@ -310,7 +322,26 @@ pub fn inspect(exe: &[u8]) -> Result<PeInfo> {
 		section_table_end: table_end as u32,
 		data_end: data_end as u32,
 		opt_offset: opt as u32,
+		plus,
 	})
+}
+
+/// Where the optional header has the number of data directories and the first of them.
+fn directory_offsets(plus: bool) -> (u64, u64) {
+	if plus {
+		(OPT_NUM_DIRS_PLUS, OPT_DIRS_PLUS)
+	} else {
+		(OPT_NUM_DIRS, OPT_DIRS)
+	}
+}
+
+/// Sets the checksum of a stamped or inspected image to 0, which Windows accepts for an ordinary
+/// program. For a file that is about to have data appended, where a checksum of the image alone would
+/// be wrong.
+pub fn clear_checksum(exe: &mut [u8]) -> Result<()> {
+	let at = inspect(exe)?.opt_offset as usize + OPT_CHECKSUM as usize;
+	put_u32(exe, at, 0);
+	Ok(())
 }
 
 /// Stamps `exe` with the resources of `stamp`. See [`stamp_resources`].
@@ -435,7 +466,7 @@ pub fn stamp_resources(exe: &[u8], set: &ResourceSet) -> Result<Stamped> {
 		opt + OPT_SIZE_OF_IMAGE as usize,
 		size_of_image as u32,
 	);
-	let dir = opt + (OPT_DIRS as usize) + 8 * DIR_RESOURCE;
+	let dir = opt + (directory_offsets(info.plus).1 as usize) + 8 * DIR_RESOURCE;
 	put_u32(&mut out, dir, rva);
 	put_u32(&mut out, dir + 4, body.len() as u32);
 	let sum_at = opt + OPT_CHECKSUM as usize;

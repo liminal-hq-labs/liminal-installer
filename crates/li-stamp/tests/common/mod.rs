@@ -29,6 +29,32 @@ pub fn get32(v: &[u8], at: usize) -> u32 {
 	u32::from_le_bytes([v[at], v[at + 1], v[at + 2], v[at + 3]])
 }
 
+/// The PE32+ x86-64 counterpart of [`synthetic_pe`]: the same sections and data, an optional header of
+/// 0xF0 bytes with 64-bit image base, stack and heap, and a checksum, as MinGW writes one.
+pub fn synthetic_pe64() -> Vec<u8> {
+	let narrow = synthetic_pe();
+	let mut v = narrow.clone();
+	let table = OPT_AT + 0xF0;
+	v[OPT_AT..0x400].fill(0);
+	v[table..table + 3 * 40].copy_from_slice(&narrow[TABLE_AT..TABLE_AT + 3 * 40]);
+	put16(&mut v, PE_AT + 4, 0x8664);
+	put16(&mut v, PE_AT + 20, 0xF0);
+	put16(&mut v, PE_AT + 22, 0x0022); // executable, large addresses
+	let o = OPT_AT;
+	put16(&mut v, o, 0x020B);
+	v[o + 4..o + 24].copy_from_slice(&narrow[o + 4..o + 24]);
+	put32(&mut v, o + 24, 0x4000_0000); // ImageBase, 64 bits
+	put32(&mut v, o + 28, 0x0000_0001);
+	v[o + 32..o + 72].copy_from_slice(&narrow[o + 32..o + 72]);
+	put32(&mut v, o + 64, 0x0000_ADA9); // CheckSum
+	put32(&mut v, o + 72, 0x10_0000); // stack and heap, 64 bits each
+	put32(&mut v, o + 80, 0x1000);
+	put32(&mut v, o + 88, 0x10_0000);
+	put32(&mut v, o + 96, 0x1000);
+	put32(&mut v, o + 108, 16);
+	v
+}
+
 /// A PE32 i386 GUI image laid out as `lld-link /FIXED` lays out the Win32 runtime: `.text`,
 /// `.rdata`, then `.data` with no raw data; section alignment 0x1000, file alignment 0x200,
 /// headers 0x400, checksum 0, relocations stripped, subsystem 4.0, no data after the last
