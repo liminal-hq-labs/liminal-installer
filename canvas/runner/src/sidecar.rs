@@ -54,21 +54,19 @@ impl Sidecars {
 		}
 	}
 
-	/// The raw one-file setup: the pack is read into a folder that goes again at once, so nothing is
-	/// left behind however the run ends.
+	/// A one-file setup with no first stage: only these files are read from the appended pack, into
+	/// memory. The install unpacks the whole of it later.
 	fn read_appended(&mut self, exe: &Path) {
 		let Some(located) = appended::locate(exe) else {
 			return;
 		};
-		let read = tempfile::tempdir()
-			.map_err(|error| error.to_string())
-			.and_then(|dir| {
-				appended::unpack(exe, located, dir.path()).map_err(|error| error.to_string())?;
-				self.read_from(dir.path());
-				Ok(())
-			});
-		if let Err(error) = read {
-			eprintln!("liminal-canvas: {error}");
+		let wanted: Vec<&'static str> = FILES
+			.into_iter()
+			.filter(|name| !self.0.contains_key(name))
+			.collect();
+		match appended::read_files(exe, located, &wanted) {
+			Ok(found) => self.0.extend(found),
+			Err(error) => eprintln!("liminal-canvas: {error}"),
 		}
 	}
 

@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use li_lpk::host::{FileRange, unpack_from};
+use li_lpk::{MAX_CHUNK_LOG2, Reader, SinkError};
 use tempfile::TempDir;
 
 use crate::{RunnerError, RunnerResult};
@@ -100,6 +101,47 @@ pub fn unpack(exe: &Path, located: Located, out: &Path) -> RunnerResult<()> {
 		RunnerError::new(format!("the pack inside {} is damaged: {e}", exe.display()))
 	})?;
 	Ok(())
+}
+
+/// Those of `names` that the pack appended to `exe` holds, read into memory. Nothing is written, and
+/// the other files in the pack are not read.
+pub fn read_files(
+	exe: &Path,
+	located: Located,
+	names: &[&'static str],
+) -> RunnerResult<Vec<(&'static str, Vec<u8>)>> {
+	let damaged = |e: &dyn std::fmt::Display| {
+		RunnerError::new(format!("the pack inside {} is damaged: {e}", exe.display()))
+	};
+	let mut src = FileRange::open(exe, located.offset, located.len)
+		.map_err(|e| RunnerError::new(format!("{}: {e}", exe.display())))?;
+	let mut reader = Reader::open(&mut src).map_err(|e| damaged(&e))?;
+	let mut bytes = vec![0; reader.directory_len()];
+	let directory = reader
+		.read_directory(&mut src, &mut bytes)
+		.map_err(|e| damaged(&e))?;
+	let mut window = vec![0; 1 << MAX_CHUNK_LOG2];
+	let mut found = Vec::new();
+	for entry in directory.entries() {
+		let entry = entry.map_err(|e| damaged(&e))?;
+		let held = if entry.long_name.is_empty() {
+			entry.short_name
+		} else {
+			entry.long_name
+		};
+		let Some(name) = names.iter().find(|name| name.as_bytes() == held) else {
+			continue;
+		};
+		let mut data = Vec::new();
+		reader
+			.extract(&mut src, &entry, &mut window, &mut |part: &[u8]| {
+				data.extend_from_slice(part);
+				Ok::<(), SinkError>(())
+			})
+			.map_err(|e| damaged(&e))?;
+		found.push((*name, data));
+	}
+	Ok(found)
 }
 
 /// The temporary folder a run unpacked its appended pack into; the folder goes when this does, or
@@ -221,6 +263,32 @@ mod tests {
 		assert_eq!(std::fs::read(out.join("manifest.json")).unwrap(), b"{}");
 		// Stored, not deflated: the pack is no smaller than what is in it.
 		assert!(at.len > lip.len() as u64);
+	}
+
+	#[test]
+	fn one_file_is_read_from_an_appended_pack_without_unpacking_it() {
+		let dir = tempfile::tempdir().unwrap();
+		let exe = dir.path().join("setup.exe");
+		std::fs::write(
+			&exe,
+			append(b"MZ-the-runner", b"lip", b"{\"a\":1}").unwrap(),
+		)
+		.unwrap();
+		let at = locate(&exe).expect("a trailer");
+		let read = read_files(&exe, at, &["manifest.json", "absent.txt"]).unwrap();
+		assert_eq!(read, [("manifest.json", b"{\"a\":1}".to_vec())]);
+		assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+	}
+
+	#[test]
+	fn a_damaged_pack_is_an_error_to_read_from() {
+		let dir = tempfile::tempdir().unwrap();
+		let exe = dir.path().join("setup.exe");
+		let mut file = append(b"MZ-the-runner", b"lip", b"{}").unwrap();
+		file[13] ^= 0xff;
+		std::fs::write(&exe, file).unwrap();
+		let at = locate(&exe).expect("a trailer");
+		assert!(read_files(&exe, at, &["manifest.json"]).is_err());
 	}
 
 	#[test]
