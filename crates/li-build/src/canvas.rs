@@ -19,6 +19,10 @@
 //! `setup-exe-raw` is the runner with the same files appended under the `LISETUP1` trailer
 //! (`li_runner::appended`, D151), with no first stage and no classic fallback.
 //!
+//! `setup-exe-x64` is the same for a person to run (D293): the runner is first stamped with the product's
+//! icon, version details and manifest, and the file is named as `setup-exe` names it. It is 64-bit
+//! throughout, so a 32-bit Windows refuses it itself, and it cannot carry a `fallback`.
+//!
 //! `liminst build --canvas-runner PATH` and `LIMINST_CANVAS_RUNNER` name the runner; a checkout's release
 //! build in `canvas/target` is found too. With none, [`build`] does nothing and the outputs are skipped as
 //! any output this build cannot write is. Linux `canvas` targets go to `crate::canvas_linux`.
@@ -35,6 +39,7 @@ use serde_json::json;
 use crate::build::{BuildError, BuildRequest, BuiltArtefact};
 use crate::canvas_theme::CANVAS_THEME_FILES;
 use crate::composite::{self, Modern};
+use crate::identity;
 use crate::progress::{Cancel, Phase, Progress};
 use crate::runtimes::{self, CANVAS_RUNNER_EXE, RuntimeHints};
 
@@ -55,7 +60,7 @@ pub fn is_windows_canvas(target: &Target) -> bool {
 
 /// Whether `name` is an output that needs the runner.
 pub fn is_setup_output(name: &str) -> bool {
-	matches!(name, "setup-exe" | "setup-exe-raw")
+	matches!(name, "setup-exe" | "setup-exe-raw" | "setup-exe-x64")
 }
 
 pub(crate) fn warn(code: &str, text: String) -> BuiltArtefact {
@@ -84,6 +89,18 @@ pub fn build(
 		Err(BuildError::RuntimeMissing(_)) => return Ok(None),
 		Err(e) => return Err(e),
 	};
+	if outputs.iter().any(|o| o == "setup-exe-x64") {
+		if req.target.fallback.is_some() {
+			return Err(other(
+				"`setup-exe-x64` has no first stage to run a `fallback` with: remove the `fallback`, or use `setup-exe`",
+			));
+		}
+		if outputs.iter().any(|o| o == "setup-exe") {
+			return Err(other(
+				"`setup-exe` and `setup-exe-x64` write the same file: name one of them",
+			));
+		}
+	}
 	progress.phase(Phase::Pack, "payload.lip");
 	let lip = crate::build::lip_bytes(req)?;
 	let mut notes = Vec::new();
@@ -112,6 +129,10 @@ pub fn build(
 			&req.version,
 			&req.project.dir,
 		)?;
+		if name == "setup-exe-x64" {
+			built.extend(build_x64(req, &info, &runner.bytes, &files)?);
+			continue;
+		}
 		let out = req
 			.out_dir
 			.join(format!("{}-{}-setup-raw.exe", info.slug(), req.version));
@@ -127,6 +148,50 @@ pub fn build(
 	}
 	built.extend(notes);
 	Ok(Some(built))
+}
+
+/// `setup-exe-x64`: the stamped runner with the files appended.
+fn build_x64(
+	req: &BuildRequest,
+	info: &PackageInfo,
+	runner: &[u8],
+	files: &[(&str, &[u8])],
+) -> Result<Vec<BuiltArtefact>, BuildError> {
+	// The identity a first stage would have had: the project's own classic one.
+	let classic = li_model::Target::new("windows-x86", "win32-classic");
+	let id = identity::for_target(req.project, &classic, &req.version);
+	if let Some(error) = id.errors.first() {
+		return Err(other(format!("{}: {}", error.code, error.message)));
+	}
+	let mut stamp = id
+		.win32_stamp()
+		.ok_or_else(|| other("there is no Windows identity to stamp"))?;
+	stamp.manifest = Some(composite::execution_level(info.scope));
+	// The window draws itself at the monitor's own scale, whatever look a classic setup would take.
+	stamp.look.dpi_aware = true;
+	// Carried without its identity it would be a nameless program, so a runner that cannot be stamped
+	// is an error.
+	let mut stamped = li_stamp::pe::stamp(runner, &stamp)
+		.map_err(|e| other(format!("the canvas runner cannot be stamped: {e}")))?
+		.bytes;
+	// Data follows, so a checksum of the program alone would be wrong.
+	li_stamp::pe::clear_checksum(&mut stamped)
+		.map_err(|e| other(format!("the canvas runner cannot be stamped: {e}")))?;
+	let setup = composite::append_to_runner(&stamped, files, true).map_err(other)?;
+	let out = req
+		.out_dir
+		.join(format!("{}-{}-setup.exe", info.slug(), req.version));
+	std::fs::write(&out, &setup).map_err(|e| PackageError::io(&out, e))?;
+	let mut built = vec![BuiltArtefact {
+		kind: "setup-exe-x64".to_owned(),
+		path: Some(out),
+		note: Some(format!(
+			"one 64-bit file: the canvas runner with the payload appended; no first stage; {} bytes",
+			setup.len()
+		)),
+	}];
+	built.extend(id.warnings.iter().map(|n| warn(&n.code, n.message.clone())));
+	Ok(built)
 }
 
 /// The files the runner reads beside itself, by name.
