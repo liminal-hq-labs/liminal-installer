@@ -58,8 +58,8 @@ pub enum Error {
 	/// A PE32+ (64-bit) image where only PE32 is read.
 	#[error("the file is PE32+ (64-bit), which is not looked into for an icon")]
 	Pe32Plus,
-	/// A machine other than i386.
-	#[error("machine {0:#06x} is not i386")]
+	/// A machine that is not supported, or one that does not go with the format of the file.
+	#[error("machine {0:#06x} is not one read here: PE32 is read for i386, PE32+ for x86-64")]
 	UnsupportedMachine(u16),
 	/// A header field is out of range or contradicts another.
 	#[error("bad PE header: {0}")]
